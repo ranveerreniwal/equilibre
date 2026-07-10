@@ -1,0 +1,129 @@
+// ============================================================================
+// app/tabs/alcohol.tsx — Alcohol (ORIGINAL.html #s-alcohol). New screen:
+// money/calories saved, weekly drink-free bar chart, coping tools, fact card,
+// emergency support banner. Local tracker via lib/trackers.
+// ============================================================================
+
+import React from 'react';
+import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useTheme } from '../../lib/ThemeProvider';
+import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton } from '../../lib/ui';
+import { Icon } from '../../lib/icons';
+import { colors, typography } from '../../lib/theme';
+import { useFeedback } from '../../lib/useFeedback';
+import { useLocalState, todayKey } from '../../lib/localStore';
+import { ALCOHOL_KEY, DEFAULT_ALCOHOL } from '../../lib/trackers';
+
+const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+function last7Days(): string[] {
+  const out: string[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  }
+  return out;
+}
+
+export default function AlcoholScreen() {
+  const { palette } = useTheme();
+  const router = useRouter();
+  const { show, Feedback } = useFeedback();
+  const [alcohol, setAlcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
+
+  const week = last7Days();
+  const freeDaysCount = week.filter((d) => alcohol.weekLog[d] === 'free').length;
+  const drinkDaysCount = week.filter((d) => alcohol.weekLog[d] === 'drink').length;
+  const moneySaved = freeDaysCount * alcohol.costPerDrink;
+  const calsAvoided = freeDaysCount * alcohol.calsPerDrink;
+
+  function markToday(outcome: 'free' | 'drink') {
+    const key = todayKey();
+    setAlcohol((prev) => ({ ...prev, weekLog: { ...prev.weekLog, [key]: outcome } }));
+    show(outcome === 'free' ? 'Logged drink-free day' : 'Logged — thanks for being honest', 'success');
+  }
+
+  return (
+    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <Feedback />
+      <View style={styles.header}>
+        <BackButton onPress={() => router.back()} />
+        <View style={[styles.catLogo, { backgroundColor: colors.catAlcohol }]}>
+          <Icon name="alcohol" size={19} color="#fff" />
+        </View>
+        <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Alcohol</Text>
+      </View>
+
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+        <StatBox label="Saved" value={`₹${moneySaved.toLocaleString()}`} />
+        <StatBox label="Cals avoided" value={calsAvoided.toLocaleString()} />
+      </View>
+
+      <Card>
+        <Mini style={{ marginBottom: 10 }}>This week · goal 4 drink-free days</Mini>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 110 }}>
+          {week.map((d, i) => {
+            const outcome = alcohol.weekLog[d];
+            const height = outcome === 'free' ? 70 : outcome === 'drink' ? 30 : 12;
+            return (
+              <View key={d} style={{ flex: 1, alignItems: 'center' }}>
+                <View style={{ width: '100%', height: '100%', justifyContent: 'flex-end' }}>
+                  <View
+                    style={{
+                      height: `${height}%`,
+                      backgroundColor: outcome === 'free' ? colors.rose : colors.blushDeep,
+                      borderRadius: 6,
+                    }}
+                  />
+                </View>
+                <Mini style={{ marginTop: 6 }}>{DAY_LETTERS[i]}</Mini>
+              </View>
+            );
+          })}
+        </View>
+        <Mini style={{ textAlign: 'center', marginTop: 8 }}>
+          <Text style={{ color: colors.rose }}>■</Text> drink-free · <Text style={{ color: colors.blushDeep }}>■</Text> logged
+        </Mini>
+      </Card>
+
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="Drink-free today" icon="check" size="sm" onPress={() => markToday('free')} style={{ flex: 1 }} />
+        <Button title="Log a drink" variant="ghost" size="sm" onPress={() => markToday('drink')} style={{ flex: 1 }} />
+      </View>
+
+      <SectionLabel>Coping tools</SectionLabel>
+      <Card>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          <Pill label="Breathe" icon="breathe" onPress={() => router.push('/tabs/mind')} />
+          <Pill label="Quick distraction" icon="walk" onPress={() => show('Try a 5-min walk', 'info')} />
+          <Pill label="Motivation" icon="heart" onPress={() => show('You are stronger than the urge', 'info')} />
+        </View>
+      </Card>
+
+      <SectionLabel>Did you know?</SectionLabel>
+      <Card>
+        <Text style={{ fontSize: 13, lineHeight: 20, color: palette.text }}>
+          A single night of heavy drinking can disrupt sleep for up to <Text style={{ fontWeight: '700' }}>3 days</Text>. Cutting back sharpens focus and mood fast.
+        </Text>
+      </Card>
+
+      <Pressable
+        onPress={() => router.push('/tabs/support')}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFF0F4', borderWidth: 1, borderColor: colors.blushDeep, borderRadius: 16, padding: 14 }}
+      >
+        <Icon name="chat" size={20} color={colors.roseDeep} strokeWidth={1.7} />
+        <Text style={{ flex: 1, fontSize: 12.5, color: colors.roseDeep, fontWeight: '600', lineHeight: 18 }}>
+          Struggling right now? Tap to reach a trusted contact or support line.
+        </Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
+  catLogo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+});
