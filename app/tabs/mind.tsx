@@ -1,0 +1,368 @@
+// ============================================================================
+// app/tabs/mind.tsx — Mind (ORIGINAL.html #s-mind: "Emotional wellbeing &
+// psychological health"). One scrollable screen: mood picker, breathing,
+// grounding, affirmations, calming sounds, wins jar, letter to future me,
+// weekly reflection, private journal. Consolidates what used to be separate
+// checkin/mood/breathing/wins/letter/quotes/audio screens, matching
+// ORIGINAL.html's single-screen layout. Existing Supabase-backed actions
+// (lib/actions.ts, lib/api.ts) are reused as-is.
+// ============================================================================
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { View, ScrollView, Pressable, Animated, StyleSheet } from 'react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { Audio } from 'expo-av';
+import { useTheme } from '../../lib/ThemeProvider';
+import { Text, Card, SectionLabel, Mini, Button, Input } from '../../lib/ui';
+import { Icon, IconName } from '../../lib/icons';
+import { colors, typography } from '../../lib/theme';
+import { useFeedback } from '../../lib/useFeedback';
+import { logMood, completeBreathing, addWin, listWins, saveJournal, listJournal, XP } from '../../lib/actions';
+import { apiGet, apiPost } from '../../lib/api';
+import { supabase } from '../../lib/supabase';
+import { QUOTES, quoteOfTheDay } from '../../lib/quotes';
+import { useLocalState } from '../../lib/localStore';
+import { MIND_KEY, DEFAULT_MIND } from '../../lib/trackers';
+
+const MOODS: { icon: IconName; label: string }[] = [
+  { icon: 'mood-low', label: 'low' },
+  { icon: 'mood-meh', label: 'meh' },
+  { icon: 'mood-good', label: 'good' },
+  { icon: 'mood-great', label: 'great' },
+  { icon: 'starface', label: 'amazing' },
+];
+const MOOD_SCORES = [2, 4, 7, 9, 10];
+
+const TRACKS = [
+  { key: 'rain', label: 'Gentle Rain', uri: 'https://cdn.pixabay.com/download/audio/2022/03/10/audio_2c9b3f7f9c.mp3' },
+  { key: 'forest', label: 'Forest', uri: 'https://cdn.pixabay.com/download/audio/2021/09/06/audio_5a1e3f9d9b.mp3' },
+  { key: 'waves', label: 'Ocean Waves', uri: 'https://cdn.pixabay.com/download/audio/2021/08/09/audio_88447e769f.mp3' },
+  { key: 'white', label: 'White Noise', uri: 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_8f6b1d9a1c.mp3' },
+];
+
+const GROUNDING_STEPS = [
+  '5 things you can see',
+  '4 things you can touch',
+  '3 things you can hear',
+  '2 things you can smell',
+  '1 thing you can taste',
+];
+
+interface Letter { id: string; created_at: string; unlock_at: string; unlocked: boolean; body: string | null; }
+interface Win { id: string; text: string; created_at: string; }
+interface JournalEntry { id: string; body: string; created_at: string; }
+
+function daysLeft(unlockAt: string): number {
+  return Math.max(0, Math.ceil((new Date(unlockAt).getTime() - Date.now()) / (24 * 3600 * 1000)));
+}
+
+export default function Mind() {
+  const { palette } = useTheme();
+  const router = useRouter();
+  const { show, Feedback } = useFeedback();
+  const [mindState, setMindState] = useLocalState(MIND_KEY, DEFAULT_MIND);
+
+  // ---- mood -----------------------------------------------------------------
+  const [selectedMood, setSelectedMood] = useState(2);
+  async function pickMood(i: number) {
+    setSelectedMood(i);
+    setMindState({ lastMoodLabel: MOODS[i].label, lastMoodAt: Date.now() });
+    const res = await logMood(MOOD_SCORES[i]);
+    if (res.ok) show(`+${XP.mood} XP`, 'success');
+  }
+
+  // ---- breathing (4-7-8) -----------------------------------------------------
+  const [breatheOpen, setBreatheOpen] = useState(false);
+  const [phase, setPhase] = useState<'ready' | 'inhale' | 'hold' | 'exhale' | 'done'>('ready');
+  const scale = useRef(new Animated.Value(0.5)).current;
+  const runningRef = useRef(false);
+
+  function animateTo(v: number, ms: number): Promise<void> {
+    return new Promise((resolve) => Animated.timing(scale, { toValue: v, duration: ms, useNativeDriver: true }).start(() => resolve()));
+  }
+  async function runBreathCycle(n: number) {
+    if (!runningRef.current || n >= 3) {
+      if (runningRef.current) {
+        runningRef.current = false;
+        setPhase('done');
+        const res = await completeBreathing();
+        if (res.ok) show(`+${XP.breathing} XP`, 'success');
+      }
+      return;
+    }
+    setPhase('inhale'); await animateTo(1, 4000);
+    if (!runningRef.current) return;
+    setPhase('hold'); await new Promise((r) => setTimeout(r, 7000));
+    if (!runningRef.current) return;
+    setPhase('exhale'); await animateTo(0.5, 8000);
+    if (!runningRef.current) return;
+    runBreathCycle(n + 1);
+  }
+  function startBreathing() {
+    setBreatheOpen(true);
+    runningRef.current = true;
+    runBreathCycle(0);
+  }
+  function stopBreathing() {
+    runningRef.current = false;
+    setPhase('ready');
+    scale.setValue(0.5);
+  }
+  useEffect(() => () => { runningRef.current = false; }, []);
+
+  // ---- grounding --------------------------------------------------------------
+  const [groundOpen, setGroundOpen] = useState(false);
+
+  // ---- affirmation --------------------------------------------------------------
+  const [affirmation, setAffirmation] = useState(() => quoteOfTheDay());
+  function newAffirmation() {
+    setAffirmation(QUOTES[Math.floor(Math.random() * QUOTES.length)]);
+  }
+
+  // ---- calming sounds --------------------------------------------------------
+  const [sound, setSound] = useState<Audio.Sound | null>(null);
+  const [playingKey, setPlayingKey] = useState<string | null>(null);
+  useEffect(() => () => { if (sound) sound.unloadAsync(); }, [sound]);
+  async function toggleTrack(t: typeof TRACKS[number]) {
+    try {
+      if (playingKey === t.key && sound) {
+        await sound.stopAsync(); await sound.unloadAsync();
+        setSound(null); setPlayingKey(null);
+        return;
+      }
+      if (sound) { await sound.unloadAsync(); setSound(null); setPlayingKey(null); }
+      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: false });
+      const { sound: s } = await Audio.Sound.createAsync({ uri: t.uri }, { shouldPlay: true, isLooping: true, volume: 0.7 });
+      setSound(s); setPlayingKey(t.key);
+    } catch {
+      show('Could not load that track', 'error');
+    }
+  }
+
+  // ---- wins jar --------------------------------------------------------------
+  const [winText, setWinText] = useState('');
+  const [wins, setWins] = useState<Win[]>([]);
+  const loadWins = useCallback(async () => { const r = await listWins(); if (r.ok) setWins(r.data); }, []);
+  async function submitWin() {
+    if (!winText.trim()) return;
+    const res = await addWin(winText.trim());
+    if (!res.ok) return show(res.error, 'error');
+    setWinText('');
+    show(`+${XP.win} XP`, 'success');
+    loadWins();
+  }
+
+  // ---- letter to future me ----------------------------------------------------
+  const [letterBody, setLetterBody] = useState('');
+  const [letters, setLetters] = useState<Letter[]>([]);
+  const loadLetters = useCallback(async () => { const r = await apiGet<{ letters: Letter[] }>('/api/letters'); if (r?.letters) setLetters(r.letters); }, []);
+  async function sealLetter() {
+    if (!letterBody.trim()) return show('Write your letter first.', 'error');
+    const res = await apiPost('/api/letters', { body: letterBody.trim() });
+    if (res?.ok) await supabase.rpc('award_xp', { p_delta: XP.letter, p_reason: 'letter' });
+    if (!res?.ok) return show(res?.error ?? 'Could not seal letter.', 'error');
+    setLetterBody('');
+    show(`Sealed for 30 days · +${XP.letter} XP`, 'success');
+    loadLetters();
+  }
+
+  // ---- weekly reflection --------------------------------------------------------
+  const [reflection, setReflection] = useState<string | null>(null);
+  const [reflectionBusy, setReflectionBusy] = useState(false);
+  async function generateReflection() {
+    setReflectionBusy(true);
+    const res = await apiGet<{ reflection: string }>('/api/weekly-reflection');
+    setReflectionBusy(false);
+    if (res?.reflection) setReflection(res.reflection);
+    else show('Could not build your reflection right now.', 'error');
+  }
+
+  // ---- private journal --------------------------------------------------------
+  const [journalText, setJournalText] = useState('');
+  const [journal, setJournal] = useState<JournalEntry[]>([]);
+  const loadJournal = useCallback(async () => { const r = await listJournal(); if (r.ok) setJournal(r.data); }, []);
+  async function submitJournal() {
+    if (!journalText.trim()) return;
+    const res = await saveJournal(journalText.trim(), false);
+    if (!res.ok) return show(res.error, 'error');
+    setJournalText('');
+    show(`+${XP.journal} XP`, 'success');
+    loadJournal();
+  }
+
+  useFocusEffect(useCallback(() => { loadWins(); loadLetters(); loadJournal(); }, [loadWins, loadLetters, loadJournal]));
+
+  return (
+    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <Feedback />
+      <View style={styles.header}>
+        <View style={[styles.catLogo, { backgroundColor: colors.catMind }]}>
+          <Icon name="mind" size={19} color="#fff" />
+        </View>
+        <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text, flex: 1 }}>
+          Emotional wellbeing &amp; psychological health
+        </Text>
+      </View>
+
+      <Card>
+        <Text style={{ fontSize: 16, fontWeight: '700', color: palette.text }}>How are you today?</Text>
+        <Mini style={{ marginBottom: 6 }}>Tap what fits</Mini>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+          {MOODS.map((m, i) => {
+            const sel = i === selectedMood;
+            return (
+              <Pressable
+                key={m.label}
+                onPress={() => pickMood(i)}
+                style={{
+                  width: 52, height: 52, borderRadius: 26,
+                  backgroundColor: sel ? colors.rose : palette.surface,
+                  borderWidth: 1.5, borderColor: sel ? colors.rose : palette.border,
+                  alignItems: 'center', justifyContent: 'center',
+                }}
+              >
+                <Icon name={m.icon} size={24} color={sel ? '#fff' : colors.mauve} strokeWidth={1.7} />
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="Breathe (1 min)" icon="breathe" size="sm" onPress={startBreathing} style={{ flex: 1 }} />
+        <Button title="Grounding" icon="globe" variant="ghost" size="sm" onPress={() => setGroundOpen((v) => !v)} style={{ flex: 1 }} />
+      </View>
+
+      {breatheOpen && (
+        <Card style={{ alignItems: 'center' }}>
+          <Mini style={{ marginBottom: 10 }}>
+            {phase === 'ready' ? 'Getting ready…' : phase === 'inhale' ? 'Breathe in…' : phase === 'hold' ? 'Hold…' : phase === 'exhale' ? 'Breathe out…' : 'Well done.'}
+          </Mini>
+          <View style={{ height: 140, alignItems: 'center', justifyContent: 'center' }}>
+            <Animated.View style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: colors.rose, opacity: 0.85, transform: [{ scale }] }} />
+          </View>
+          {phase === 'done' ? (
+            <Button title="Close" size="sm" variant="ghost" onPress={() => { setBreatheOpen(false); setPhase('ready'); }} />
+          ) : (
+            <Button title="Stop" size="sm" variant="ghost" onPress={() => { stopBreathing(); setBreatheOpen(false); }} />
+          )}
+        </Card>
+      )}
+
+      {groundOpen && (
+        <Card>
+          <Mini style={{ marginBottom: 8 }}>The 5-4-3-2-1 grounding technique</Mini>
+          {GROUNDING_STEPS.map((s) => (
+            <Text key={s} style={{ fontSize: 14, color: palette.text, marginTop: 6 }}>· {s}</Text>
+          ))}
+        </Card>
+      )}
+
+      <Card variant="tint" style={{ alignItems: 'center', marginTop: 14 }}>
+        <Mini>Today's affirmation</Mini>
+        <Text style={{ fontFamily: typography.serif, fontStyle: 'italic', fontSize: 18, lineHeight: 25, textAlign: 'center', marginTop: 6, color: palette.text }}>
+          "{affirmation.text}"
+        </Text>
+        <Mini style={{ marginTop: 6 }}>— {affirmation.author}</Mini>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, width: '100%' }}>
+          <Button title="New affirmation" variant="ghost" size="sm" onPress={newAffirmation} style={{ flex: 1 }} />
+          <Button title="Browse quotes" variant="ghost" size="sm" onPress={() => router.push('/tabs/quotes')} style={{ flex: 1 }} />
+        </View>
+      </Card>
+
+      <SectionLabel>Calming sounds</SectionLabel>
+      <Card>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          {TRACKS.map((t) => {
+            const active = playingKey === t.key;
+            return (
+              <Pressable
+                key={t.key}
+                onPress={() => toggleTrack(t)}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 6,
+                  paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
+                  backgroundColor: active ? colors.rose : colors.blush,
+                }}
+              >
+                <Icon name={active ? 'pause' : 'play'} size={13} color={active ? '#fff' : colors.roseDeep} />
+                <Text style={{ color: active ? '#fff' : colors.roseDeep, fontWeight: '700', fontSize: 12 }}>{t.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Mini>Gentle looping ambience — plays even while you browse other tabs.</Mini>
+      </Card>
+
+      <SectionLabel>Wins jar</SectionLabel>
+      <Card>
+        <Mini style={{ marginBottom: 10 }}>Drop in a small win — anything you're proud of.</Mini>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Input placeholder="e.g. Went for a walk today" value={winText} onChangeText={setWinText} style={{ flex: 1 }} />
+          <Button title="Add" size="sm" onPress={submitWin} style={{ width: 90 }} />
+        </View>
+        {wins.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            {wins.slice(0, 8).map((w) => (
+              <View key={w.id} style={{ backgroundColor: colors.blush, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}>
+                <Text style={{ fontSize: 12, color: colors.roseDeep, fontWeight: '600' }}>✓ {w.text}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </Card>
+
+      <SectionLabel>Letter to future me</SectionLabel>
+      <Card>
+        <Mini style={{ marginBottom: 10 }}>Write a note to yourself. It seals for 30 days.</Mini>
+        <Input placeholder="Dear future me…" value={letterBody} onChangeText={setLetterBody} multiline style={{ height: 90, textAlignVertical: 'top' }} />
+        <Button title="Seal for 30 days" size="sm" onPress={sealLetter} style={{ marginTop: 10 }} />
+        {letters.map((l) => (
+          <View key={l.id} style={{ marginTop: 12, backgroundColor: palette.bg, borderRadius: 12, borderWidth: 1, borderColor: palette.border, padding: 12 }}>
+            {l.unlocked ? (
+              <Text style={{ color: palette.text, lineHeight: 20 }}>{l.body}</Text>
+            ) : (
+              <Mini>Sealed — opens in {daysLeft(l.unlock_at)} day{daysLeft(l.unlock_at) === 1 ? '' : 's'}.</Mini>
+            )}
+          </View>
+        ))}
+      </Card>
+
+      <SectionLabel>Weekly reflection</SectionLabel>
+      <Card variant="tint">
+        <Mini style={{ lineHeight: 18 }}>
+          {reflection ?? "Tap below for a short, personal reflection on your week, written just for you."}
+        </Mini>
+        <Button title="Reflect on my week" variant="ghost" size="sm" onPress={generateReflection} loading={reflectionBusy} style={{ marginTop: 12 }} />
+      </Card>
+
+      <SectionLabel>Private journal</SectionLabel>
+      <Card>
+        <Input placeholder="Write a thought or a gratitude…" value={journalText} onChangeText={setJournalText} multiline style={{ height: 80, textAlignVertical: 'top' }} />
+        <Button title="Save entry" size="sm" onPress={submitJournal} style={{ marginTop: 10 }} />
+        {journal.slice(0, 5).map((j) => (
+          <View key={j.id} style={{ marginTop: 10, backgroundColor: palette.bg, borderRadius: 12, borderWidth: 1, borderColor: palette.border, padding: 12 }}>
+            <Mini>{new Date(j.created_at).toLocaleDateString()}</Mini>
+            <Text style={{ color: palette.text, marginTop: 4, lineHeight: 19 }}>{j.body}</Text>
+          </View>
+        ))}
+      </Card>
+
+      <Pressable
+        onPress={() => router.push('/tabs/support')}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFF0F4', borderWidth: 1, borderColor: colors.blushDeep, borderRadius: 16, padding: 14, marginTop: 14 }}
+      >
+        <Icon name="lifering" size={22} color={colors.roseDeep} strokeWidth={1.7} />
+        <Text style={{ flex: 1, fontSize: 12.5, color: colors.roseDeep, fontWeight: '600', lineHeight: 18 }}>
+          Feeling overwhelmed? You're not alone — tap for helplines and trusted adults.
+        </Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
+  catLogo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+});
