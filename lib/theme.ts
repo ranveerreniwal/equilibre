@@ -52,9 +52,15 @@ export const dark: Palette = {
 };
 
 export const typography = {
-  serif: 'Fraunces',       // headings (load via expo-font)
-  sans: 'PlusJakartaSans', // body
-  mono: 'IBMPlexMono',     // dates, small labels
+  serif: 'Fraunces-Regular',           // headings
+  serifMedium: 'Fraunces-Medium',
+  serifSemiBold: 'Fraunces-SemiBold',
+  sans: 'PlusJakartaSans-Regular',     // body
+  sansMedium: 'PlusJakartaSans-Medium',
+  sansSemiBold: 'PlusJakartaSans-SemiBold',
+  sansBold: 'PlusJakartaSans-Bold',
+  mono: 'IBMPlexMono-Regular',         // dates, small labels
+  monoMedium: 'IBMPlexMono-Medium',
 };
 
 export const radius = { sm: 10, md: 16, lg: 22, pill: 999 };
