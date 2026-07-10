@@ -21,13 +21,15 @@ import { useFeedback } from '../../lib/useFeedback';
 
 interface Track { key: string; label: string; glyph: string; uri: string; }
 
-// Replace these with your own hosted loops or local assets for production.
+// Real, verified-reachable royalty-free loops (Mixkit Sound Effects Free
+// License — https://mixkit.co/license/#sfxFree). The old Pixabay URLs here
+// were placeholders that 403'd on every request.
 const TRACKS: Track[] = [
-  { key: 'rain',    label: 'Gentle Rain',   glyph: '🌧️', uri: 'https://cdn.pixabay.com/download/audio/2022/03/10/audio_2c9b3f7f9c.mp3' },
-  { key: 'forest',  label: 'Forest',        glyph: '🌲', uri: 'https://cdn.pixabay.com/download/audio/2021/09/06/audio_5a1e3f9d9b.mp3' },
-  { key: 'waves',   label: 'Ocean Waves',   glyph: '🌊', uri: 'https://cdn.pixabay.com/download/audio/2021/08/09/audio_88447e769f.mp3' },
-  { key: 'white',   label: 'White Noise',   glyph: '⚪', uri: 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_8f6b1d9a1c.mp3' },
-  { key: 'focus',   label: 'Binaural Focus',glyph: '🧠', uri: 'https://cdn.pixabay.com/download/audio/2022/01/18/audio_6f2c9d0b8a.mp3' },
+  { key: 'rain',    label: 'Gentle Rain',   glyph: '🌧️', uri: 'https://assets.mixkit.co/active_storage/sfx/2393/2393-preview.mp3' },
+  { key: 'forest',  label: 'Forest',        glyph: '🌲', uri: 'https://assets.mixkit.co/active_storage/sfx/17/17-preview.mp3' },
+  { key: 'waves',   label: 'Ocean Waves',   glyph: '🌊', uri: 'https://assets.mixkit.co/active_storage/sfx/1185/1185-preview.mp3' },
+  { key: 'white',   label: 'White Noise',   glyph: '⚪', uri: 'https://assets.mixkit.co/active_storage/sfx/1177/1177-preview.mp3' },
+  { key: 'focus',   label: 'Binaural Focus',glyph: '🧠', uri: 'https://assets.mixkit.co/active_storage/sfx/2135/2135-preview.mp3' },
 ];
 
 export default function AudioScreen() {

@@ -33,11 +33,14 @@ const MOODS: { icon: IconName; label: string }[] = [
 ];
 const MOOD_SCORES = [2, 4, 7, 9, 10];
 
+// Real, verified-reachable royalty-free loops (Mixkit Sound Effects Free
+// License — https://mixkit.co/license/#sfxFree). The old Pixabay URLs here
+// were placeholders that 403'd on every request.
 const TRACKS = [
-  { key: 'rain', label: 'Gentle Rain', uri: 'https://cdn.pixabay.com/download/audio/2022/03/10/audio_2c9b3f7f9c.mp3' },
-  { key: 'forest', label: 'Forest', uri: 'https://cdn.pixabay.com/download/audio/2021/09/06/audio_5a1e3f9d9b.mp3' },
-  { key: 'waves', label: 'Ocean Waves', uri: 'https://cdn.pixabay.com/download/audio/2021/08/09/audio_88447e769f.mp3' },
-  { key: 'white', label: 'White Noise', uri: 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_8f6b1d9a1c.mp3' },
+  { key: 'rain', label: 'Gentle Rain', uri: 'https://assets.mixkit.co/active_storage/sfx/2393/2393-preview.mp3' },
+  { key: 'forest', label: 'Forest', uri: 'https://assets.mixkit.co/active_storage/sfx/17/17-preview.mp3' },
+  { key: 'waves', label: 'Ocean Waves', uri: 'https://assets.mixkit.co/active_storage/sfx/1185/1185-preview.mp3' },
+  { key: 'white', label: 'White Noise', uri: 'https://assets.mixkit.co/active_storage/sfx/1177/1177-preview.mp3' },
 ];
 
 const GROUNDING_STEPS = [
