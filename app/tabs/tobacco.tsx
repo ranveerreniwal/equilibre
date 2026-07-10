@@ -1,0 +1,163 @@
+// ============================================================================
+// app/tabs/tobacco.tsx — Tobacco (ORIGINAL.html #s-tobacco). New screen: days
+// free, money saved, craving support, trigger locations, a fact card. Local
+// tracker only (no backing table yet) via lib/trackers.
+// ============================================================================
+
+import React, { useEffect, useRef, useState } from 'react';
+import { View, ScrollView, Alert, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useTheme } from '../../lib/ThemeProvider';
+import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButton } from '../../lib/ui';
+import { Icon } from '../../lib/icons';
+import { colors, typography } from '../../lib/theme';
+import { useFeedback } from '../../lib/useFeedback';
+import { useLocalState, daysBetween } from '../../lib/localStore';
+import { TOBACCO_KEY, DEFAULT_TOBACCO } from '../../lib/trackers';
+
+const MILESTONES = [1, 7, 30, 90, 180, 365];
+const LOCATIONS_KEY_DEFAULTS = ['Outside school', 'The café', 'Bus stop'];
+
+export default function TobaccoScreen() {
+  const { palette } = useTheme();
+  const router = useRouter();
+  const { show, Feedback } = useFeedback();
+  const [tobacco, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
+  const [locations, setLocations] = useState(LOCATIONS_KEY_DEFAULTS);
+
+  const days = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
+  const money = days * tobacco.costPerDay;
+  const nextMilestone = MILESTONES.find((m) => m > days) ?? MILESTONES[MILESTONES.length - 1];
+  const daysToGo = Math.max(0, nextMilestone - days);
+
+  function milestoneLabel(m: number): string {
+    if (m < 30) return `${m} day${m === 1 ? '' : 's'}`;
+    if (m < 365) return `${Math.round(m / 30)} month${Math.round(m / 30) === 1 ? '' : 's'}`;
+    return `${Math.round(m / 365)} year${Math.round(m / 365) === 1 ? '' : 's'}`;
+  }
+
+  function logSmokeFreeDay() {
+    if (!tobacco.quitDate) {
+      setTobacco((prev) => ({ ...prev, quitDate: new Date().toISOString() }));
+      show('Streak started — you\'ve got this', 'success');
+      return;
+    }
+    show('Logged — keep going', 'success');
+  }
+
+  function relapse() {
+    Alert.alert('Had one?', 'That\'s okay — every quit attempt teaches you something. Reset the streak?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Reset streak',
+        style: 'destructive',
+        onPress: () => {
+          setTobacco((prev) => ({
+            ...prev,
+            bestStreakDays: Math.max(prev.bestStreakDays, days),
+            quitDate: new Date().toISOString(),
+            relapses: prev.relapses + 1,
+          }));
+        },
+      },
+    ]);
+  }
+
+  function addLocation() {
+    Alert.prompt?.('Add a trigger location', undefined, (text) => {
+      if (text?.trim()) setLocations((prev) => [...prev, text.trim()]);
+    });
+  }
+
+  // ---- Beat the craving: 5-minute supportive countdown ----
+  const [cravingOpen, setCravingOpen] = useState(false);
+  const [cravingSeconds, setCravingSeconds] = useState(300);
+  const cravingTick = useRef<ReturnType<typeof setInterval> | null>(null);
+  useEffect(() => {
+    if (cravingOpen) {
+      cravingTick.current = setInterval(() => {
+        setCravingSeconds((s) => {
+          if (s <= 1) {
+            if (cravingTick.current) clearInterval(cravingTick.current);
+            setCravingOpen(false);
+            show('Craving passed — well done', 'success');
+            return 300;
+          }
+          return s - 1;
+        });
+      }, 1000);
+    }
+    return () => { if (cravingTick.current) clearInterval(cravingTick.current); };
+  }, [cravingOpen]);
+
+  return (
+    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <Feedback />
+      <View style={styles.header}>
+        <BackButton onPress={() => router.back()} />
+        <View style={[styles.catLogo, { backgroundColor: colors.catTobacco }]}>
+          <Icon name="tobacco" size={19} color="#fff" />
+        </View>
+        <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Tobacco</Text>
+      </View>
+
+      <Card variant="dark" style={{ alignItems: 'center' }}>
+        <Text style={{ color: colors.pink, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>Smoke-free</Text>
+        <View style={{ marginTop: 4 }}>
+          <BigNum value={days} unit="days" color="#fff" />
+        </View>
+        <Mini style={{ color: 'rgba(255,255,255,.6)', marginTop: 4 }}>₹{money.toLocaleString()} saved · lungs recovering</Mini>
+      </Card>
+
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+        <StatBox label="Next milestone" value={milestoneLabel(nextMilestone)} sub={`${daysToGo} day${daysToGo === 1 ? '' : 's'} to go`} />
+        <StatBox label="Best streak" value={`${tobacco.bestStreakDays}d`} sub="keep going" />
+      </View>
+
+      {!cravingOpen ? (
+        <Button title="Beat the craving (5-min)" icon="flame" onPress={() => { setCravingSeconds(300); setCravingOpen(true); }} />
+      ) : (
+        <Card variant="tint" style={{ alignItems: 'center' }}>
+          <Mini>Craving support</Mini>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 40, color: colors.roseDeep, marginVertical: 6 }}>
+            {String(Math.floor(cravingSeconds / 60)).padStart(2, '0')}:{String(cravingSeconds % 60).padStart(2, '0')}
+          </Text>
+          <Text style={{ fontSize: 13, color: palette.text, textAlign: 'center', lineHeight: 19 }}>
+            Cravings peak and pass, usually within a few minutes. Breathe slowly. Drink some water. You don't have to act on this feeling.
+          </Text>
+          <Button title="I'm through it" variant="ghost" size="sm" onPress={() => setCravingOpen(false)} style={{ marginTop: 10 }} />
+        </Card>
+      )}
+
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+        <Button title="Log smoke-free day" icon="check" variant="ghost" size="sm" onPress={logSmokeFreeDay} style={{ flex: 1 }} />
+        <Button title="Had one" variant="ghost" size="sm" onPress={relapse} style={{ flex: 1 }} />
+      </View>
+
+      <SectionLabel>Trigger locations</SectionLabel>
+      <Card>
+        <Mini style={{ marginBottom: 8 }}>You'll get a gentle nudge near these spots</Mini>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {locations.map((loc) => (
+            <Pill key={loc} label={loc} icon="pin" onPress={() => show('Nudge set for this spot', 'success')} />
+          ))}
+          <Pill label="+ Add" onPress={addLocation} />
+        </View>
+      </Card>
+
+      <SectionLabel>Did you know?</SectionLabel>
+      <Card>
+        <Text style={{ fontSize: 13, lineHeight: 20, color: palette.text }}>
+          After just <Text style={{ fontWeight: '700' }}>20 minutes</Text> smoke-free, your heart rate drops. After{' '}
+          <Text style={{ fontWeight: '700' }}>1 day</Text>, carbon monoxide clears from your blood.
+        </Text>
+      </Card>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
+  catLogo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+});

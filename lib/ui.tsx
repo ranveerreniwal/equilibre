@@ -372,6 +372,26 @@ export function CheckItem({
 }
 
 // ----------------------------------------------------------------------------
+// BackButton — the circular "‹" used in every sub-screen's header row
+// (ORIGINAL.html's .back / .sec-row pattern).
+// ----------------------------------------------------------------------------
+export function BackButton({ onPress }: { onPress: () => void }) {
+  const { palette } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [
+        styles.backBtn,
+        { backgroundColor: pressed ? palette.surfaceAlt : palette.surface, borderColor: palette.border },
+      ]}
+    >
+      <RNText style={{ fontSize: 20, color: palette.text, lineHeight: 22 }}>‹</RNText>
+    </Pressable>
+  );
+}
+
+// ----------------------------------------------------------------------------
 // StatBox — one cell of a stat-row (three stats side by side).
 // ----------------------------------------------------------------------------
 export function StatBox({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
@@ -479,6 +499,14 @@ const styles = StyleSheet.create({
     height: 26,
     borderRadius: 9,
     borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
