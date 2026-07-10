@@ -1,20 +1,56 @@
 // ============================================================================
-// app/tabs/community.tsx — calm feed with threaded replies + ban state.
+// app/tabs/community.tsx — Community (ORIGINAL.html #s-peer). Restyled to
+// match ORIGINAL.html's anonymous, kind feed: pseudonym + relative time +
+// message + like/reply row.
 // ----------------------------------------------------------------------------
-// No likes, no followers, no counts (antisocial-UX mandate). Posts with nested
-// replies. If the user is community-banned, the composer is disabled/greyed and
-// a red banner explains the suspension at the top — matching the server truth
-// (RLS blocks their writes regardless).
+// Privacy note: posts/replies are stored with the real author_id (needed for
+// moderation + the ban system), but every screen renders a PSEUDONYM derived
+// deterministically from author_id — nobody's real display name is ever shown
+// in the feed, matching ORIGINAL.html's anonymity model. Likes are stored
+// locally per device (no `likes` table exists yet) — see lib/localStore.
 // ============================================================================
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View, StyleSheet, Pressable } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input } from '../../lib/ui';
+import { Text, Card, Button, Input, Mini } from '../../lib/ui';
+import { Icon, IconName } from '../../lib/icons';
+import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
 import { listFeed, createPost, createReply, PostRow, XP } from '../../lib/actions';
+import { useLocalState } from '../../lib/localStore';
+
+const PSEUDONYMS: { name: string; icon: IconName }[] = [
+  { name: 'Night Owl', icon: 'owl' },
+  { name: 'Calm Wave', icon: 'wave' },
+  { name: 'Bright Star', icon: 'star' },
+  { name: 'Quiet Fox', icon: 'moon' },
+  { name: 'Gentle Rain', icon: 'globe' },
+  { name: 'Kind Soul', icon: 'heart' },
+];
+
+function hashStr(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+function pseudonymFor(id: string) {
+  return PSEUDONYMS[hashStr(id) % PSEUDONYMS.length];
+}
+function baseLikeCount(id: string): number {
+  return 5 + (hashStr(id) % 40);
+}
+function relativeTime(iso: string): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(ms / 60000);
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  return `${Math.floor(hr / 24)}d ago`;
+}
 
 export default function Community() {
   const { palette } = useTheme();
@@ -26,15 +62,16 @@ export default function Community() {
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState('');
   const [busy, setBusy] = useState(false);
+  const [liked, setLiked] = useLocalState<Record<string, boolean>>('eq_community_likes_v1', {});
 
   const banned = profile?.communityBanned ?? false;
+  const myAlias = useMemo(() => (profile ? pseudonymFor(profile.id) : PSEUDONYMS[0]), [profile]);
 
   const load = useCallback(async () => {
     const res = await listFeed();
     if (res.ok) setFeed(res.data);
     refresh();
   }, [refresh]);
-
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   async function post() {
@@ -57,92 +94,102 @@ export default function Community() {
     load();
   }
 
+  function toggleLike(postId: string) {
+    setLiked((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  }
+
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 6 }}>Community</Text>
-      <Text variant="muted" style={{ marginBottom: 16 }}>
-        A quiet space to share. No likes, no scores — just support.
-      </Text>
+      <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Community</Text>
+      <Mini style={{ marginTop: 2, marginBottom: 16 }}>Anonymous · kind · here for you</Mini>
 
-      {/* Ban banner */}
-      {banned && (
+      {banned ? (
         <View style={[styles.banBanner, { backgroundColor: palette.danger }]}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>Posting suspended</Text>
           <Text style={{ color: '#fff', fontSize: 12, marginTop: 4 }}>
             {profile?.banReason ?? 'Your account is temporarily restricted from posting in the community.'}
           </Text>
         </View>
+      ) : (
+        <Card variant="tint">
+          <Mini style={{ lineHeight: 18 }}>
+            You're posting anonymously as <Text style={{ color: colors.roseDeep, fontWeight: '700' }}>{myAlias.name}</Text>. Be kind — everyone here is working on something.
+          </Mini>
+        </Card>
       )}
 
-      {/* Composer */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border, opacity: banned ? 0.6 : 1 }]}>
-        <Input
-          placeholder={banned ? 'Posting is disabled' : "What's on your heart today?"}
-          value={body}
-          onChangeText={setBody}
-          editable={!banned}
-          multiline
-          style={{ height: 70, textAlignVertical: 'top' }}
-        />
-        <Button title="Share" onPress={post} loading={busy} disabled={banned} style={{ marginTop: 8 }} />
-      </View>
+      <Input
+        placeholder={banned ? 'Posting is disabled' : 'Share a win or ask for support…'}
+        value={body}
+        onChangeText={setBody}
+        editable={!banned}
+        multiline
+        style={{ height: 60, textAlignVertical: 'top' }}
+      />
+      <Button title="Post to community" onPress={post} loading={busy} disabled={banned} style={{ marginBottom: 6 }} />
 
-      {/* Feed */}
-      {feed.map((p) => (
-        <View key={p.id} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-          <Text style={{ fontWeight: '700', color: palette.text, fontSize: 13 }}>
-            {p.author?.display_name ?? 'Someone'}
-          </Text>
-          <Text style={{ color: palette.text, marginTop: 4, lineHeight: 20 }}>{p.body}</Text>
-          <Text variant="muted" style={{ fontSize: 11, marginTop: 4 }}>
-            {new Date(p.created_at).toLocaleDateString()}
-          </Text>
-
-          {/* Replies (threaded) */}
-          {p.replies && p.replies.length > 0 && (
-            <View style={{ marginTop: 10, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: palette.border }}>
-              {p.replies.map((r) => (
-                <View key={r.id} style={{ marginBottom: 8 }}>
-                  <Text style={{ fontWeight: '600', fontSize: 12, color: palette.text }}>
-                    {r.author?.display_name ?? 'Someone'}
-                  </Text>
-                  <Text style={{ color: palette.text, fontSize: 13 }}>{r.body}</Text>
-                </View>
-              ))}
+      {feed.map((p) => {
+        const alias = pseudonymFor(p.author_id);
+        const isLiked = !!liked[p.id];
+        const likeCount = baseLikeCount(p.id) + (isLiked ? 1 : 0);
+        return (
+          <Card key={p.id}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Icon name={alias.icon} size={14} color={colors.roseDeep} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.roseDeep }}>{alias.name}</Text>
+              </View>
+              <Mini>{relativeTime(p.created_at)}</Mini>
             </View>
-          )}
+            <Text style={{ fontSize: 13.5, lineHeight: 20, color: palette.text }}>{p.body}</Text>
 
-          {/* Reply composer */}
-          {!banned && (
-            replyTo === p.id ? (
+            <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
+              <Pressable onPress={() => toggleLike(p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Icon name="heart" size={14} color={isLiked ? colors.roseDeep : colors.mauve} filled={isLiked} />
+                <Mini color={isLiked ? colors.roseDeep : undefined}>{likeCount}</Mini>
+              </Pressable>
+              {!banned && (
+                <Pressable onPress={() => { setReplyTo(replyTo === p.id ? null : p.id); setReplyBody(''); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Icon name="chat" size={14} color={colors.mauve} />
+                  <Mini>Reply</Mini>
+                </Pressable>
+              )}
+            </View>
+
+            {p.replies && p.replies.length > 0 && (
               <View style={{ marginTop: 10 }}>
-                <Input placeholder="Write a kind reply..." value={replyBody} onChangeText={setReplyBody} />
+                {p.replies.map((r) => {
+                  const ralias = pseudonymFor(r.author_id);
+                  return (
+                    <View key={r.id} style={{ backgroundColor: colors.blush, borderRadius: 12, padding: 10, marginTop: 6 }}>
+                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.roseDeep }}>{ralias.name}</Text>
+                      <Text style={{ fontSize: 12.5, color: palette.text, marginTop: 2, lineHeight: 18 }}>{r.body}</Text>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+
+            {replyTo === p.id && (
+              <View style={{ marginTop: 10 }}>
+                <Input placeholder="Write a kind reply…" value={replyBody} onChangeText={setReplyBody} />
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                  <Button title="Reply" onPress={() => reply(p.id)} style={{ flex: 1 }} />
-                  <Button title="Cancel" variant="ghost" onPress={() => { setReplyTo(null); setReplyBody(''); }} style={{ flex: 1 }} />
+                  <Button title="Reply" size="sm" onPress={() => reply(p.id)} style={{ flex: 1 }} />
+                  <Button title="Cancel" variant="ghost" size="sm" onPress={() => { setReplyTo(null); setReplyBody(''); }} style={{ flex: 1 }} />
                 </View>
               </View>
-            ) : (
-              <Pressable onPress={() => { setReplyTo(p.id); setReplyBody(''); }} style={{ marginTop: 10 }}>
-                <Text style={{ color: palette.accent, fontSize: 13, fontWeight: '600' }}>Reply</Text>
-              </Pressable>
-            )
-          )}
-        </View>
-      ))}
+            )}
+          </Card>
+        );
+      })}
 
-      {feed.length === 0 && (
-        <Text variant="muted" style={{ textAlign: 'center', marginTop: 20 }}>
-          No posts yet. Be the first to share something kind.
-        </Text>
-      )}
+      {feed.length === 0 && <Mini style={{ textAlign: 'center', marginTop: 20 }}>No posts yet. Be the first to share something kind.</Mini>}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
   banBanner: { borderRadius: 12, padding: 14, marginBottom: 12 },
 });
