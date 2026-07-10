@@ -43,9 +43,15 @@ function Gate() {
   // Declarative redirects — safe on first render even before the navigator
   // is fully ready, unlike an imperative router.replace() in a useEffect
   // (which left `/` unmatched and showed expo-router's "Unmatched Route").
+  // Every cold launch/reload starts at the bare "/" (segments === []), which
+  // has no route of its own — so both branches must redirect AWAY from
+  // anywhere-but-their-target, not just away from each other's target, or a
+  // signed-in user landing on "/" falls through to <Slot/> with nothing to
+  // render.
   const inAuth = segments[0] === 'auth';
+  const inTabs = segments[0] === 'tabs';
   if (!session && !inAuth) return <Redirect href="/auth" />;
-  if (session && inAuth) return <Redirect href="/tabs" />;
+  if (session && !inTabs) return <Redirect href="/tabs" />;
 
   return <Slot />;
 }
