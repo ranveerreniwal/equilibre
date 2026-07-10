@@ -34,9 +34,9 @@ export function Text(
   const { variant = 'body', style, ...rest } = props;
   const color =
     variant === 'muted' || variant === 'label' ? palette.textMuted : palette.text;
-  const base: any = { color };
-  if (variant === 'title') { base.fontSize = 24; base.fontWeight = '600'; }
-  if (variant === 'label') { base.fontSize = 11; base.textTransform = 'uppercase'; base.letterSpacing = 0.5; }
+  const base: any = { color, fontFamily: typography.sans };
+  if (variant === 'title') { base.fontSize = 24; base.fontFamily = typography.serifSemiBold; }
+  if (variant === 'label') { base.fontSize = 11; base.textTransform = 'uppercase'; base.letterSpacing = 0.5; base.fontFamily = typography.mono; }
   return <RNText style={[base, style]} {...rest} />;
 }
 
@@ -85,7 +85,7 @@ export function Button(props: {
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {icon && <Icon name={icon} size={sm ? 15 : 17} color={textColor} strokeWidth={1.7} />}
-          <RNText style={{ color: textColor, fontWeight: '700', fontSize: sm ? 13.5 : 15 }}>{title}</RNText>
+          <RNText style={{ color: textColor, fontFamily: typography.sansBold, fontSize: sm ? 13.5 : 15 }}>{title}</RNText>
         </View>
       )}
     </Pressable>
@@ -115,6 +115,7 @@ export function Input(
             backgroundColor: palette.surface,
             borderColor: palette.border,
             color: palette.text,
+            fontFamily: typography.sans,
             paddingRight: password ? 64 : 14,
           },
           style,
