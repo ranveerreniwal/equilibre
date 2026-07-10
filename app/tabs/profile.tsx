@@ -178,10 +178,11 @@ export default function ProfileScreen() {
         <Button title="Pet" variant="ghost" size="sm" onPress={() => router.push('/tabs/pet')} style={{ flex: 1 }} />
         <Button title="Family" variant="ghost" size="sm" onPress={() => router.push('/tabs/family')} style={{ flex: 1 }} />
       </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
         <Button title="Wisdom" variant="ghost" size="sm" onPress={() => router.push('/tabs/quotes')} style={{ flex: 1 }} />
         <Button title="Sounds" variant="ghost" size="sm" onPress={() => router.push('/tabs/audio')} style={{ flex: 1 }} />
       </View>
+      <Button title="My Values & Why" variant="ghost" size="sm" onPress={() => router.push('/tabs/values')} />
 
       <Button title="Reset app data" variant="ghost" size="sm" onPress={resetAppData} style={{ marginTop: 20 }} />
       <Button title="Sign out" variant="ghost" onPress={onSignOut} style={{ marginTop: 8 }} />
