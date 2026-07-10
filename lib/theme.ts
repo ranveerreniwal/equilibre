@@ -51,6 +51,35 @@ export const dark: Palette = {
   danger: '#EF4444',      // the spec's red for ban banners
 };
 
+// Petals-shop themes (ORIGINAL.html: "Sunset Theme" 500, "Midnight Theme"
+// 900). Purchasable, not free — gated in ThemeProvider by inventory
+// ownership, same pattern as pet accessories.
+export const sunset: Palette = {
+  bg: '#FFF3E6',
+  surface: '#FFFFFF',
+  surfaceAlt: '#FFE4C7',
+  border: 'rgba(122,50,10,0.12)',
+  text: '#3A1E0A',
+  textMuted: '#A56B3D',
+  accent: '#F2762E',
+  accentInk: '#FFFFFF',
+  good: '#3F9E64',
+  danger: '#D8452F',
+};
+
+export const midnight: Palette = {
+  bg: '#0A0E1F',
+  surface: '#141A33',
+  surfaceAlt: '#1C2444',
+  border: 'rgba(180,190,255,0.14)',
+  text: '#EAEDFF',
+  textMuted: '#9AA3D6',
+  accent: '#6E7CFF',
+  accentInk: '#0A0E1F',
+  good: '#4ADE9A',
+  danger: '#FF6B6B',
+};
+
 export const typography = {
   serif: 'Fraunces-Regular',           // headings
   serifMedium: 'Fraunces-Medium',

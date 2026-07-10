@@ -23,6 +23,7 @@ import { supabase } from '../../lib/supabase';
 import { QUOTES, quoteOfTheDay } from '../../lib/quotes';
 import { useLocalState } from '../../lib/localStore';
 import { MIND_KEY, DEFAULT_MIND } from '../../lib/trackers';
+import { getInventory } from '../../lib/pet';
 
 const MOODS: { icon: IconName; label: string }[] = [
   { icon: 'mood-low', label: 'low' },
@@ -32,6 +33,7 @@ const MOODS: { icon: IconName; label: string }[] = [
   { icon: 'starface', label: 'amazing' },
 ];
 const MOOD_SCORES = [2, 4, 7, 9, 10];
+const MOOD_CUSTOM_COLORS = ['#8B6A78', '#C98BA5', '#FF9EC1', '#FF5C93', '#E0407A']; // ORIGINAL.html .mood-custom
 
 // Real, verified-reachable royalty-free loops (Mixkit Sound Effects Free
 // License — https://mixkit.co/license/#sfxFree). The old Pixabay URLs here
@@ -63,6 +65,10 @@ export default function Mind() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const [mindState, setMindState] = useLocalState(MIND_KEY, DEFAULT_MIND);
+  const [customMoodIcons, setCustomMoodIcons] = useState(false);
+  useFocusEffect(useCallback(() => {
+    getInventory().then((inv) => setCustomMoodIcons((inv['mood_icons_custom'] ?? 0) > 0));
+  }, []));
 
   // ---- mood -----------------------------------------------------------------
   const [selectedMood, setSelectedMood] = useState(2);
@@ -209,6 +215,11 @@ export default function Mind() {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
           {MOODS.map((m, i) => {
             const sel = i === selectedMood;
+            // Petals-shop "Custom Mood Icons" reward: each face gets its own
+            // filled hue instead of one flat outline color, matching
+            // ORIGINAL.html's .moods.mood-custom palette.
+            const customColor = MOOD_CUSTOM_COLORS[i];
+            const iconColor = sel ? '#fff' : customMoodIcons ? customColor : colors.mauve;
             return (
               <Pressable
                 key={m.label}
@@ -220,7 +231,7 @@ export default function Mind() {
                   alignItems: 'center', justifyContent: 'center',
                 }}
               >
-                <Icon name={m.icon} size={24} color={sel ? '#fff' : colors.mauve} strokeWidth={1.7} />
+                <Icon name={m.icon} size={24} color={iconColor} strokeWidth={1.7} filled={customMoodIcons && !sel} />
               </Pressable>
             );
           })}

@@ -215,11 +215,13 @@ export function BigNum({
 // ----------------------------------------------------------------------------
 export function Avatar({
   initial,
+  emoji,
   size = 42,
   onPress,
   goldFrame,
 }: {
   initial: string;
+  emoji?: string; // Petals-shop avatar override (lib/rewards.ts avatar_fox/avatar_owl)
   size?: number;
   onPress?: () => void;
   goldFrame?: boolean;
@@ -236,7 +238,11 @@ export function Avatar({
         ...(goldFrame ? { borderWidth: 3, borderColor: '#E8B84B' } : null),
       }}
     >
-      <RNText style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{initial}</RNText>
+      {emoji ? (
+        <RNText style={{ fontSize: size * 0.55 }}>{emoji}</RNText>
+      ) : (
+        <RNText style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{initial}</RNText>
+      )}
     </View>
   );
   return onPress ? <Pressable onPress={onPress}>{content}</Pressable> : content;

@@ -27,10 +27,18 @@ import { logout } from '../../lib/auth';
 import { BADGES } from '../../lib/badges';
 import { loadBadgeStats } from '../../lib/actions';
 import { ACCESSORIES, getInventory, purchase } from '../../lib/pet';
+import { REWARDS } from '../../lib/rewards';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   CHALLENGES_KEY, TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
 } from '../../lib/trackers';
+
+const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: string; rewardKey?: string }[] = [
+  { mode: 'light', label: 'Light' },
+  { mode: 'dark', label: 'Dark' },
+  { mode: 'sunset', label: 'Sunset', rewardKey: 'theme_sunset' },
+  { mode: 'midnight', label: 'Midnight', rewardKey: 'theme_midnight' },
+];
 
 const LOCAL_KEYS = [CHALLENGES_KEY, TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY];
 
@@ -43,7 +51,7 @@ function levelInfo(xp: number) {
 }
 
 export default function ProfileScreen() {
-  const { palette, isDark, toggle } = useTheme();
+  const { palette, isDark, mode, setMode, toggle } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { profile, refresh } = useProfile();
@@ -63,6 +71,9 @@ export default function ProfileScreen() {
   const name = profile?.displayName ?? 'Friend';
   const xp = profile?.xp ?? 0;
   const { level, pct, toNext } = levelInfo(xp);
+
+  const avatarEmoji = inventory['avatar_fox'] > 0 ? '🦊' : inventory['avatar_owl'] > 0 ? '🦉' : undefined;
+  const hasGoldFrame = (inventory['gold_frame'] ?? 0) > 0;
 
   async function buy(itemKey: string, cost: number) {
     setBusyItem(itemKey);
@@ -100,7 +111,7 @@ export default function ProfileScreen() {
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
       <View style={styles.header}>
-        <Avatar initial={name.charAt(0).toUpperCase()} />
+        <Avatar initial={name.charAt(0).toUpperCase()} emoji={avatarEmoji} goldFrame={hasGoldFrame} />
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 22, color: palette.text, flex: 1 }}>{name}</Text>
         <Icon name="pencil" size={18} color={palette.textMuted} />
       </View>
@@ -111,6 +122,29 @@ export default function ProfileScreen() {
           <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Dark mode</Text>
         </View>
         <Switch value={isDark} onValueChange={toggle} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
+      </Card>
+
+      <Card style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {THEME_OPTIONS.map((t) => {
+          const owned = t.rewardKey ? (inventory[t.rewardKey] ?? 0) > 0 : true;
+          const active = mode === t.mode;
+          return (
+            <Pressable
+              key={t.mode}
+              disabled={!owned}
+              onPress={() => setMode(t.mode)}
+              style={{
+                paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
+                backgroundColor: active ? colors.rose : colors.blush,
+                opacity: owned ? 1 : 0.4,
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#fff' : colors.roseDeep }}>
+                {t.label}{!owned ? ' 🔒' : ''}
+              </Text>
+            </Pressable>
+          );
+        })}
       </Card>
 
       <Button title="Parental controls" icon="shield" variant="ghost" size="sm" onPress={() => router.push('/tabs/family')} style={{ marginBottom: 14 }} />
@@ -168,6 +202,26 @@ export default function ProfileScreen() {
                 <Mini style={{ color: colors.good }}>Owned</Mini>
               ) : (
                 <Button title={`🌸 ${a.cost}`} size="sm" loading={busyItem === a.key} onPress={() => buy(a.key, a.cost)} style={{ width: 90 }} />
+              )}
+            </View>
+          );
+        })}
+      </Card>
+
+      <SectionLabel>Rewards shop</SectionLabel>
+      <Card>
+        {REWARDS.map((r) => {
+          const owned = (inventory[r.key] ?? 0) > 0;
+          return (
+            <View key={r.key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: palette.border }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ fontSize: 22 }}>{r.glyph}</Text>
+                <Text style={{ fontWeight: '600', fontSize: 13.5, color: palette.text }}>{r.label}</Text>
+              </View>
+              {owned ? (
+                <Mini style={{ color: colors.good }}>Owned</Mini>
+              ) : (
+                <Button title={`🌸 ${r.cost}`} size="sm" loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} style={{ width: 90 }} />
               )}
             </View>
           );
