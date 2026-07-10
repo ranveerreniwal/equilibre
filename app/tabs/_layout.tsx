@@ -1,25 +1,27 @@
 // ============================================================================
 // app/tabs/_layout.tsx — the main bottom tab navigator.
 // ----------------------------------------------------------------------------
-// Five primary destinations. The tab bar is themed (dark mode + hot-pink active
-// tint). The "Family" tab shows for everyone but renders different content
-// depending on account type (parent dashboard vs. child's guardian view) —
-// that branching lives inside the screen, not here.
+// Five tabs, matching ORIGINAL.html's #s-home/#s-mind/#s-study/#s-peer/#s-profile
+// exactly: Home, Mind, Study, Community, You. White bar, 1px top border,
+// active = rose, inactive = mauve-soft — regardless of the app's own
+// light/dark toggle, since the tab bar itself stays on-brand in both (the
+// palette's surface/border/accent/textMuted already resolve to sane values
+// in dark mode too).
 //
-// Icons use simple emoji glyphs for now to avoid an icon-font dependency; these
-// can be swapped for vector icons later without touching layout.
+// Journal, Pet, and Family are NOT tabs — they're reachable from the You
+// (profile) screen, per CLAUDE.md. Every other action screen is registered
+// with href:null so it's routable via router.push but never shows a tab
+// button.
 // ============================================================================
 
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Text } from 'react-native';
 import { useTheme } from '../../lib/ThemeProvider';
+import { Icon, IconName } from '../../lib/icons';
 
-function TabGlyph({ glyph, color }: { glyph: string; color: string }) {
-  return <Text style={{ fontSize: 22, color }}>{glyph}</Text>;
+function TabIcon(name: IconName) {
+  return ({ color }: { color: string }) => <Icon name={name} size={24} color={color} strokeWidth={1.8} />;
 }
-
-type IconProps = { color: string };
 
 export default function TabsLayout() {
   const { palette } = useTheme();
@@ -33,58 +35,44 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: palette.surface,
           borderTopColor: palette.border,
+          borderTopWidth: 1,
         },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarLabelStyle: { fontSize: 9.5, fontWeight: '700' },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }: IconProps) => <TabGlyph glyph="🏠" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="journal"
-        options={{
-          title: 'Journal',
-          tabBarIcon: ({ color }: IconProps) => <TabGlyph glyph="📔" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="pet"
-        options={{
-          title: 'Pet',
-          tabBarIcon: ({ color }: IconProps) => <TabGlyph glyph="🐾" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="community"
-        options={{
-          title: 'Community',
-          tabBarIcon: ({ color }: IconProps) => <TabGlyph glyph="👥" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="family"
-        options={{
-          title: 'Family',
-          tabBarIcon: ({ color }: IconProps) => <TabGlyph glyph="👨‍👩‍👧" color={color} />,
-        }}
-      />
+      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: TabIcon('home') }} />
+      <Tabs.Screen name="mind" options={{ title: 'Mind', tabBarIcon: TabIcon('mind') }} />
+      <Tabs.Screen name="study" options={{ title: 'Study', tabBarIcon: TabIcon('study') }} />
+      <Tabs.Screen name="community" options={{ title: 'Community', tabBarIcon: TabIcon('community') }} />
+      <Tabs.Screen name="profile" options={{ title: 'You', tabBarIcon: TabIcon('you') }} />
 
-      {/* Action screens live under /tabs for routing but are NOT tab bar items.
-          href:null keeps them navigable via router.push while hiding the button. */}
-      <Tabs.Screen name="checkin"   options={{ href: null }} />
-      <Tabs.Screen name="mood"      options={{ href: null }} />
+      {/* Focus-area + support screens: reachable via router.push from Home/You,
+          not tab bar items. */}
+      <Tabs.Screen name="tobacco" options={{ href: null }} />
+      <Tabs.Screen name="alcohol" options={{ href: null }} />
+      <Tabs.Screen name="screen" options={{ href: null }} />
+      <Tabs.Screen name="report" options={{ href: null }} />
+      <Tabs.Screen name="support" options={{ href: null }} />
+      <Tabs.Screen name="premium" options={{ href: null }} />
+      <Tabs.Screen name="parental" options={{ href: null }} />
+
+      {/* Reachable from the You screen. */}
+      <Tabs.Screen name="journal" options={{ href: null }} />
+      <Tabs.Screen name="pet" options={{ href: null }} />
+      <Tabs.Screen name="family" options={{ href: null }} />
+      <Tabs.Screen name="badges" options={{ href: null }} />
+      <Tabs.Screen name="settings" options={{ href: null }} />
+
+      {/* Legacy standalone tool screens, folded into Mind now but kept
+          routable in case anything still links to them directly. */}
+      <Tabs.Screen name="checkin" options={{ href: null }} />
+      <Tabs.Screen name="mood" options={{ href: null }} />
       <Tabs.Screen name="breathing" options={{ href: null }} />
-      <Tabs.Screen name="wins"      options={{ href: null }} />
-      <Tabs.Screen name="values"    options={{ href: null }} />
-      <Tabs.Screen name="letter"    options={{ href: null }} />
-      <Tabs.Screen name="badges"    options={{ href: null }} />
-      <Tabs.Screen name="quotes"    options={{ href: null }} />
-      <Tabs.Screen name="audio"     options={{ href: null }} />
-      <Tabs.Screen name="settings"  options={{ href: null }} />
+      <Tabs.Screen name="wins" options={{ href: null }} />
+      <Tabs.Screen name="values" options={{ href: null }} />
+      <Tabs.Screen name="letter" options={{ href: null }} />
+      <Tabs.Screen name="quotes" options={{ href: null }} />
+      <Tabs.Screen name="audio" options={{ href: null }} />
     </Tabs>
   );
 }

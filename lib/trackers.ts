@@ -1,0 +1,64 @@
+// ============================================================================
+// lib/trackers.ts — shared storage keys, types, and defaults for the five
+// focus-area local trackers. Both Home (tile summaries) and each focus-area
+// screen read/write the SAME AsyncStorage key via these constants, so they
+// never drift out of sync.
+// ============================================================================
+
+export const CHALLENGES_KEY = 'eq_challenges_v1';
+export interface Challenge { id: string; text: string; done: boolean; addedAt: number; }
+export const DEFAULT_CHALLENGES: Challenge[] = [
+  { id: 'c1', text: 'Drink enough water', done: false, addedAt: 0 },
+  { id: 'c2', text: 'Spend 15 min outdoors', done: false, addedAt: 0 },
+  { id: 'c3', text: 'Take a 10-min screen break', done: false, addedAt: 0 },
+];
+
+export const TOBACCO_KEY = 'eq_tobacco_v1';
+export interface TobaccoState {
+  quitDate: string | null;   // ISO date the streak started
+  costPerDay: number;        // ₹/day, for money-saved
+  bestStreakDays: number;
+  relapses: number;
+}
+export const DEFAULT_TOBACCO: TobaccoState = { quitDate: null, costPerDay: 150, bestStreakDays: 0, relapses: 0 };
+
+export const ALCOHOL_KEY = 'eq_alcohol_v1';
+export interface AlcoholState {
+  weekLog: Record<string, 'free' | 'drink'>; // 'YYYY-MM-DD' -> outcome
+  costPerDrink: number;
+  calsPerDrink: number;
+}
+export const DEFAULT_ALCOHOL: AlcoholState = { weekLog: {}, costPerDrink: 300, calsPerDrink: 150 };
+
+export const STUDY_KEY = 'eq_study_v1';
+export interface StudyGoal { id: string; text: string; done: boolean; }
+export interface StudyState {
+  goals: StudyGoal[];
+  petKey: string;
+  focusMinutesToday: number;
+  wheelSubjects: string[];
+}
+export const DEFAULT_STUDY: StudyState = {
+  goals: [
+    { id: 'g1', text: 'Complete one chapter', done: false },
+    { id: 'g2', text: 'Revise for 30 minutes', done: false },
+    { id: 'g3', text: 'Solve 20 practice questions', done: false },
+  ],
+  petKey: 'panda',
+  focusMinutesToday: 0,
+  wheelSubjects: ['Math', 'Science', 'History', 'Language', 'Reading', 'Revision'],
+};
+
+export const SCREEN_KEY = 'eq_screen_v1';
+export interface ScreenState {
+  logs: Record<string, number>; // 'YYYY-MM-DD' -> minutes
+  missionDone: Record<string, boolean>;
+}
+export const DEFAULT_SCREEN: ScreenState = { logs: {}, missionDone: {} };
+
+export const MIND_KEY = 'eq_mind_v1';
+export interface MindState {
+  lastMoodLabel: string | null;
+  lastMoodAt: number | null;
+}
+export const DEFAULT_MIND: MindState = { lastMoodLabel: null, lastMoodAt: null };

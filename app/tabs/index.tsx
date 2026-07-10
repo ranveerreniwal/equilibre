@@ -1,158 +1,184 @@
 // ============================================================================
-// app/tabs/index.tsx — the Home screen.
+// app/tabs/index.tsx — Home (ORIGINAL.html #s-home).
 // ----------------------------------------------------------------------------
-// Top bar: "Bonjour, [name]" with the live weekday + date directly beneath it
-// (recomputed every render), and the user's XP shown in the upper-right corner
-// (spec requirement). Below: a streak stat, the 365-day heatmap, and quick
-// actions that route to the wellness tools.
-//
-// All XP/streak values are READ from useProfile() — the client never computes
-// them. We refresh on focus so returning from an action shows updated totals.
+// "Bonjour, [name]." header + streak badge + avatar; "Today's balance" triple
+// ring; "Your streak" real month calendar; five focus-area tiles; "Today's
+// challenges" checklist (AsyncStorage); three bottom buttons.
 // ============================================================================
 
 import React, { useCallback } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, RefreshControl } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, RefreshControl, Alert } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text } from '../../lib/ui';
+import { Text, Card, Tile, SectionLabel, Mini, Avatar, CheckItem, Button } from '../../lib/ui';
+import { Icon } from '../../lib/icons';
 import { Logo } from '../../lib/Logo';
-import { Heatmap } from '../../lib/Heatmap';
+import { MonthCalendar } from '../../lib/MonthCalendar';
+import { BalanceRing } from '../../lib/BalanceRing';
 import { useProfile } from '../../lib/useProfile';
+import { useLocalState, todayKey, daysBetween } from '../../lib/localStore';
+import {
+  colors,
+  typography,
+} from '../../lib/theme';
+import {
+  CHALLENGES_KEY, DEFAULT_CHALLENGES, Challenge,
+  TOBACCO_KEY, DEFAULT_TOBACCO,
+  ALCOHOL_KEY, DEFAULT_ALCOHOL,
+  STUDY_KEY, DEFAULT_STUDY,
+  SCREEN_KEY, DEFAULT_SCREEN,
+  MIND_KEY, DEFAULT_MIND,
+} from '../../lib/trackers';
 
-function formatToday(): string {
-  return new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
-
-interface Action { key: string; glyph: string; label: string; route: string; }
-const ACTIONS: Action[] = [
-  { key: 'checkin', glyph: '🌅', label: 'Check-in', route: '/tabs/checkin' },
-  { key: 'mood',    glyph: '😊', label: 'Mood',     route: '/tabs/mood' },
-  { key: 'breathe', glyph: '🫁', label: 'Breathe',  route: '/tabs/breathing' },
-  { key: 'wins',    glyph: '🏆', label: 'Wins',     route: '/tabs/wins' },
-  { key: 'values',  glyph: '🎯', label: 'Values',   route: '/tabs/values' },
-  { key: 'letter',  glyph: '💌', label: 'Letter',   route: '/tabs/letter' },
-  { key: 'badges',  glyph: '🏅', label: 'Badges',   route: '/tabs/badges' },
-  { key: 'quotes',  glyph: '📖', label: 'Wisdom',   route: '/tabs/quotes' },
-  { key: 'audio',   glyph: '🎧', label: 'Sounds',   route: '/tabs/audio' },
+const CHALLENGE_POOL = [
+  'Drink enough water', 'Spend 15 min outdoors', 'Take a 10-min screen break',
+  'Write down one thing you\'re grateful for', 'Stretch for 5 minutes',
+  'Text a friend hello', 'Tidy your desk for 5 minutes', 'Go to bed 20 min earlier',
+  'Eat a fruit or vegetable', 'Take 10 deep breaths', 'Step outside for fresh air',
+  'Do one small task you\'ve been avoiding',
 ];
+
+function formatWeekday(): string {
+  return new Date().toLocaleDateString('en-US', { weekday: 'long' });
+}
 
 export default function Home() {
   const { palette } = useTheme();
   const router = useRouter();
   const { profile, activeDays, loading, refresh } = useProfile();
 
-  // Refresh whenever Home regains focus (e.g. after logging a win).
-  useFocusEffect(
-    useCallback(() => {
-      refresh();
-    }, [refresh]),
+  const [challenges, setChallenges] = useLocalState<Challenge[]>(CHALLENGES_KEY, DEFAULT_CHALLENGES);
+  const [tobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
+  const [alcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
+  const [study] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
+  const [screenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
+  const [mind] = useLocalState(MIND_KEY, DEFAULT_MIND);
+
+  useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+
+  const name = profile?.displayName ?? 'friend';
+  const streak = profile?.streak ?? 0;
+
+  // ---- focus-area tile summaries -------------------------------------------
+  const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
+  const tobaccoProgress = Math.min(100, (tobaccoDays / 30) * 100);
+
+  const weekFreeDays = Object.values(alcohol.weekLog).filter((v) => v === 'free').length;
+  const alcoholProgress = Math.min(100, (weekFreeDays / 7) * 100);
+
+  const studyDone = study.goals.filter((g) => g.done).length;
+  const studyTotal = study.goals.length || 1;
+  const studyProgress = (studyDone / studyTotal) * 100;
+
+  const screenMinutesToday = screenState.logs[todayKey()] ?? 0;
+  const screenProgress = Math.min(100, (screenMinutesToday / 240) * 100);
+
+  const mindProgress = mind.lastMoodLabel ? 100 : 0;
+
+  const overallPct = Math.round(
+    (tobaccoProgress + alcoholProgress + studyProgress + mindProgress + (100 - screenProgress)) / 5,
   );
 
-  const name = profile?.displayName ?? 'Friend';
-  const xp = profile?.xp ?? 0;
-  const streak = profile?.streak ?? 0;
+  function toggleChallenge(id: string) {
+    setChallenges((prev) => prev.map((c) => (c.id === id ? { ...c, done: !c.done } : c)));
+  }
+  function deleteChallenge(id: string) {
+    setChallenges((prev) => prev.filter((c) => c.id !== id));
+  }
+  function generateAIChallenges() {
+    // Non-AI fallback (no Anthropic key configured yet): pick 3 fresh ones
+    // from the local pool rather than calling out anywhere.
+    const shuffled = [...CHALLENGE_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
+    setChallenges(shuffled.map((text, i) => ({ id: `gen-${Date.now()}-${i}`, text, done: false, addedAt: Date.now() })));
+  }
+  function addChallengeManually() {
+    Alert.prompt?.(
+      'Add a challenge',
+      'What do you want to add to today\'s list?',
+      (text) => {
+        if (!text?.trim()) return;
+        setChallenges((prev) => [...prev, { id: `manual-${Date.now()}`, text: text.trim(), done: false, addedAt: Date.now() }]);
+      },
+    );
+  }
 
   return (
     <ScrollView
       style={{ backgroundColor: palette.bg }}
-      contentContainerStyle={{ padding: 20, paddingTop: 60, paddingBottom: 40 }}
-      refreshControl={
-        <RefreshControl refreshing={loading} onRefresh={refresh} tintColor={palette.accent} />
-      }
+      contentContainerStyle={styles.wrap}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={palette.accent} />}
     >
-      {/* Top bar: greeting + date on the left, XP pill on the right */}
-      <View style={styles.topBar}>
-        <View style={{ flex: 1 }}>
+      {/* Top bar */}
+      <View style={styles.top}>
+        <View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Logo size={28} />
-            <Text variant="title">Bonjour, {name}</Text>
-          </View>
-          <Text variant="muted" style={{ marginTop: 4, fontSize: 13 }}>
-            {formatToday()}
-          </Text>
-        </View>
-
-        {/* XP — upper-right corner + settings */}
-        <View style={{ alignItems: 'flex-end', gap: 8 }}>
-          <View style={[styles.xpPill, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}>
-            <Text style={{ color: palette.accent, fontWeight: '800', fontSize: 16 }}>{xp}</Text>
-            <Text variant="muted" style={{ fontSize: 9, letterSpacing: 0.5 }}>XP</Text>
-          </View>
-          <Pressable onPress={() => router.push('/tabs/settings')} hitSlop={8}>
-            <Text style={{ fontSize: 20 }}>⚙️</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {/* Streak card */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border, marginTop: 20 }]}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View>
-            <Text variant="label">Current streak</Text>
-            <Text style={{ fontSize: 28, fontWeight: '800', color: palette.text, marginTop: 2 }}>
-              {streak} {streak === 1 ? 'day' : 'days'}
+            <Logo size={22} />
+            <Text style={{ fontFamily: typography.serifMedium, fontSize: 26, color: palette.text }}>
+              Bonjour, {name}.
             </Text>
           </View>
-          <Text style={{ fontSize: 40 }}>🔥</Text>
+          <Mini style={{ marginTop: 2 }}>{formatWeekday()}</Mini>
         </View>
-      </View>
-
-      {/* Heatmap */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border, marginTop: 12 }]}>
-        <Text variant="label" style={{ marginBottom: 10 }}>Your last year</Text>
-        <Heatmap activeDays={activeDays} />
-      </View>
-
-      {/* Quick actions */}
-      <Text variant="label" style={{ marginTop: 20, marginBottom: 10 }}>Quick actions</Text>
-      <View style={styles.grid}>
-        {ACTIONS.map((a) => (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Pressable
-            key={a.key}
-            onPress={() => router.push(a.route)}
-            style={({ pressed }) => [
-              styles.tile,
-              {
-                backgroundColor: pressed ? palette.surfaceAlt : palette.surface,
-                borderColor: palette.border,
-              },
-            ]}
+            onPress={() => router.push('/tabs/report')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.blush, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}
           >
-            <Text style={{ fontSize: 28 }}>{a.glyph}</Text>
-            <Text style={{ fontWeight: '700', fontSize: 13, marginTop: 6, color: palette.text }}>
-              {a.label}
-            </Text>
+            <Icon name="flame" size={16} color={colors.roseDeep} strokeWidth={1.9} />
+            <Text style={{ fontWeight: '700', fontSize: 14, color: colors.roseDeep }}>{streak}</Text>
           </Pressable>
-        ))}
+          <Avatar initial={name.charAt(0).toUpperCase()} onPress={() => router.push('/tabs/profile')} />
+        </View>
       </View>
+
+      {/* Today's balance */}
+      <Card variant="tint" style={{ alignItems: 'center' }}>
+        <Mini>Today's balance</Mini>
+        <View style={{ marginVertical: 4 }}>
+          <BalanceRing pct1={tobaccoProgress} pct2={studyProgress} pct3={alcoholProgress} overallPct={overallPct} />
+        </View>
+        <Mini>Tap a focus area to check in</Mini>
+      </Card>
+
+      <SectionLabel>Your streak</SectionLabel>
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+            <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 26, color: colors.roseDeep }}>{streak}</Text>
+            <Mini>day streak</Mini>
+          </View>
+        </View>
+        <MonthCalendar activeDays={activeDays} />
+        <Mini style={{ marginTop: 8 }}>Each ringed day is today. Filled days are your streak. Keep it alive!</Mini>
+      </Card>
+
+      <SectionLabel>Your focus areas</SectionLabel>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+        <Tile icon="tobacco" color={colors.catTobacco} name="Tobacco" sub={`${tobaccoDays} days free`} progress={tobaccoProgress} onPress={() => router.push('/tabs/tobacco')} />
+        <Tile icon="alcohol" color={colors.catAlcohol} name="Alcohol" sub={`${weekFreeDays} free days`} progress={alcoholProgress} onPress={() => router.push('/tabs/alcohol')} />
+        <Tile icon="mind" color={colors.catMind} name="Emotional wellbeing" sub={mind.lastMoodLabel ? `Feeling ${mind.lastMoodLabel}` : 'No mood logged yet'} progress={mindProgress} onPress={() => router.push('/tabs/mind')} />
+        <Tile icon="academics" color={colors.catStudy} name="Academics" sub={`${studyDone}/${studyTotal} goals`} progress={studyProgress} onPress={() => router.push('/tabs/study')} />
+        <Tile icon="screen" color={colors.catScreen} name="Technology" sub={`${screenMinutesToday} min today`} progress={screenProgress} onPress={() => router.push('/tabs/screen')} wide />
+      </View>
+
+      <SectionLabel>Today's challenges</SectionLabel>
+      <Card style={{ paddingVertical: 4, paddingHorizontal: 20 }}>
+        {challenges.length === 0 ? (
+          <Mini style={{ paddingVertical: 14 }}>No challenges yet — generate or add one below.</Mini>
+        ) : (
+          challenges.map((c) => (
+            <CheckItem key={c.id} label={c.text} done={c.done} onToggle={() => toggleChallenge(c.id)} onDelete={() => deleteChallenge(c.id)} />
+          ))
+        )}
+      </Card>
+      <Button title="Generate today's challenges (AI)" icon="sparkle" onPress={generateAIChallenges} style={{ marginTop: 2 }} />
+      <Button title="+ Add a challenge manually" variant="ghost" size="sm" onPress={addChallengeManually} style={{ marginTop: 8 }} />
+      <Button title="View this week's report" variant="ghost" icon="trend" onPress={() => router.push('/tabs/report')} style={{ marginTop: 10 }} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  topBar: { flexDirection: 'row', alignItems: 'flex-start' },
-  xpPill: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-    minWidth: 56,
-  },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: {
-    width: '30%',
-    flexGrow: 1,
-    alignItems: 'center',
-    paddingVertical: 18,
-    borderWidth: 1,
-    borderRadius: 14,
-  },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 },
 });
