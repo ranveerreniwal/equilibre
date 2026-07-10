@@ -40,25 +40,37 @@ export async function generateCode(childLabel: string): Promise<{ ok: true; code
 }
 
 // ---- Adult: list dependents ----------------------------------------------
+// Child names/streaks come from guardian_visible_children() (migration 0007),
+// a SECURITY DEFINER function that returns ONLY display_name + streak — never
+// xp or anything else — rather than a raw join against profiles, which RLS
+// can't column-restrict.
 export async function listDependents(): Promise<Dependent[]> {
   const { data: auth } = await supabase.auth.getUser();
   const id = auth?.user?.id;
   if (!id) return [];
 
-  const { data: links } = await supabase
-    .from('guardian_links')
-    .select('id, child_id, share_streak, share_checkins, share_location, child:profiles!guardian_links_child_id_fkey(display_name, streak)')
-    .eq('guardian_id', id);
+  const [{ data: links }, { data: visible }] = await Promise.all([
+    supabase
+      .from('guardian_links')
+      .select('id, child_id, share_streak, share_checkins, share_location')
+      .eq('guardian_id', id),
+    supabase.rpc('guardian_visible_children'),
+  ]);
 
-  return (links ?? []).map((l: any) => ({
-    linkId: l.id,
-    childId: l.child_id,
-    displayName: l.child?.display_name ?? 'Dependent',
-    shareStreak: l.share_streak,
-    shareCheckins: l.share_checkins,
-    shareLocation: l.share_location,
-    streak: l.share_streak ? l.child?.streak : undefined,
-  }));
+  const byChild = new Map<string, any>((visible ?? []).map((v: any) => [v.child_id, v]));
+
+  return (links ?? []).map((l: any) => {
+    const v = byChild.get(l.child_id);
+    return {
+      linkId: l.id,
+      childId: l.child_id,
+      displayName: v?.display_name ?? 'Dependent',
+      shareStreak: l.share_streak,
+      shareCheckins: l.share_checkins,
+      shareLocation: l.share_location,
+      streak: l.share_streak ? v?.streak : undefined,
+    };
+  });
 }
 
 export async function getChildLocation(childId: string): Promise<{ shared: boolean; lat?: number; lng?: number; capturedAt?: string }> {
@@ -83,16 +95,19 @@ export async function getMyGuardianLink(): Promise<GuardianLink | null> {
   const id = auth?.user?.id;
   if (!id) return null;
 
-  const { data } = await supabase
-    .from('guardian_links')
-    .select('id, share_streak, share_checkins, share_location, guardian:profiles!guardian_links_guardian_id_fkey(display_name)')
-    .eq('child_id', id)
-    .maybeSingle();
+  const [{ data }, { data: guardians }] = await Promise.all([
+    supabase
+      .from('guardian_links')
+      .select('id, share_streak, share_checkins, share_location')
+      .eq('child_id', id)
+      .maybeSingle(),
+    supabase.rpc('child_visible_guardian'),
+  ]);
 
   if (!data) return null;
   return {
     linkId: data.id,
-    guardianName: (data as any).guardian?.display_name ?? 'Your guardian',
+    guardianName: guardians?.[0]?.display_name ?? 'Your guardian',
     shareStreak: data.share_streak,
     shareCheckins: data.share_checkins,
     shareLocation: data.share_location,
