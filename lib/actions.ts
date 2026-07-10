@@ -211,7 +211,7 @@ export async function listFeed(): Promise<ActionResult<PostRow[]>> {
       .in('post_id', ids)
       .order('created_at', { ascending: true });
     for (const r of replies ?? []) {
-      (repliesByPost[r.post_id] ||= []).push(r as ReplyRow);
+      (repliesByPost[r.post_id] ||= []).push(r as unknown as ReplyRow);
     }
   }
   const withReplies = (posts ?? []).map((p: any) => ({ ...p, replies: repliesByPost[p.id] ?? [] }));
