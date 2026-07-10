@@ -297,7 +297,7 @@ export default function Mind() {
       <Card>
         <Mini style={{ marginBottom: 10 }}>Drop in a small win — anything you're proud of.</Mini>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Input placeholder="e.g. Went for a walk today" value={winText} onChangeText={setWinText} style={{ flex: 1 }} />
+          <Input placeholder="e.g. Went for a walk today" value={winText} onChangeText={setWinText} maxLength={120} style={{ flex: 1 }} />
           <Button title="Add" size="sm" onPress={submitWin} style={{ width: 90 }} />
         </View>
         {wins.length > 0 && (

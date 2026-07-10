@@ -80,6 +80,12 @@ export default function Home() {
   const overallPct = Math.round(
     (tobaccoProgress + alcoholProgress + studyProgress + mindProgress + (100 - screenProgress)) / 5,
   );
+  // Rings are three tiers layered around the same real number (not three
+  // unrelated area metrics) so the visualization actually reflects the %
+  // printed in its center.
+  const ringOuter = overallPct;
+  const ringMid = Math.max(0, Math.min(100, overallPct - 12));
+  const ringInner = Math.max(0, Math.min(100, overallPct - 24));
 
   function toggleChallenge(id: string) {
     setChallenges((prev) => prev.map((c) => (c.id === id ? { ...c, done: !c.done } : c)));
@@ -149,7 +155,7 @@ export default function Home() {
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Today's balance</Mini>
         <View style={{ marginVertical: 4 }}>
-          <BalanceRing pct1={tobaccoProgress} pct2={studyProgress} pct3={alcoholProgress} overallPct={overallPct} />
+          <BalanceRing pct1={ringOuter} pct2={ringMid} pct3={ringInner} overallPct={overallPct} />
         </View>
         <Mini>Tap a focus area to check in</Mini>
       </Card>

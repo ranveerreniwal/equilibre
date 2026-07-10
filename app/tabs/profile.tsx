@@ -35,10 +35,12 @@ import {
 
 const LOCAL_KEYS = [CHALLENGES_KEY, TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY];
 
+const XP_PER_LEVEL = 2000; // matches ORIGINAL.html
+
 function levelInfo(xp: number) {
-  const level = Math.floor(xp / 1000) + 1;
-  const intoLevel = xp % 1000;
-  return { level, pct: (intoLevel / 1000) * 100, toNext: 1000 - intoLevel };
+  const level = Math.floor(xp / XP_PER_LEVEL) + 1;
+  const intoLevel = xp % XP_PER_LEVEL;
+  return { level, pct: (intoLevel / XP_PER_LEVEL) * 100, toNext: XP_PER_LEVEL - intoLevel };
 }
 
 export default function ProfileScreen() {
