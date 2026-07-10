@@ -17,7 +17,7 @@ import { Text, Card, SectionLabel, Mini, Button, Input } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
-import { logMood, completeBreathing, addWin, listWins, saveJournal, listJournal, XP } from '../../lib/actions';
+import { logMood, completeBreathing, addWin, listWins, listJournal, XP } from '../../lib/actions';
 import { apiGet, apiPost } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { QUOTES, quoteOfTheDay } from '../../lib/quotes';
@@ -50,7 +50,6 @@ const GROUNDING_STEPS = [
 
 interface Letter { id: string; created_at: string; unlock_at: string; unlocked: boolean; body: string | null; }
 interface Win { id: string; text: string; created_at: string; }
-interface JournalEntry { id: string; body: string; created_at: string; }
 
 function daysLeft(unlockAt: string): number {
   return Math.max(0, Math.ceil((new Date(unlockAt).getTime() - Date.now()) / (24 * 3600 * 1000)));
@@ -178,17 +177,14 @@ export default function Mind() {
   }
 
   // ---- private journal --------------------------------------------------------
-  const [journalText, setJournalText] = useState('');
-  const [journal, setJournal] = useState<JournalEntry[]>([]);
-  const loadJournal = useCallback(async () => { const r = await listJournal(); if (r.ok) setJournal(r.data); }, []);
-  async function submitJournal() {
-    if (!journalText.trim()) return;
-    const res = await saveJournal(journalText.trim(), false);
-    if (!res.ok) return show(res.error, 'error');
-    setJournalText('');
-    show(`+${XP.journal} XP`, 'success');
-    loadJournal();
-  }
+  // Journaling itself (with crisis detection + adaptive prompt) lives at
+  // /tabs/journal — this screen only shows a lightweight entry count and
+  // links out, rather than duplicating that safety-sensitive logic here.
+  const [journalCount, setJournalCount] = useState<number | null>(null);
+  const loadJournal = useCallback(async () => {
+    const r = await listJournal();
+    if (r.ok) setJournalCount(r.data.length);
+  }, []);
 
   useFocusEffect(useCallback(() => { loadWins(); loadLetters(); loadJournal(); }, [loadWins, loadLetters, loadJournal]));
 
@@ -337,16 +333,16 @@ export default function Mind() {
       </Card>
 
       <SectionLabel>Private journal</SectionLabel>
-      <Card>
-        <Input placeholder="Write a thought or a gratitude…" value={journalText} onChangeText={setJournalText} multiline style={{ height: 80, textAlignVertical: 'top' }} />
-        <Button title="Save entry" size="sm" onPress={submitJournal} style={{ marginTop: 10 }} />
-        {journal.slice(0, 5).map((j) => (
-          <View key={j.id} style={{ marginTop: 10, backgroundColor: palette.bg, borderRadius: 12, borderWidth: 1, borderColor: palette.border, padding: 12 }}>
-            <Mini>{new Date(j.created_at).toLocaleDateString()}</Mini>
-            <Text style={{ color: palette.text, marginTop: 4, lineHeight: 19 }}>{j.body}</Text>
+      <Pressable onPress={() => router.push('/tabs/journal')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="book" size={22} color={colors.roseDeep} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Open your journal</Text>
+            <Mini>{journalCount != null ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · ` : ''}Private to you, with a daily prompt</Mini>
           </View>
-        ))}
-      </Card>
+          <Icon name="trend" size={16} color={colors.mauveSoft} />
+        </Card>
+      </Pressable>
 
       <Pressable
         onPress={() => router.push('/tabs/support')}
