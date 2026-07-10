@@ -23,12 +23,13 @@ export function detectCrisis(text: string): boolean {
 }
 
 // A short, warm set of resources. These are widely-published lines; the app
-// shows them as options, never as a wall.
+// shows them as options, never as a wall. Matches ORIGINAL.html's Support
+// screen exactly (India-focused, same numbers) so the app doesn't show two
+// different, unreconciled helpline lists depending which screen you're on.
 export interface Helpline { name: string; contact: string; note: string; }
 
 export const HELPLINES: Helpline[] = [
-  { name: '988 Suicide & Crisis Lifeline (US)', contact: 'Call or text 988', note: '24/7, free, confidential' },
-  { name: 'Crisis Text Line', contact: 'Text HOME to 741741', note: 'US/CA · text-based support' },
-  { name: 'Samaritans (UK & ROI)', contact: 'Call 116 123', note: '24/7, free to call' },
-  { name: 'Find A Helpline (global)', contact: 'findahelpline.com', note: 'Search your country' },
+  { name: 'iCall', contact: 'Call 9152987821', note: 'Free, confidential' },
+  { name: 'Vandrevala Foundation', contact: 'Call 1860 2662 345', note: '24/7' },
+  { name: 'AASRA', contact: 'Call 9820466726', note: '24/7' },
 ];

@@ -78,10 +78,8 @@ export default function Journal() {
             <Pressable
               key={h.name}
               onPress={() => {
-                const url = h.contact.includes('findahelpline')
-                  ? 'https://findahelpline.com'
-                  : undefined;
-                if (url) Linking.openURL(url);
+                const digits = h.contact.replace(/\D/g, '');
+                if (digits) Linking.openURL(`tel:${digits}`);
               }}
               style={{ paddingVertical: 8 }}
             >
