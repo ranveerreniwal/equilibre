@@ -150,6 +150,7 @@ export default function Home() {
         </View>
         <MonthCalendar activeDays={activeDays} />
         <Mini style={{ marginTop: 8 }}>Each ringed day is today. Filled days are your streak. Keep it alive!</Mini>
+        <Button title="Do today's 60-second check-in" size="sm" onPress={() => router.push('/tabs/checkin')} style={{ marginTop: 12 }} />
       </Card>
 
       <SectionLabel>Your focus areas</SectionLabel>
