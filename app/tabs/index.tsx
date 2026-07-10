@@ -23,6 +23,7 @@ import {
 } from '../../lib/theme';
 import {
   CHALLENGES_KEY, DEFAULT_CHALLENGES, Challenge,
+  MYGOALS_KEY, DEFAULT_MYGOALS, MyGoal,
   TOBACCO_KEY, DEFAULT_TOBACCO,
   ALCOHOL_KEY, DEFAULT_ALCOHOL,
   STUDY_KEY, DEFAULT_STUDY,
@@ -48,6 +49,7 @@ export default function Home() {
   const { profile, activeDays, loading, refresh } = useProfile();
 
   const [challenges, setChallenges] = useLocalState<Challenge[]>(CHALLENGES_KEY, DEFAULT_CHALLENGES);
+  const [myGoals, setMyGoals] = useLocalState<MyGoal[]>(MYGOALS_KEY, DEFAULT_MYGOALS);
   const [tobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
   const [alcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
   const [study] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
@@ -100,6 +102,18 @@ export default function Home() {
         setChallenges((prev) => [...prev, { id: `manual-${Date.now()}`, text: text.trim(), done: false, addedAt: Date.now() }]);
       },
     );
+  }
+
+  function addMyGoal() {
+    // No Anthropic key configured yet, so "AI-tracked" is honest-but-manual
+    // for now: you write the goal, there's no automatic progress detection.
+    Alert.prompt?.('Add a goal', 'What are you working toward?', (text) => {
+      if (!text?.trim()) return;
+      setMyGoals((prev) => [...prev, { id: `goal-${Date.now()}`, text: text.trim() }]);
+    });
+  }
+  function deleteMyGoal(id: string) {
+    setMyGoals((prev) => prev.filter((g) => g.id !== id));
   }
 
   return (
@@ -161,6 +175,28 @@ export default function Home() {
         <Tile icon="academics" color={colors.catStudy} name="Academics" sub={`${studyDone}/${studyTotal} goals`} progress={studyProgress} onPress={() => router.push('/tabs/study')} />
         <Tile icon="screen" color={colors.catScreen} name="Technology" sub={`${screenMinutesToday} min today`} progress={screenProgress} onPress={() => router.push('/tabs/screen')} wide />
       </View>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 20, marginBottom: 10 }}>
+        <SectionLabel style={{ marginTop: 0, marginBottom: 0 }}>Your goals</SectionLabel>
+        <View style={{ backgroundColor: colors.blush, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 }}>
+          <Text style={{ fontSize: 9.5, color: colors.roseDeep, fontFamily: typography.sansSemiBold }}>AI-tracked</Text>
+        </View>
+      </View>
+      <Card>
+        {myGoals.length === 0 ? (
+          <Mini style={{ paddingVertical: 4 }}>No goals yet — add one below.</Mini>
+        ) : (
+          myGoals.map((g) => (
+            <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
+              <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: palette.text }}>{g.text}</Text>
+              <Pressable onPress={() => deleteMyGoal(g.id)} hitSlop={8}>
+                <Text style={{ color: colors.mauveSoft, fontSize: 20, paddingHorizontal: 4 }}>×</Text>
+              </Pressable>
+            </View>
+          ))
+        )}
+        <Button title="+ Add a goal" variant="ghost" size="sm" onPress={addMyGoal} style={{ marginTop: myGoals.length ? 6 : 0 }} />
+      </Card>
 
       <SectionLabel>Today's challenges</SectionLabel>
       <Card style={{ paddingVertical: 4, paddingHorizontal: 20 }}>

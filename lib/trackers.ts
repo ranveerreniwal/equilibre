@@ -13,6 +13,10 @@ export const DEFAULT_CHALLENGES: Challenge[] = [
   { id: 'c3', text: 'Take a 10-min screen break', done: false, addedAt: 0 },
 ];
 
+export const MYGOALS_KEY = 'eq_mygoals_v1';
+export interface MyGoal { id: string; text: string; }
+export const DEFAULT_MYGOALS: MyGoal[] = [];
+
 export const TOBACCO_KEY = 'eq_tobacco_v1';
 export interface TobaccoState {
   quitDate: string | null;   // ISO date the streak started
