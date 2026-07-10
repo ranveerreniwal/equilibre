@@ -41,11 +41,12 @@ export async function getInventory(): Promise<Record<string, number>> {
   return map;
 }
 
-// Returns new balance on success, or throws with 'INSUFFICIENT_XP' in message.
+// Spends Petals, never XP — buying things never lowers your level. Returns
+// the new Petals balance on success, or throws with 'INSUFFICIENT_PETALS'.
 export async function purchase(itemKey: string, cost: number): Promise<number> {
-  const { data, error } = await supabase.rpc('purchase_item', { p_item_key: itemKey, p_cost: cost });
+  const { data, error } = await supabase.rpc('purchase_item_petals', { p_item_key: itemKey, p_cost: cost });
   if (error) {
-    if (error.message.includes('INSUFFICIENT_XP')) throw new Error('INSUFFICIENT_XP');
+    if (error.message.includes('INSUFFICIENT_PETALS')) throw new Error('INSUFFICIENT_PETALS');
     throw new Error(error.message);
   }
   return data as number;

@@ -17,7 +17,7 @@ import { PetAvatar } from '../../lib/PetAvatar';
 import { ACCESSORIES, getPetMood, getInventory, purchase, PetMood } from '../../lib/pet';
 import { useProfile } from '../../lib/useProfile';
 
-const STREAK_FREEZE_COST = 75;
+const STREAK_FREEZE_COST = 300; // matches ORIGINAL.html (in Petals, not XP)
 
 export default function Pet() {
   const { palette } = useTheme();
@@ -55,7 +55,7 @@ export default function Pet() {
       celebrate();
       load();
     } catch (e: any) {
-      if (e.message === 'INSUFFICIENT_XP') show('Not enough XP yet', 'error');
+      if (e.message === 'INSUFFICIENT_PETALS') show('Not enough Petals yet', 'error');
       else show(e.message ?? 'Purchase failed', 'error');
     }
   }
@@ -80,10 +80,10 @@ export default function Pet() {
         <Text variant="muted" style={{ fontSize: 11 }}>(reflects your recent check-ins)</Text>
       </Pressable>
 
-      {/* XP balance */}
+      {/* Petals balance — separate from XP, so spending here never touches your level */}
       <View style={[styles.card, { backgroundColor: palette.surfaceAlt, borderColor: palette.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
         <Text variant="label">Your balance</Text>
-        <Text style={{ color: palette.accent, fontWeight: '800', fontSize: 18 }}>{profile?.xp ?? 0} XP</Text>
+        <Text style={{ color: palette.accent, fontWeight: '800', fontSize: 18 }}>🌸 {profile?.petals ?? 0}</Text>
       </View>
 
       {/* Closet */}
@@ -94,7 +94,7 @@ export default function Pet() {
             <Text style={{ fontSize: 26 }}>{a.glyph}</Text>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={{ color: palette.text, fontWeight: '700' }}>{a.label}</Text>
-              <Text variant="muted" style={{ fontSize: 12 }}>{a.cost} XP</Text>
+              <Text variant="muted" style={{ fontSize: 12 }}>🌸 {a.cost}</Text>
             </View>
             {owns(a.key) ? (
               <Text style={{ color: palette.good, fontWeight: '700' }}>Owned</Text>
@@ -112,7 +112,7 @@ export default function Pet() {
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={{ color: palette.text, fontWeight: '700' }}>Streak-Freeze Token</Text>
           <Text variant="muted" style={{ fontSize: 12 }}>
-            Owned: {freezeCount} · saves a missed day · {STREAK_FREEZE_COST} XP
+            Owned: {freezeCount} · saves a missed day · 🌸 {STREAK_FREEZE_COST}
           </Text>
         </View>
         <Button title="Buy" onPress={() => buy('streak_freeze', STREAK_FREEZE_COST, 'Streak-freeze')} style={{ width: 90, paddingVertical: 10 }} />

@@ -19,6 +19,7 @@ export interface Profile {
   accountType: 'adult' | 'minor';
   linkMode: 'linked' | 'independent' | null;
   xp: number;
+  petals: number;
   streak: number;
   communityBanned: boolean;
   banReason: string | null;
@@ -59,7 +60,7 @@ export function useProfile(): ProfileState {
     // Profile row (RLS: self-read).
     const { data: p, error: pErr } = await supabase
       .from('profiles')
-      .select('id, display_name, account_type, link_mode, xp, streak, community_banned, ban_reason')
+      .select('id, display_name, account_type, link_mode, xp, petals, streak, community_banned, ban_reason')
       .eq('id', uid)
       .single();
 
@@ -75,6 +76,7 @@ export function useProfile(): ProfileState {
       accountType: p.account_type,
       linkMode: p.link_mode,
       xp: p.xp,
+      petals: p.petals,
       streak: p.streak,
       communityBanned: p.community_banned,
       banReason: p.ban_reason,

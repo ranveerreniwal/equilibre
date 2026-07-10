@@ -9,10 +9,9 @@
 // covers the same ground properly, so "Parental controls" routes there
 // instead of duplicating a parallel, weaker mechanism.
 //
-// ORIGINAL.html's "Petals" currency is flavor text — the actual backend
-// (migration 0004) spends XP itself via purchase_item, so the shop below is
-// honestly labeled "Unlock with XP" rather than promising a separate wallet
-// that doesn't exist.
+// Petals are a real currency (migration 0008): earned 1:1 alongside XP,
+// spent independently via purchase_item_petals — so buying things here never
+// touches your level, matching ORIGINAL.html.
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
@@ -72,7 +71,7 @@ export default function ProfileScreen() {
       show('Purchased!', 'success');
       await Promise.all([refresh(), load()]);
     } catch (e: any) {
-      show(e?.message === 'INSUFFICIENT_XP' ? 'Not enough XP yet' : 'Could not complete purchase', 'error');
+      show(e?.message === 'INSUFFICIENT_PETALS' ? 'Not enough Petals yet' : 'Could not complete purchase', 'error');
     } finally {
       setBusyItem(null);
     }
@@ -153,7 +152,8 @@ export default function ProfileScreen() {
       </Card>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <SectionLabel>Unlock with XP</SectionLabel>
+        <SectionLabel style={{ marginBottom: 0 }}>Unlock with Petals</SectionLabel>
+        <Mini style={{ marginTop: 20 }}>🌸 {profile?.petals ?? 0}</Mini>
       </View>
       <Card>
         {ACCESSORIES.map((a) => {
@@ -167,7 +167,7 @@ export default function ProfileScreen() {
               {owned ? (
                 <Mini style={{ color: colors.good }}>Owned</Mini>
               ) : (
-                <Button title={`${a.cost} XP`} size="sm" loading={busyItem === a.key} onPress={() => buy(a.key, a.cost)} style={{ width: 90 }} />
+                <Button title={`🌸 ${a.cost}`} size="sm" loading={busyItem === a.key} onPress={() => buy(a.key, a.cost)} style={{ width: 90 }} />
               )}
             </View>
           );
