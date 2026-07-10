@@ -21,7 +21,8 @@ import {
   ViewStyle,
 } from 'react-native';
 import { useTheme } from './ThemeProvider';
-import { radius } from './theme';
+import { radius, colors, typography } from './theme';
+import { Icon, IconName } from './icons';
 
 // ----------------------------------------------------------------------------
 // Text — themed by default, with a few semantic variants.
@@ -46,15 +47,23 @@ export function Text(
 export function Button(props: {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'ghost';
+  variant?: 'primary' | 'ghost' | 'dark';
+  size?: 'md' | 'sm';
+  icon?: IconName;
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
 }) {
   const { palette } = useTheme();
-  const { title, onPress, variant = 'primary', loading, disabled, style } = props;
+  const { title, onPress, variant = 'primary', size = 'md', icon, loading, disabled, style } = props;
   const isPrimary = variant === 'primary';
+  const isDark = variant === 'dark';
   const isDisabled = disabled || loading;
+  const sm = size === 'sm';
+
+  const bg = isDark ? colors.ink : isPrimary ? palette.accent : palette.surface;
+  const border = isDark ? colors.ink : isPrimary ? palette.accent : palette.border;
+  const textColor = isDark || isPrimary ? palette.accentInk : palette.text;
 
   return (
     <Pressable
@@ -62,26 +71,22 @@ export function Button(props: {
       disabled={isDisabled}
       style={({ pressed }) => [
         styles.btn,
+        sm && styles.btnSm,
         {
-          backgroundColor: isPrimary ? palette.accent : palette.surface,
-          borderColor: isPrimary ? palette.accent : palette.border,
+          backgroundColor: bg,
+          borderColor: border,
           opacity: isDisabled ? 0.5 : pressed ? 0.85 : 1,
         },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isPrimary ? palette.accentInk : palette.accent} />
+        <ActivityIndicator color={textColor} />
       ) : (
-        <RNText
-          style={{
-            color: isPrimary ? palette.accentInk : palette.text,
-            fontWeight: '700',
-            fontSize: 15,
-          }}
-        >
-          {title}
-        </RNText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {icon && <Icon name={icon} size={sm ? 15 : 17} color={textColor} strokeWidth={1.7} />}
+          <RNText style={{ color: textColor, fontWeight: '700', fontSize: sm ? 13.5 : 15 }}>{title}</RNText>
+        </View>
       )}
     </Pressable>
   );
@@ -139,6 +144,248 @@ export function ErrorText({ children }: { children?: string }) {
   return <RNText style={{ color: palette.danger, fontSize: 13, marginTop: 4 }}>{children}</RNText>;
 }
 
+// ----------------------------------------------------------------------------
+// Card — the base surface. variant 'tint' = theme-tinted, 'dark' = the fixed
+// near-black accent card from ORIGINAL.html (stays dark regardless of the
+// app's own light/dark toggle — it's a deliberate high-contrast accent, not a
+// theme surface). Dark-card children should set their own text color to
+// palette.accentInk-on-ink, i.e. white / colors.pink, since Card only sets
+// the surface.
+// ----------------------------------------------------------------------------
+export function Card({
+  variant = 'default',
+  style,
+  children,
+}: {
+  variant?: 'default' | 'tint' | 'dark';
+  style?: ViewStyle;
+  children?: React.ReactNode;
+}) {
+  const { palette } = useTheme();
+  const variantStyle: ViewStyle =
+    variant === 'dark'
+      ? { backgroundColor: colors.ink, borderWidth: 0 }
+      : variant === 'tint'
+      ? { backgroundColor: palette.surfaceAlt, borderColor: palette.border, borderWidth: 1 }
+      : { backgroundColor: palette.surface, borderColor: palette.border, borderWidth: 1 };
+  return <View style={[styles.card, variantStyle, style]}>{children}</View>;
+}
+
+// ----------------------------------------------------------------------------
+// SectionLabel / Mini — the mono, uppercase, mauve micro-labels used
+// everywhere in ORIGINAL.html ("Your focus areas", "12:04pm", etc).
+// ----------------------------------------------------------------------------
+export function SectionLabel({ children, style }: { children?: React.ReactNode; style?: ViewStyle }) {
+  return (
+    <RNText style={[styles.sectionLabel, style]} numberOfLines={1}>
+      {children}
+    </RNText>
+  );
+}
+
+export function Mini({ children, style, color }: { children?: React.ReactNode; style?: any; color?: string }) {
+  return <RNText style={[styles.mini, color ? { color } : null, style]}>{children}</RNText>;
+}
+
+// ----------------------------------------------------------------------------
+// BigNum — the big Fraunces stat number ("11 days", "₹1.2k saved").
+// ----------------------------------------------------------------------------
+export function BigNum({
+  value,
+  unit,
+  size = 44,
+  color,
+}: {
+  value: React.ReactNode;
+  unit?: string;
+  size?: number;
+  color?: string;
+}) {
+  return (
+    <RNText style={{ fontFamily: typography.serifSemiBold, fontSize: size, color: color ?? colors.roseDeep }}>
+      {value}
+      {unit ? <RNText style={{ fontSize: size * 0.36, color: colors.mauve, fontWeight: '500' }}> {unit}</RNText> : null}
+    </RNText>
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Avatar — the rose circular initial badge.
+// ----------------------------------------------------------------------------
+export function Avatar({
+  initial,
+  size = 42,
+  onPress,
+  goldFrame,
+}: {
+  initial: string;
+  size?: number;
+  onPress?: () => void;
+  goldFrame?: boolean;
+}) {
+  const content = (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: colors.rose,
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...(goldFrame ? { borderWidth: 3, borderColor: '#E8B84B' } : null),
+      }}
+    >
+      <RNText style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{initial}</RNText>
+    </View>
+  );
+  return onPress ? <Pressable onPress={onPress}>{content}</Pressable> : content;
+}
+
+// ----------------------------------------------------------------------------
+// Tile — a focus-area tile on Home (colored logo chip, name, sub, progress
+// bar). `wide` spans the full grid row (Technology in ORIGINAL.html).
+// ----------------------------------------------------------------------------
+export function Tile({
+  icon,
+  color,
+  name,
+  sub,
+  progress,
+  onPress,
+  wide,
+}: {
+  icon: IconName;
+  color: string;
+  name: string;
+  sub: string;
+  progress: number;
+  onPress: () => void;
+  wide?: boolean;
+}) {
+  const { palette } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.tile,
+        { backgroundColor: palette.surface, borderColor: palette.border },
+        wide ? { flexBasis: '100%' } : { flexBasis: '48%' },
+        pressed && { transform: [{ scale: 0.97 }] },
+      ]}
+    >
+      <View style={[styles.catLogo, { backgroundColor: color }]}>
+        <Icon name={icon} size={19} color="#fff" />
+      </View>
+      <RNText style={{ fontSize: 14, fontWeight: '700', color: palette.text, marginTop: 8 }}>{name}</RNText>
+      <Mini style={{ marginTop: 2 }}>{sub}</Mini>
+      <View style={styles.tbar}>
+        <View style={[styles.tbarFill, { width: `${Math.max(0, Math.min(100, progress))}%` }]} />
+      </View>
+    </Pressable>
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Pill — the rounded chip used for trigger locations, coping tools, timer
+// presets, etc.
+// ----------------------------------------------------------------------------
+export function Pill({
+  label,
+  icon,
+  active,
+  locked,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  icon?: IconName;
+  active?: boolean;
+  locked?: boolean;
+  disabled?: boolean;
+  onPress?: () => void;
+}) {
+  const fg = active ? '#fff' : colors.roseDeep;
+  return (
+    <Pressable
+      onPress={disabled ? undefined : onPress}
+      style={({ pressed }) => [
+        styles.pill,
+        { backgroundColor: active ? colors.rose : colors.blush },
+        (locked || disabled) && { opacity: locked ? 0.55 : 0.4 },
+        pressed && !disabled && { transform: [{ scale: 0.94 }] },
+      ]}
+    >
+      {icon && <Icon name={icon} size={13} color={fg} strokeWidth={1.7} />}
+      <RNText style={{ color: fg, fontWeight: '700', fontSize: 12, marginLeft: icon ? 6 : 0 }}>{label}</RNText>
+    </Pressable>
+  );
+}
+
+// ----------------------------------------------------------------------------
+// CheckItem — a checkbox row (Today's challenges, study goals). `photoIcon`
+// swaps the trailing delete "×" for a camera button (photo-verified goals).
+// ----------------------------------------------------------------------------
+export function CheckItem({
+  label,
+  done,
+  onToggle,
+  onDelete,
+  rightSlot,
+}: {
+  label: string;
+  done: boolean;
+  onToggle: () => void;
+  onDelete?: () => void;
+  rightSlot?: React.ReactNode;
+}) {
+  const { palette } = useTheme();
+  return (
+    <View style={[styles.checkItem, { borderBottomColor: palette.border }]}>
+      <Pressable
+        onPress={onToggle}
+        style={[
+          styles.checkBox,
+          { borderColor: colors.pink },
+          done && { backgroundColor: colors.good, borderColor: colors.good },
+        ]}
+      >
+        {done && <Icon name="check-sm" size={13} color="#fff" strokeWidth={2.2} />}
+      </Pressable>
+      <Pressable onPress={onToggle} style={{ flex: 1 }}>
+        <RNText
+          style={[
+            { fontSize: 14.5, fontWeight: '600', color: palette.text, lineHeight: 19 },
+            done && { color: colors.mauveSoft, textDecorationLine: 'line-through' },
+          ]}
+        >
+          {label}
+        </RNText>
+      </Pressable>
+      {rightSlot}
+      {onDelete && (
+        <Pressable onPress={onDelete} hitSlop={8}>
+          <RNText style={{ color: colors.mauveSoft, fontSize: 20, paddingHorizontal: 4 }}>×</RNText>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+// ----------------------------------------------------------------------------
+// StatBox — one cell of a stat-row (three stats side by side).
+// ----------------------------------------------------------------------------
+export function StatBox({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
+  return (
+    <Card style={{ flex: 1, alignItems: 'center', paddingVertical: 16, paddingHorizontal: 10, marginBottom: 0 }}>
+      <Mini>{label}</Mini>
+      <RNText style={{ fontFamily: typography.serifSemiBold, fontSize: 26, color: colors.roseDeep, marginTop: 4 }}>
+        {value}
+      </RNText>
+      {sub ? <Mini style={{ marginTop: 2 }}>{sub}</Mini> : null}
+    </Card>
+  );
+}
+
 const styles = StyleSheet.create({
   btn: {
     width: '100%',
@@ -148,6 +395,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginVertical: 6,
+  },
+  btnSm: {
+    paddingVertical: 12,
+    borderRadius: 13,
   },
   input: {
     width: '100%',
@@ -162,6 +413,73 @@ const styles = StyleSheet.create({
     right: 12,
     top: 0,
     bottom: 0,
+    justifyContent: 'center',
+  },
+  card: {
+    borderRadius: radius.lg,
+    padding: 20,
+    marginBottom: 14,
+  },
+  sectionLabel: {
+    fontSize: 11,
+    color: colors.mauve,
+    fontFamily: typography.mono,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginTop: 20,
+    marginBottom: 10,
+  },
+  mini: {
+    fontSize: 11,
+    color: colors.mauve,
+    fontFamily: typography.mono,
+  },
+  tile: {
+    borderWidth: 1,
+    borderRadius: radius.lg - 2,
+    padding: 16,
+  },
+  catLogo: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tbar: {
+    height: 5,
+    backgroundColor: colors.blush,
+    borderRadius: 5,
+    marginTop: 12,
+    overflow: 'hidden',
+  },
+  tbarFill: {
+    height: '100%',
+    backgroundColor: colors.rose,
+    borderRadius: 5,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    marginRight: 6,
+    marginBottom: 8,
+  },
+  checkItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  checkBox: {
+    width: 26,
+    height: 26,
+    borderRadius: 9,
+    borderWidth: 2,
+    alignItems: 'center',
     justifyContent: 'center',
   },
 });

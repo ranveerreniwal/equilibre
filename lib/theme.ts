@@ -65,3 +65,29 @@ export const typography = {
 
 export const radius = { sm: 10, md: 16, lg: 22, pill: 999 };
 export const space = (n: number) => n * 4; // 4pt spacing scale
+
+// Fixed ORIGINAL.html brand colors — used for things that stay constant
+// regardless of the light/dark toggle: dark accent cards, category logo
+// chips, chart bars, badge rings. Screens should still pull bg/surface/text
+// from useTheme(); reach for `colors` only when ORIGINAL.html hard-codes
+// a specific hex rather than a theme-relative one.
+export const colors = {
+  white: '#FFFFFF',
+  cream: '#FFF6FA',
+  blush: '#FFEAF2',
+  blushDeep: '#FFD9E8',
+  pink: '#FF9EC1',
+  rose: '#FF5C93',
+  roseDeep: '#E0407A',
+  ink: '#1A0E14',
+  mauve: '#9C5C77',
+  mauveSoft: '#C98BA5',
+  good: '#38B48B',
+  line: 'rgba(26,14,20,0.09)',
+  // category logo chip colors, exactly as in ORIGINAL.html
+  catTobacco: '#F2755B',
+  catAlcohol: '#A78BFA',
+  catMind: '#FF6FA0',
+  catStudy: '#FFB648',
+  catScreen: '#4FB6C4',
+};
