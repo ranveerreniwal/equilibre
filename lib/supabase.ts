@@ -8,23 +8,25 @@
 
 import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
-import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { ChunkedSecureStore } from './chunkedSecureStore';
 
-// SecureStore is native-only; fall back to localStorage on web.
+// SecureStore is native-only; fall back to localStorage on web. Native writes
+// go through ChunkedSecureStore since a Supabase session routinely exceeds
+// SecureStore's ~2048-byte per-entry guidance.
 const ExpoSecureStoreAdapter = {
   getItem: (key: string) =>
     Platform.OS === 'web'
       ? Promise.resolve(globalThis.localStorage?.getItem(key) ?? null)
-      : SecureStore.getItemAsync(key),
+      : ChunkedSecureStore.getItem(key),
   setItem: (key: string, value: string) =>
     Platform.OS === 'web'
       ? Promise.resolve(globalThis.localStorage?.setItem(key, value))
-      : SecureStore.setItemAsync(key, value),
+      : ChunkedSecureStore.setItem(key, value),
   removeItem: (key: string) =>
     Platform.OS === 'web'
       ? Promise.resolve(globalThis.localStorage?.removeItem(key))
-      : SecureStore.deleteItemAsync(key),
+      : ChunkedSecureStore.removeItem(key),
 };
 
 // These come from app config / .env — NEVER hard-code the service key here.
