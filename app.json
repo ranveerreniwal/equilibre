@@ -17,8 +17,26 @@
         }
       ]
     ],
-    "ios": { "supportsTablet": true, "bundleIdentifier": "com.equilibre.app" },
-    "android": { "package": "com.equilibre.app" },
-    "web": { "bundler": "metro", "output": "server" }
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.equilibre.app"
+    },
+    "android": {
+      "package": "com.equilibre.app",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "server"
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "c45f8fe8-8db4-48bc-84b3-5a733ad417b4"
+      }
+    }
   }
 }
