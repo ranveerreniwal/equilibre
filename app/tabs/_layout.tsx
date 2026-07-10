@@ -54,7 +54,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="report" options={{ href: null }} />
       <Tabs.Screen name="support" options={{ href: null }} />
       <Tabs.Screen name="premium" options={{ href: null }} />
-      <Tabs.Screen name="parental" options={{ href: null }} />
 
       {/* Reachable from the You screen. */}
       <Tabs.Screen name="journal" options={{ href: null }} />

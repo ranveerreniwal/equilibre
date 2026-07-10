@@ -1,0 +1,195 @@
+// ============================================================================
+// app/tabs/profile.tsx — You (ORIGINAL.html #s-profile). Profile header, dark
+// mode, parental controls (routes to the real Family screen — see note
+// below), level/XP, premium banner, stats, badges summary, rewards shop,
+// entry points to Journal/Pet/Family, sign out / reset.
+//
+// ORIGINAL.html's #s-parental is a simplified local-PIN mockup; this app
+// already has a real guardian-linked Family system (lib/family.ts) that
+// covers the same ground properly, so "Parental controls" routes there
+// instead of duplicating a parallel, weaker mechanism.
+//
+// ORIGINAL.html's "Petals" currency is flavor text — the actual backend
+// (migration 0004) spends XP itself via purchase_item, so the shop below is
+// honestly labeled "Unlock with XP" rather than promising a separate wallet
+// that doesn't exist.
+// ============================================================================
+
+import React, { useCallback, useState } from 'react';
+import { View, ScrollView, Pressable, Switch, Platform, Alert, StyleSheet } from 'react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useTheme } from '../../lib/ThemeProvider';
+import { Text, Card, SectionLabel, Mini, Button, StatBox, Avatar } from '../../lib/ui';
+import { Icon } from '../../lib/icons';
+import { colors, typography } from '../../lib/theme';
+import { useFeedback } from '../../lib/useFeedback';
+import { useProfile } from '../../lib/useProfile';
+import { logout } from '../../lib/auth';
+import { BADGES } from '../../lib/badges';
+import { loadBadgeStats } from '../../lib/actions';
+import { ACCESSORIES, getInventory, purchase } from '../../lib/pet';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  CHALLENGES_KEY, TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
+} from '../../lib/trackers';
+
+const LOCAL_KEYS = [CHALLENGES_KEY, TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY];
+
+function levelInfo(xp: number) {
+  const level = Math.floor(xp / 1000) + 1;
+  const intoLevel = xp % 1000;
+  return { level, pct: (intoLevel / 1000) * 100, toNext: 1000 - intoLevel };
+}
+
+export default function ProfileScreen() {
+  const { palette, isDark, toggle } = useTheme();
+  const router = useRouter();
+  const { show, Feedback } = useFeedback();
+  const { profile, refresh } = useProfile();
+  const [badgeCount, setBadgeCount] = useState(0);
+  const [checkinCount, setCheckinCount] = useState(0);
+  const [inventory, setInventory] = useState<Record<string, number>>({});
+  const [busyItem, setBusyItem] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const stats = await loadBadgeStats();
+    setBadgeCount(BADGES.filter((b) => b.earned(stats)).length);
+    setCheckinCount(stats.checkins);
+    setInventory(await getInventory());
+  }, []);
+  useFocusEffect(useCallback(() => { refresh(); load(); }, [refresh, load]));
+
+  const name = profile?.displayName ?? 'Friend';
+  const xp = profile?.xp ?? 0;
+  const { level, pct, toNext } = levelInfo(xp);
+
+  async function buy(itemKey: string, cost: number) {
+    setBusyItem(itemKey);
+    try {
+      await purchase(itemKey, cost);
+      show('Purchased!', 'success');
+      await Promise.all([refresh(), load()]);
+    } catch (e: any) {
+      show(e?.message === 'INSUFFICIENT_XP' ? 'Not enough XP yet' : 'Could not complete purchase', 'error');
+    } finally {
+      setBusyItem(null);
+    }
+  }
+
+  function resetAppData() {
+    Alert.alert('Reset app data?', 'This clears all local trackers (challenges, tobacco/alcohol/study/screen logs) on this device. Your account, XP, and streak are untouched.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Reset',
+        style: 'destructive',
+        onPress: async () => {
+          await AsyncStorage.removeMany(LOCAL_KEYS);
+          show('Local app data reset', 'success');
+        },
+      },
+    ]);
+  }
+
+  async function onSignOut() {
+    await logout();
+    router.replace('/auth');
+  }
+
+  return (
+    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <Feedback />
+      <View style={styles.header}>
+        <Avatar initial={name.charAt(0).toUpperCase()} />
+        <Text style={{ fontFamily: typography.serifMedium, fontSize: 22, color: palette.text, flex: 1 }}>{name}</Text>
+        <Icon name="pencil" size={18} color={palette.textMuted} />
+      </View>
+
+      <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name="moon" size={20} color={colors.roseDeep} />
+          <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Dark mode</Text>
+        </View>
+        <Switch value={isDark} onValueChange={toggle} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
+      </Card>
+
+      <Button title="Parental controls" icon="shield" variant="ghost" size="sm" onPress={() => router.push('/tabs/family')} style={{ marginBottom: 14 }} />
+
+      <Card variant="dark" style={{ alignItems: 'center' }}>
+        <Text style={{ color: colors.pink, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>
+          Level {level} · Wellness explorer
+        </Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', marginTop: 6 }}>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 28, color: '#fff' }}>{xp.toLocaleString()}</Text>
+          <Mini style={{ color: 'rgba(255,255,255,.6)' }}>XP · {toNext.toLocaleString()} to level {level + 1}</Mini>
+        </View>
+        <View style={{ height: 8, backgroundColor: colors.blush, borderRadius: 8, width: '100%', marginTop: 8, overflow: 'hidden' }}>
+          <View style={{ width: `${pct}%`, height: '100%', backgroundColor: colors.rose, borderRadius: 8 }} />
+        </View>
+      </Card>
+
+      <Pressable onPress={() => router.push('/tabs/premium')}>
+        <Card variant="tint" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="gem" size={26} color={colors.roseDeep} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Go Premium</Text>
+            <Mini>Unlimited sounds, deeper reports, priority support</Mini>
+          </View>
+          <Icon name="trend" size={16} color={colors.mauveSoft} />
+        </Card>
+      </Pressable>
+
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+        <StatBox label="Streak" value={profile?.streak ?? 0} sub="days" />
+        <StatBox label="Check-ins" value={checkinCount} sub="total" />
+        <StatBox label="Badges" value={badgeCount} sub={`of ${BADGES.length}`} />
+      </View>
+
+      <SectionLabel>Achievement badges</SectionLabel>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Mini>{badgeCount} of {BADGES.length} earned</Mini>
+        <Button title="See all badges" variant="ghost" size="sm" onPress={() => router.push('/tabs/badges')} style={{ width: 150 }} />
+      </Card>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <SectionLabel>Unlock with XP</SectionLabel>
+      </View>
+      <Card>
+        {ACCESSORIES.map((a) => {
+          const owned = (inventory[a.key] ?? 0) > 0;
+          return (
+            <View key={a.key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: palette.border }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ fontSize: 22 }}>{a.glyph}</Text>
+                <Text style={{ fontWeight: '600', fontSize: 13.5, color: palette.text }}>{a.label}</Text>
+              </View>
+              {owned ? (
+                <Mini style={{ color: colors.good }}>Owned</Mini>
+              ) : (
+                <Button title={`${a.cost} XP`} size="sm" loading={busyItem === a.key} onPress={() => buy(a.key, a.cost)} style={{ width: 90 }} />
+              )}
+            </View>
+          );
+        })}
+      </Card>
+
+      <SectionLabel>More</SectionLabel>
+      <Button title="Journal, Pet & Family" variant="ghost" size="sm" onPress={() => router.push('/tabs/journal')} style={{ marginBottom: 8 }} />
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
+        <Button title="Pet" variant="ghost" size="sm" onPress={() => router.push('/tabs/pet')} style={{ flex: 1 }} />
+        <Button title="Family" variant="ghost" size="sm" onPress={() => router.push('/tabs/family')} style={{ flex: 1 }} />
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button title="Wisdom" variant="ghost" size="sm" onPress={() => router.push('/tabs/quotes')} style={{ flex: 1 }} />
+        <Button title="Sounds" variant="ghost" size="sm" onPress={() => router.push('/tabs/audio')} style={{ flex: 1 }} />
+      </View>
+
+      <Button title="Reset app data" variant="ghost" size="sm" onPress={resetAppData} style={{ marginTop: 20 }} />
+      <Button title="Sign out" variant="ghost" onPress={onSignOut} style={{ marginTop: 8 }} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
+});
