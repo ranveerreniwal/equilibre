@@ -1,0 +1,108 @@
+// ============================================================================
+// lib/family.ts — guardian/child linking + consent + location.
+// ----------------------------------------------------------------------------
+// Adult side: generate guardian codes, list linked dependents, read a shared
+// child's latest location (only returns data if the child consented).
+// Child side: view their guardian link and toggle the share_* consent flags,
+// which is the ONLY control over what a guardian can see.
+// ============================================================================
+
+import { supabase } from './supabase';
+import { apiGet } from './api';
+
+export interface Dependent {
+  linkId: string;
+  childId: string;
+  displayName: string;
+  shareStreak: boolean;
+  shareCheckins: boolean;
+  shareLocation: boolean;
+  streak?: number;
+}
+
+// ---- Adult: generate a guardian code -------------------------------------
+export async function generateCode(childLabel: string): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
+  const { data: auth } = await supabase.auth.getUser();
+  const id = auth?.user?.id;
+  if (!id) return { ok: false, error: 'Not signed in.' };
+
+  // Generate an EQ + 4-char code. Retry a couple of times on collision.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const code = 'EQ' + Math.random().toString(36).slice(2, 6).toUpperCase();
+    if (!/^EQ[A-Z0-9]{4,8}$/.test(code)) continue;
+    const { error } = await supabase.from('guardian_codes').insert({
+      code, guardian_id: id, child_label: childLabel || null,
+    });
+    if (!error) return { ok: true, code };
+    if (!error.message.includes('duplicate')) return { ok: false, error: error.message };
+  }
+  return { ok: false, error: 'Could not generate a unique code, try again.' };
+}
+
+// ---- Adult: list dependents ----------------------------------------------
+export async function listDependents(): Promise<Dependent[]> {
+  const { data: auth } = await supabase.auth.getUser();
+  const id = auth?.user?.id;
+  if (!id) return [];
+
+  const { data: links } = await supabase
+    .from('guardian_links')
+    .select('id, child_id, share_streak, share_checkins, share_location, child:profiles!guardian_links_child_id_fkey(display_name, streak)')
+    .eq('guardian_id', id);
+
+  return (links ?? []).map((l: any) => ({
+    linkId: l.id,
+    childId: l.child_id,
+    displayName: l.child?.display_name ?? 'Dependent',
+    shareStreak: l.share_streak,
+    shareCheckins: l.share_checkins,
+    shareLocation: l.share_location,
+    streak: l.share_streak ? l.child?.streak : undefined,
+  }));
+}
+
+export async function getChildLocation(childId: string): Promise<{ shared: boolean; lat?: number; lng?: number; capturedAt?: string }> {
+  const res = await apiGet<{ shared: boolean; location?: { lat: number; lng: number; captured_at: string } }>(
+    `/api/location?childId=${encodeURIComponent(childId)}`,
+  );
+  if (!res?.shared || !res.location) return { shared: false };
+  return { shared: true, lat: res.location.lat, lng: res.location.lng, capturedAt: res.location.captured_at };
+}
+
+// ---- Child: view + control the guardian link -----------------------------
+export interface GuardianLink {
+  linkId: string;
+  guardianName: string;
+  shareStreak: boolean;
+  shareCheckins: boolean;
+  shareLocation: boolean;
+}
+
+export async function getMyGuardianLink(): Promise<GuardianLink | null> {
+  const { data: auth } = await supabase.auth.getUser();
+  const id = auth?.user?.id;
+  if (!id) return null;
+
+  const { data } = await supabase
+    .from('guardian_links')
+    .select('id, share_streak, share_checkins, share_location, guardian:profiles!guardian_links_guardian_id_fkey(display_name)')
+    .eq('child_id', id)
+    .maybeSingle();
+
+  if (!data) return null;
+  return {
+    linkId: data.id,
+    guardianName: (data as any).guardian?.display_name ?? 'Your guardian',
+    shareStreak: data.share_streak,
+    shareCheckins: data.share_checkins,
+    shareLocation: data.share_location,
+  };
+}
+
+export async function updateConsent(
+  linkId: string,
+  patch: Partial<{ share_streak: boolean; share_checkins: boolean; share_location: boolean }>,
+): Promise<boolean> {
+  const { error } = await supabase.from('guardian_links').update(patch).eq('id', linkId);
+  return !error;
+}

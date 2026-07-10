@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Équilibre",
+    "slug": "equilibre",
+    "version": "0.1.0",
+    "scheme": "equilibre",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Équilibre uses location only when a young person has explicitly turned on location sharing with their guardian. It is off by default and can be turned off at any time."
+        }
+      ]
+    ],
+    "ios": { "supportsTablet": true, "bundleIdentifier": "com.equilibre.app" },
+    "android": { "package": "com.equilibre.app" },
+    "web": { "bundler": "metro", "output": "server" }
+  }
+}

@@ -1,0 +1,299 @@
+// ============================================================================
+// lib/actions.ts — the app's write layer.
+// ----------------------------------------------------------------------------
+// Every mutation the UI performs goes through here so the pattern is consistent:
+// insert content, then award XP via the server RPC (which is the ONLY way XP
+// moves). Each function returns a typed {ok,error} result so screens can show
+// calm feedback instead of throwing.
+//
+// XP amounts live here as named constants so the economy is defined in one
+// place rather than scattered across screens.
+// ============================================================================
+
+import { supabase } from './supabase';
+
+export const XP = {
+  checkin: 10,
+  mood: 5,
+  breathing: 30,
+  win: 10,
+  journal: 15,
+  values: 15,
+  letter: 25,
+  community_post: 20,
+} as const;
+
+export type ActionResult<T = void> =
+  | { ok: true; data: T }
+  | { ok: false; error: string };
+
+async function awardXp(delta: number, reason: string): Promise<void> {
+  // Fire-and-check: if this fails we surface it, but the content is already
+  // saved. XP is server-authoritative via the RPC from migration 0004.
+  const { error } = await supabase.rpc('award_xp', { p_delta: delta, p_reason: reason });
+  if (error) throw new Error(error.message);
+}
+
+function uid(): Promise<string | null> {
+  return supabase.auth.getUser().then(({ data }) => data?.user?.id ?? null);
+}
+
+// ----------------------------------------------------------------------------
+// 60-second check-in
+// ----------------------------------------------------------------------------
+export async function saveCheckin(
+  mood: number,
+  goal: string,
+  reflection: string,
+): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    const { error } = await supabase.from('checkins').insert({
+      user_id: id, mood, goal, reflection,
+    });
+    if (error) return { ok: false, error: error.message };
+    await awardXp(XP.checkin, 'checkin');
+    await bumpStreak();
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Mood log (standalone quick mood, distinct from the full check-in)
+// ----------------------------------------------------------------------------
+export async function logMood(score: number): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    // A mood-only log is stored as a check-in with no goal/reflection.
+    const { error } = await supabase.from('checkins').insert({
+      user_id: id, mood: score, goal: null, reflection: null,
+    });
+    if (error) return { ok: false, error: error.message };
+    await awardXp(XP.mood, 'mood');
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Breathing session complete
+// ----------------------------------------------------------------------------
+export async function completeBreathing(): Promise<ActionResult> {
+  try {
+    await awardXp(XP.breathing, 'breathing');
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Could not award XP.' };
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Wins jar
+// ----------------------------------------------------------------------------
+export async function addWin(text: string): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    const { error } = await supabase.from('wins').insert({ user_id: id, text });
+    if (error) return { ok: false, error: error.message };
+    await awardXp(XP.win, 'win');
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
+  }
+}
+
+export async function listWins(): Promise<ActionResult<{ id: string; text: string; created_at: string }[]>> {
+  const { data, error } = await supabase
+    .from('wins')
+    .select('id, text, created_at')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data ?? [] };
+}
+
+// ----------------------------------------------------------------------------
+// Journal (crisis flag is set by the caller after local keyword scan)
+// ----------------------------------------------------------------------------
+export async function saveJournal(body: string, crisisFlag: boolean): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    const { error } = await supabase.from('journal_entries').insert({
+      user_id: id, body, crisis_flag: crisisFlag,
+    });
+    if (error) return { ok: false, error: error.message };
+    await awardXp(XP.journal, 'journal');
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
+  }
+}
+
+export async function listJournal(): Promise<ActionResult<{ id: string; body: string; created_at: string }[]>> {
+  const { data, error } = await supabase
+    .from('journal_entries')
+    .select('id, body, created_at')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data ?? [] };
+}
+
+// ----------------------------------------------------------------------------
+// Values / Why (single row upsert)
+// ----------------------------------------------------------------------------
+export async function saveValues(body: string): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    const { data: existing } = await supabase
+      .from('values_statements').select('user_id').eq('user_id', id).maybeSingle();
+    const { error } = await supabase
+      .from('values_statements')
+      .upsert({ user_id: id, body, updated_at: new Date().toISOString() });
+    if (error) return { ok: false, error: error.message };
+    if (!existing) await awardXp(XP.values, 'values'); // award once, on first save
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
+  }
+}
+
+export async function getValues(): Promise<string> {
+  const { data } = await supabase.from('values_statements').select('body').maybeSingle();
+  return data?.body ?? '';
+}
+
+// ----------------------------------------------------------------------------
+// Streak maintenance. Called after a check-in. Reads today's check-in count and
+// updates the streak via a dedicated RPC (defined in migration 0005 below).
+// ----------------------------------------------------------------------------
+async function bumpStreak(): Promise<void> {
+  const { error } = await supabase.rpc('bump_streak');
+  if (error) throw new Error(error.message);
+}
+
+// ----------------------------------------------------------------------------
+// Community: posts + threaded replies. Writes are blocked server-side for
+// banned users (RLS), so a rejected insert surfaces as a friendly error.
+// ----------------------------------------------------------------------------
+export interface PostRow {
+  id: string; author_id: string; body: string; created_at: string;
+  author?: { display_name: string };
+  replies?: ReplyRow[];
+}
+export interface ReplyRow {
+  id: string; post_id: string; author_id: string; body: string; created_at: string;
+  author?: { display_name: string };
+}
+
+export async function listFeed(): Promise<ActionResult<PostRow[]>> {
+  const { data: posts, error } = await supabase
+    .from('posts')
+    .select('id, author_id, body, created_at, author:profiles(display_name)')
+    .order('created_at', { ascending: false })
+    .limit(50);
+  if (error) return { ok: false, error: error.message };
+
+  const ids = (posts ?? []).map((p: any) => p.id);
+  let repliesByPost: Record<string, ReplyRow[]> = {};
+  if (ids.length) {
+    const { data: replies } = await supabase
+      .from('replies')
+      .select('id, post_id, author_id, body, created_at, author:profiles(display_name)')
+      .in('post_id', ids)
+      .order('created_at', { ascending: true });
+    for (const r of replies ?? []) {
+      (repliesByPost[r.post_id] ||= []).push(r as ReplyRow);
+    }
+  }
+  const withReplies = (posts ?? []).map((p: any) => ({ ...p, replies: repliesByPost[p.id] ?? [] }));
+  return { ok: true, data: withReplies as PostRow[] };
+}
+
+export async function createPost(body: string): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    const { error } = await supabase.from('posts').insert({ author_id: id, body });
+    if (error) {
+      // RLS rejection for banned users shows as a policy error.
+      if (error.message.toLowerCase().includes('row-level') || error.code === '42501') {
+        return { ok: false, error: 'Posting is disabled on your account.' };
+      }
+      return { ok: false, error: error.message };
+    }
+    await awardXp(XP.community_post, 'community_post');
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
+  }
+}
+
+export async function createReply(postId: string, body: string): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    const { error } = await supabase.from('replies').insert({ post_id: postId, author_id: id, body });
+    if (error) {
+      if (error.message.toLowerCase().includes('row-level') || error.code === '42501') {
+        return { ok: false, error: 'Replying is disabled on your account.' };
+      }
+      return { ok: false, error: error.message };
+    }
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
+  }
+}
+
+// ----------------------------------------------------------------------------
+// Aggregate stats for the badges screen. Uses head:true count queries so we
+// fetch counts, not rows. XP/streak come from the profile.
+// ----------------------------------------------------------------------------
+export async function loadBadgeStats(): Promise<{
+  xp: number; streak: number; checkins: number; wins: number;
+  journalEntries: number; posts: number; breathingSessions: number;
+  valuesSet: boolean; lettersSealed: number; accessoriesOwned: number;
+}> {
+  const id = await uid();
+  const zero = {
+    xp: 0, streak: 0, checkins: 0, wins: 0, journalEntries: 0, posts: 0,
+    breathingSessions: 0, valuesSet: false, lettersSealed: 0, accessoriesOwned: 0,
+  };
+  if (!id) return zero;
+
+  const [prof, checkins, wins, journal, posts, letters, values, inventory, ledger] = await Promise.all([
+    supabase.from('profiles').select('xp, streak').eq('id', id).single(),
+    supabase.from('checkins').select('id', { count: 'exact', head: true }),
+    supabase.from('wins').select('id', { count: 'exact', head: true }),
+    supabase.from('journal_entries').select('id', { count: 'exact', head: true }),
+    supabase.from('posts').select('id', { count: 'exact', head: true }).eq('author_id', id),
+    supabase.from('future_letters').select('id', { count: 'exact', head: true }),
+    supabase.from('values_statements').select('user_id').maybeSingle(),
+    supabase.from('inventory').select('item_key, qty'),
+    supabase.from('xp_ledger').select('id', { count: 'exact', head: true }).eq('reason', 'breathing'),
+  ]);
+
+  const accessoriesOwned = (inventory.data ?? []).filter((r: any) => r.item_key.startsWith('pet_') && r.qty > 0).length;
+
+  return {
+    xp: prof.data?.xp ?? 0,
+    streak: prof.data?.streak ?? 0,
+    checkins: checkins.count ?? 0,
+    wins: wins.count ?? 0,
+    journalEntries: journal.count ?? 0,
+    posts: posts.count ?? 0,
+    breathingSessions: ledger.count ?? 0,
+    valuesSet: !!values.data,
+    lettersSealed: letters.count ?? 0,
+    accessoriesOwned,
+  };
+}

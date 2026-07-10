@@ -1,0 +1,126 @@
+// ============================================================================
+// app/tabs/journal.tsx — private journal with adaptive prompt + crisis care.
+// ----------------------------------------------------------------------------
+// PRIVATE: journal entries are owner-only at the DB level; no guardian ever
+// sees them. Today's prompt is fetched from /api/journal-prompt, which adapts
+// to yesterday's entry when AI is configured (and falls back to a gentle prompt
+// library otherwise). If the local crisis scan flags acute distress, we surface
+// a calm, dismissible card of helplines — we never block writing.
+// ============================================================================
+
+import React, { useCallback, useState } from 'react';
+import { ScrollView, View, StyleSheet, Linking, Pressable } from 'react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useTheme } from '../../lib/ThemeProvider';
+import { Text, Button, Input } from '../../lib/ui';
+import { useFeedback } from '../../lib/useFeedback';
+import { saveJournal, listJournal, XP } from '../../lib/actions';
+import { apiGet } from '../../lib/api';
+import { detectCrisis, HELPLINES } from '../../lib/crisis';
+
+interface Entry { id: string; body: string; created_at: string; }
+
+export default function Journal() {
+  const { palette } = useTheme();
+  const router = useRouter();
+  const { show, Feedback } = useFeedback();
+
+  const [prompt, setPrompt] = useState('What is on your mind today?');
+  const [body, setBody] = useState('');
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [showCrisis, setShowCrisis] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const [p, list] = await Promise.all([
+      apiGet<{ prompt: string }>('/api/journal-prompt'),
+      listJournal(),
+    ]);
+    if (p?.prompt) setPrompt(p.prompt);
+    if (list.ok) setEntries(list.data);
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  function onChange(t: string) {
+    setBody(t);
+    if (!showCrisis && detectCrisis(t)) setShowCrisis(true);
+  }
+
+  async function submit() {
+    if (!body.trim()) return show('Write something first.', 'error');
+    const crisis = detectCrisis(body);
+    setBusy(true);
+    const res = await saveJournal(body.trim(), crisis);
+    setBusy(false);
+    if (!res.ok) return show(res.error, 'error');
+    setBody('');
+    show(`+${XP.journal} XP`, 'success');
+    load();
+  }
+
+  return (
+    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <Feedback />
+      <Text variant="title" style={{ marginBottom: 6 }}>Journal</Text>
+      <Text variant="muted" style={{ marginBottom: 16 }}>Private to you. Always.</Text>
+
+      {/* Crisis care card — gentle, dismissible, never blocking */}
+      {showCrisis && (
+        <View style={[styles.card, { backgroundColor: palette.surfaceAlt, borderColor: palette.accent }]}>
+          <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 8 }}>
+            You deserve support right now 💗
+          </Text>
+          <Text variant="muted" style={{ marginBottom: 12 }}>
+            If things feel heavy, reaching out can help. These are free and confidential.
+          </Text>
+          {HELPLINES.map((h) => (
+            <Pressable
+              key={h.name}
+              onPress={() => {
+                const url = h.contact.includes('findahelpline')
+                  ? 'https://findahelpline.com'
+                  : undefined;
+                if (url) Linking.openURL(url);
+              }}
+              style={{ paddingVertical: 8 }}
+            >
+              <Text style={{ color: palette.text, fontWeight: '600' }}>{h.name}</Text>
+              <Text style={{ color: palette.accent }}>{h.contact}</Text>
+              <Text variant="muted" style={{ fontSize: 11 }}>{h.note}</Text>
+            </Pressable>
+          ))}
+          <Button title="Dismiss" variant="ghost" onPress={() => setShowCrisis(false)} style={{ marginTop: 8 }} />
+        </View>
+      )}
+
+      {/* Today's adaptive prompt */}
+      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Text variant="label" style={{ marginBottom: 6 }}>Today's prompt</Text>
+        <Text style={{ color: palette.text, fontStyle: 'italic', marginBottom: 12 }}>{prompt}</Text>
+        <Input
+          placeholder="Write freely..."
+          value={body}
+          onChangeText={onChange}
+          multiline
+          style={{ height: 140, textAlignVertical: 'top' }}
+        />
+        <Button title="Save entry" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
+      </View>
+
+      {entries.map((e) => (
+        <View key={e.id} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Text style={{ color: palette.text, lineHeight: 20 }} numberOfLines={4}>{e.body}</Text>
+          <Text variant="muted" style={{ fontSize: 11, marginTop: 6 }}>
+            {new Date(e.created_at).toLocaleDateString()}
+          </Text>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
+});

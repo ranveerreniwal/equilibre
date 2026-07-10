@@ -1,0 +1,174 @@
+// ============================================================================
+// lib/auth.ts — age-gated authentication flows.
+// ----------------------------------------------------------------------------
+// Implements the routing tree from the spec:
+//
+//                 [Onboarding Entry]
+//                   /            \
+//            [Under 18]         [18+ Adult]
+//             /     \          /    |     \
+//        [Code]  [Email]  [Login][Signup][Forgot]
+//
+// All functions return a discriminated result so the UI can handle errors
+// cleanly instead of dealing with thrown exceptions everywhere (the spec's
+// "catch and cleanly bubble up" requirement).
+// ============================================================================
+
+import { supabase } from './supabase';
+
+export type AuthResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+// Basic but real validation (the "Form Validation Defenses" requirement).
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateCredentials(email: string, password: string): string | null {
+  if (!EMAIL_RE.test(email)) return 'Please enter a valid email address.';
+  if (password.length < 6) return 'Password must be at least 6 characters.';
+  return null;
+}
+
+// ----------------------------------------------------------------------------
+// ADULT (18+) — signup
+// ----------------------------------------------------------------------------
+export async function adultSignUp(
+  email: string,
+  password: string,
+  displayName: string,
+): Promise<AuthResult> {
+  const invalid = validateCredentials(email, password);
+  if (invalid) return { ok: false, error: invalid };
+
+  const { error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        account_type: 'adult',
+        display_name: displayName || email.split('@')[0],
+      },
+    },
+  });
+  if (error) return { ok: false, error: humanize(error.message) };
+  return { ok: true };
+}
+
+// ----------------------------------------------------------------------------
+// ADULT (18+) — login
+// ----------------------------------------------------------------------------
+export async function login(email: string, password: string): Promise<AuthResult> {
+  const invalid = validateCredentials(email, password);
+  if (invalid) return { ok: false, error: invalid };
+
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return { ok: false, error: humanize(error.message) };
+  return { ok: true };
+}
+
+// ----------------------------------------------------------------------------
+// ADULT (18+) — forgot password
+// ----------------------------------------------------------------------------
+export async function forgotPassword(email: string): Promise<AuthResult> {
+  if (!EMAIL_RE.test(email)) return { ok: false, error: 'Enter a valid email.' };
+  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  if (error) return { ok: false, error: humanize(error.message) };
+  return { ok: true };
+}
+
+// ----------------------------------------------------------------------------
+// UNDER-18 — Branch 2: independent private email signup (no guardian link)
+// ----------------------------------------------------------------------------
+export async function minorEmailSignUp(
+  email: string,
+  password: string,
+  displayName: string,
+  birthYear: number,
+): Promise<AuthResult> {
+  const invalid = validateCredentials(email, password);
+  if (invalid) return { ok: false, error: invalid };
+  if (!isUnder18(birthYear)) {
+    return { ok: false, error: 'This path is for under-18 accounts.' };
+  }
+
+  const { error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        account_type: 'minor',
+        link_mode: 'independent',
+        display_name: displayName || 'Friend',
+        birth_year: String(birthYear),
+      },
+    },
+  });
+  if (error) return { ok: false, error: humanize(error.message) };
+  return { ok: true };
+}
+
+// ----------------------------------------------------------------------------
+// UNDER-18 — Branch 1: linked signup via guardian code.
+// We create the account first (as 'linked'), then redeem the code via the
+// server RPC, which validates + creates the guardian_link atomically.
+// ----------------------------------------------------------------------------
+export async function minorCodeSignUp(
+  email: string,
+  password: string,
+  displayName: string,
+  birthYear: number,
+  guardianCode: string,
+): Promise<AuthResult> {
+  const invalid = validateCredentials(email, password);
+  if (invalid) return { ok: false, error: invalid };
+  if (!/^EQ[A-Z0-9]{4,8}$/.test(guardianCode.trim().toUpperCase())) {
+    return { ok: false, error: 'That guardian code doesn’t look right.' };
+  }
+
+  const { error: signUpErr } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        account_type: 'minor',
+        link_mode: 'linked',
+        display_name: displayName || 'Friend',
+        birth_year: String(birthYear),
+      },
+    },
+  });
+  if (signUpErr) return { ok: false, error: humanize(signUpErr.message) };
+
+  // Redeem the code. If email confirmation is on, the session may not exist yet;
+  // in that case we surface a clear message telling them to confirm then link.
+  const { error: rpcErr } = await supabase.rpc('redeem_guardian_code', {
+    p_code: guardianCode.trim().toUpperCase(),
+  });
+  if (rpcErr) {
+    // Account exists but link failed — recoverable, not fatal.
+    return { ok: false, error: rpcErr.message.replace(/^.*?:\s*/, '') };
+  }
+  return { ok: true };
+}
+
+export async function logout(): Promise<void> {
+  await supabase.auth.signOut();
+}
+
+// ----------------------------------------------------------------------------
+// Helpers
+// ----------------------------------------------------------------------------
+export function isUnder18(birthYear: number): boolean {
+  const age = new Date().getFullYear() - birthYear;
+  return age < 18;
+}
+
+// Turn raw Supabase/network errors into calm, human messages.
+function humanize(msg: string): string {
+  const m = msg.toLowerCase();
+  if (m.includes('already registered')) return 'That email already has an account. Try logging in.';
+  if (m.includes('invalid login')) return 'Email or password is incorrect.';
+  if (m.includes('network')) return 'Network hiccup — check your connection and try again.';
+  if (m.includes('rate limit')) return 'Too many attempts. Please wait a moment and retry.';
+  return msg;
+}

@@ -1,0 +1,231 @@
+// ============================================================================
+// app/tabs/family.tsx — parent dashboard (adult) OR guardian view (child).
+// ----------------------------------------------------------------------------
+// Branches on account type:
+//   ADULT  -> generate guardian codes, see connected dependents (only the data
+//             each child chose to share), and view a shared child's last known
+//             location if — and only if — that child enabled location sharing.
+//   MINOR  -> see who their guardian is and control exactly what is shared via
+//             consent toggles. A private (independent) minor sees a short note
+//             that no one is linked.
+//
+// Location is opt-in and off by default. The child's toggle here is the single
+// source of truth; flipping it off immediately cuts guardian access (RLS).
+// ============================================================================
+
+import React, { useCallback, useState } from 'react';
+import { ScrollView, View, StyleSheet, Switch, Pressable, Platform } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import * as Location from 'expo-location';
+import { useTheme } from '../../lib/ThemeProvider';
+import { Text, Button, Input } from '../../lib/ui';
+import { useFeedback } from '../../lib/useFeedback';
+import { useProfile } from '../../lib/useProfile';
+import {
+  generateCode, listDependents, getChildLocation, Dependent,
+  getMyGuardianLink, updateConsent, GuardianLink,
+} from '../../lib/family';
+import { apiPost } from '../../lib/api';
+
+export default function Family() {
+  const { palette } = useTheme();
+  const { profile } = useProfile();
+  const isAdult = profile?.accountType === 'adult';
+
+  return (
+    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <Text variant="title" style={{ marginBottom: 6 }}>Family</Text>
+      {isAdult ? <AdultDashboard /> : <ChildView linkMode={profile?.linkMode ?? null} />}
+    </ScrollView>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ADULT
+// ---------------------------------------------------------------------------
+function AdultDashboard() {
+  const { palette } = useTheme();
+  const { show, Feedback } = useFeedback();
+  const [label, setLabel] = useState('');
+  const [code, setCode] = useState<string | null>(null);
+  const [deps, setDeps] = useState<Dependent[]>([]);
+  const [locs, setLocs] = useState<Record<string, string>>({});
+
+  const load = useCallback(async () => {
+    setDeps(await listDependents());
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function gen() {
+    const res = await generateCode(label.trim());
+    if (!res.ok) return show(res.error, 'error');
+    setCode(res.code);
+    show('Code generated', 'success');
+  }
+
+  async function viewLocation(childId: string) {
+    const res = await getChildLocation(childId);
+    if (!res.shared) {
+      setLocs((m) => ({ ...m, [childId]: 'Not shared' }));
+    } else {
+      setLocs((m) => ({
+        ...m,
+        [childId]: `${res.lat!.toFixed(4)}, ${res.lng!.toFixed(4)} · ${new Date(res.capturedAt!).toLocaleTimeString()}`,
+      }));
+    }
+  }
+
+  return (
+    <>
+      <Feedback />
+      <Text variant="muted" style={{ marginBottom: 16 }}>
+        Connect with a young person and see only what they choose to share.
+      </Text>
+
+      {/* Generate code */}
+      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Text variant="label" style={{ marginBottom: 8 }}>Generate a guardian code</Text>
+        <Input placeholder="Nickname (e.g. Sam)" value={label} onChangeText={setLabel} />
+        <Button title="Generate code" onPress={gen} style={{ marginTop: 8 }} />
+        {code && (
+          <View style={{ marginTop: 12, alignItems: 'center' }}>
+            <Text style={{ fontSize: 26, fontWeight: '800', color: palette.accent, letterSpacing: 3 }}>{code}</Text>
+            <Text variant="muted" style={{ fontSize: 12, marginTop: 4 }}>
+              Share this with them. It expires in 7 days and can be used once.
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {/* Connected accounts */}
+      <Text variant="label" style={{ marginTop: 8, marginBottom: 10 }}>Connected accounts</Text>
+      {deps.length === 0 ? (
+        <Text variant="muted">No one is linked yet. Generate a code to invite someone.</Text>
+      ) : deps.map((d) => (
+        <View key={d.linkId} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Text style={{ fontWeight: '700', color: palette.text }}>{d.displayName}</Text>
+          <Text variant="muted" style={{ fontSize: 12, marginTop: 4 }}>
+            {d.shareStreak ? `Streak: ${d.streak ?? '—'} · ` : ''}
+            {d.shareCheckins ? 'Check-ins shared · ' : ''}
+            {d.shareLocation ? 'Location shared' : 'Location private'}
+          </Text>
+          {d.shareLocation && (
+            <Pressable onPress={() => viewLocation(d.childId)} style={{ marginTop: 8 }}>
+              <Text style={{ color: palette.accent, fontWeight: '600' }}>
+                {locs[d.childId] ? `📍 ${locs[d.childId]}` : 'View last location'}
+              </Text>
+            </Pressable>
+          )}
+          {!d.shareStreak && !d.shareCheckins && !d.shareLocation && (
+            <Text variant="muted" style={{ fontSize: 12, marginTop: 6, fontStyle: 'italic' }}>
+              This person hasn't shared any data. That's their choice to make.
+            </Text>
+          )}
+        </View>
+      ))}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// CHILD
+// ---------------------------------------------------------------------------
+function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) {
+  const { palette } = useTheme();
+  const { show, Feedback } = useFeedback();
+  const [link, setLink] = useState<GuardianLink | null>(null);
+  const [sharing, setSharing] = useState(false);
+
+  const load = useCallback(async () => {
+    setLink(await getMyGuardianLink());
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function toggle(field: 'share_streak' | 'share_checkins' | 'share_location', value: boolean) {
+    if (!link) return;
+    // For location, request device permission before enabling.
+    if (field === 'share_location' && value) {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        show('Location permission denied', 'error');
+        return;
+      }
+      // Push one immediate location so the guardian sees something.
+      try {
+        const pos = await Location.getCurrentPositionAsync({});
+        await apiPost('/api/location', {
+          lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy,
+        });
+      } catch { /* non-fatal */ }
+    }
+    const ok = await updateConsent(link.linkId, { [field]: value } as any);
+    if (!ok) return show('Could not update', 'error');
+    setLink({ ...link, [field === 'share_streak' ? 'shareStreak' : field === 'share_checkins' ? 'shareCheckins' : 'shareLocation']: value });
+    show('Updated', 'success');
+  }
+
+  if (linkMode === 'independent') {
+    return (
+      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border, marginTop: 12 }]}>
+        <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 6 }}>Private account</Text>
+        <Text variant="muted">
+          Your account is completely private. No guardian is linked, and no one can see your data.
+        </Text>
+      </View>
+    );
+  }
+
+  if (!link) {
+    return (
+      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border, marginTop: 12 }]}>
+        <Feedback />
+        <Text variant="muted">No guardian is linked yet.</Text>
+      </View>
+    );
+  }
+
+  return (
+    <>
+      <Feedback />
+      <View style={[styles.card, { backgroundColor: palette.surfaceAlt, borderColor: palette.accent, marginTop: 12 }]}>
+        <Text variant="label">Your guardian</Text>
+        <Text style={{ fontSize: 18, fontWeight: '700', color: palette.text, marginTop: 4 }}>{link.guardianName}</Text>
+      </View>
+
+      <Text variant="label" style={{ marginTop: 8, marginBottom: 10 }}>What you share</Text>
+      <Text variant="muted" style={{ marginBottom: 12, fontSize: 12 }}>
+        You're in control. Turn anything off at any time — your journal is always private and can never be shared.
+      </Text>
+
+      <ConsentRow label="Streak" desc="Your day count" value={link.shareStreak} onChange={(v) => toggle('share_streak', v)} />
+      <ConsentRow label="Check-ins" desc="Your mood check-ins" value={link.shareCheckins} onChange={(v) => toggle('share_checkins', v)} />
+      <ConsentRow label="Location" desc="Your current location" value={link.shareLocation} onChange={(v) => toggle('share_location', v)} />
+    </>
+  );
+}
+
+function ConsentRow({ label, desc, value, onChange }: {
+  label: string; desc: string; value: boolean; onChange: (v: boolean) => void;
+}) {
+  const { palette } = useTheme();
+  return (
+    <View style={[styles.row, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontWeight: '700', color: palette.text }}>{label}</Text>
+        <Text variant="muted" style={{ fontSize: 12 }}>{desc}</Text>
+      </View>
+      <Switch
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ true: palette.accent, false: palette.border }}
+        thumbColor={Platform.OS === 'android' ? palette.surface : undefined}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 10 },
+});

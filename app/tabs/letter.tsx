@@ -1,0 +1,108 @@
+// ============================================================================
+// app/tabs/letter.tsx — "Letter to future me" (30-day seal).
+// ----------------------------------------------------------------------------
+// Write a letter that's sealed for 30 days. The seal is enforced server-side
+// (the letters API returns body:null until unlock_at), so a locked letter
+// genuinely can't be read early. Locked letters show a countdown; unlocked ones
+// reveal their text.
+// ============================================================================
+
+import React, { useCallback, useState } from 'react';
+import { ScrollView, View, StyleSheet } from 'react-native';
+import { useRouter, useFocusEffect } from 'expo-router';
+import { useTheme } from '../../lib/ThemeProvider';
+import { Text, Button, Input } from '../../lib/ui';
+import { useFeedback } from '../../lib/useFeedback';
+import { apiGet, apiPost } from '../../lib/api';
+import { supabase } from '../../lib/supabase';
+
+interface Letter {
+  id: string;
+  created_at: string;
+  unlock_at: string;
+  unlocked: boolean;
+  body: string | null;
+}
+
+function daysLeft(unlockAt: string): number {
+  const ms = new Date(unlockAt).getTime() - Date.now();
+  return Math.max(0, Math.ceil(ms / (24 * 3600 * 1000)));
+}
+
+export default function LetterScreen() {
+  const { palette } = useTheme();
+  const router = useRouter();
+  const { show, Feedback } = useFeedback();
+  const [body, setBody] = useState('');
+  const [letters, setLetters] = useState<Letter[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const res = await apiGet<{ letters: Letter[] }>('/api/letters');
+    if (res?.letters) setLetters(res.letters);
+  }, []);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function submit() {
+    if (!body.trim()) return show('Write your letter first.', 'error');
+    setBusy(true);
+    // Award XP client-side via RPC (letter content is created by the API route).
+    const res = await apiPost('/api/letters', { body: body.trim() });
+    if (res?.ok) {
+      await supabase.rpc('award_xp', { p_delta: 25, p_reason: 'letter' });
+    }
+    setBusy(false);
+    if (!res?.ok) return show(res?.error ?? 'Could not seal letter.', 'error');
+    setBody('');
+    show('Sealed for 30 days · +25 XP', 'success');
+    load();
+  }
+
+  return (
+    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <Feedback />
+      <Text variant="title" style={{ marginBottom: 6 }}>Letter to Future Me</Text>
+      <Text variant="muted" style={{ marginBottom: 16 }}>
+        Write to yourself. It stays sealed for 30 days.
+      </Text>
+
+      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Input
+          placeholder="Dear future me..."
+          value={body}
+          onChangeText={setBody}
+          multiline
+          style={{ height: 140, textAlignVertical: 'top' }}
+        />
+        <Button title="Seal letter" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
+      </View>
+
+      {letters.map((l) => (
+        <View key={l.id} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          {l.unlocked ? (
+            <>
+              <Text variant="label" style={{ color: palette.good, marginBottom: 6 }}>Unlocked</Text>
+              <Text style={{ color: palette.text, lineHeight: 20 }}>{l.body}</Text>
+            </>
+          ) : (
+            <>
+              <Text variant="label" style={{ marginBottom: 6 }}>🔒 Sealed</Text>
+              <Text variant="muted">Opens in {daysLeft(l.unlock_at)} day{daysLeft(l.unlock_at) === 1 ? '' : 's'}.</Text>
+            </>
+          )}
+          <Text variant="muted" style={{ fontSize: 11, marginTop: 8 }}>
+            Written {new Date(l.created_at).toLocaleDateString()}
+          </Text>
+        </View>
+      ))}
+
+      <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ marginTop: 8 }} />
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
+});

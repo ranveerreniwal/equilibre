@@ -1,0 +1,131 @@
+// ============================================================================
+// app/auth/minor.tsx — the under-18 flow.
+// ----------------------------------------------------------------------------
+// Two sub-modes (spec Branch 1 & 2):
+//   'choose' -> pick how to sign up
+//   'code'   -> link to a guardian via their code (minorCodeSignUp)
+//   'email'  -> private, unlinked account (minorEmailSignUp)
+// A birth-year field verifies the account really is under 18 before creating it.
+// ============================================================================
+
+import React, { useState } from 'react';
+import { View, ScrollView, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useTheme } from '../../lib/ThemeProvider';
+import { Text, Button, Input, ErrorText } from '../../lib/ui';
+import { Logo } from '../../lib/Logo';
+import { minorCodeSignUp, minorEmailSignUp, isUnder18 } from '../../lib/auth';
+
+type Mode = 'choose' | 'code' | 'email';
+
+export default function MinorAuth() {
+  const { palette } = useTheme();
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>('choose');
+
+  // shared form state
+  const [name, setName] = useState('');
+  const [year, setYear] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const thisYear = new Date().getFullYear();
+
+  function validateShared(): string | null {
+    if (!name.trim()) return 'Please enter a name.';
+    const y = parseInt(year, 10);
+    if (!y || y < thisYear - 100 || y > thisYear) return 'Enter a valid birth year.';
+    if (!isUnder18(y)) return 'This path is for under-18 accounts. Use the 18+ option.';
+    return null;
+  }
+
+  async function submitEmail() {
+    setError('');
+    const v = validateShared();
+    if (v) return setError(v);
+    setBusy(true);
+    const res = await minorEmailSignUp(email.trim(), password, name.trim(), parseInt(year, 10));
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    router.replace('/tabs'); // into the app
+  }
+
+  async function submitCode() {
+    setError('');
+    const v = validateShared();
+    if (v) return setError(v);
+    setBusy(true);
+    const res = await minorCodeSignUp(
+      email.trim(), password, name.trim(), parseInt(year, 10), code.trim(),
+    );
+    setBusy(false);
+    if (!res.ok) return setError(res.error);
+    router.replace('/tabs');
+  }
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: palette.bg }}
+      contentContainerStyle={styles.wrap}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.inner}>
+        <Logo size={48} />
+
+        {mode === 'choose' && (
+          <>
+            <Text variant="title" style={{ marginTop: 16, marginBottom: 6 }}>Your account</Text>
+            <Text variant="muted" style={{ textAlign: 'center', marginBottom: 24 }}>
+              Choose how you'd like to get started.
+            </Text>
+            <Button title="Create a private account (email)" onPress={() => { setError(''); setMode('email'); }} />
+            <Button title="Use a guardian's code" variant="ghost" onPress={() => { setError(''); setMode('code'); }} />
+            <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ opacity: 0.7 }} />
+            <Text variant="muted" style={{ fontSize: 12, textAlign: 'center', marginTop: 16 }}>
+              A private account is completely isolated — no one is linked to it.
+            </Text>
+          </>
+        )}
+
+        {(mode === 'email' || mode === 'code') && (
+          <>
+            <Text variant="title" style={{ marginTop: 16, marginBottom: 6 }}>
+              {mode === 'code' ? 'Link with a guardian' : 'Private account'}
+            </Text>
+            <Text variant="muted" style={{ textAlign: 'center', marginBottom: 16 }}>
+              {mode === 'code'
+                ? 'Enter the code your guardian generated for you.'
+                : 'This account stays private to you.'}
+            </Text>
+
+            <Input placeholder="Name" value={name} onChangeText={setName} autoCapitalize="words" />
+            <Input placeholder="Birth year (e.g. 2010)" value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} />
+            <Input placeholder="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+            <Input placeholder="Password (min 6 characters)" value={password} onChangeText={setPassword} password />
+            {mode === 'code' && (
+              <Input placeholder="Guardian code (e.g. EQ7X2A)" value={code} onChangeText={(t) => setCode(t.toUpperCase())} autoCapitalize="characters" maxLength={10} />
+            )}
+
+            <ErrorText>{error}</ErrorText>
+
+            <Button
+              title={mode === 'code' ? 'Link & create account' : 'Create account'}
+              onPress={mode === 'code' ? submitCode : submitEmail}
+              loading={busy}
+              style={{ marginTop: 8 }}
+            />
+            <Button title="Back" variant="ghost" onPress={() => { setError(''); setMode('choose'); }} />
+          </>
+        )}
+      </View>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  inner: { width: '100%', maxWidth: 360, alignItems: 'center' },
+});
