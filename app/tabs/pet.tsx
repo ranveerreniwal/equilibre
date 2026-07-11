@@ -13,11 +13,18 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
-import { PetAvatar } from '../../lib/PetAvatar';
+import { AnimatedPet, PetAnim } from '../../lib/AnimatedPet';
 import { ACCESSORIES, getPetMood, getInventory, purchase, PetMood } from '../../lib/pet';
 import { useProfile } from '../../lib/useProfile';
 
 const STREAK_FREEZE_COST = 300; // matches ORIGINAL.html (in Petals, not XP)
+
+// Companion has no ORIGINAL.html idle-animation spec of its own (that screen
+// isn't in ORIGINAL.html at all), so this extends the Study pet's XP-tier
+// mapping to check-in mood along the same lazy/static/bob scale.
+const MOOD_ANIM: Record<PetMood, PetAnim> = {
+  low: 'lazy', neutral: 'none', content: 'none', happy: 'bob',
+};
 
 export default function Pet() {
   const { palette } = useTheme();
@@ -77,7 +84,7 @@ export default function Pet() {
 
       <Pressable onPress={celebrate} style={{ alignItems: 'center', marginVertical: 12 }}>
         <Animated.View style={{ transform: [{ scale: bounce }] }}>
-          <PetAvatar mood={mood} accessories={equipped} size={170} />
+          <AnimatedPet anim={MOOD_ANIM[mood]} mood={mood} accessories={equipped} size={170} />
         </Animated.View>
         <Text variant="muted" style={{ marginTop: 8 }}>Your buddy is {moodLabel[mood]}.</Text>
         <Text variant="muted" style={{ fontSize: 11 }}>(reflects your recent check-ins)</Text>
