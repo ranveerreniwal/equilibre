@@ -31,6 +31,50 @@ function Ring({ r, pct, color }: { r: number; pct: number; color: string }) {
   );
 }
 
+// MiniRing — a small single-value ring in a caller-supplied color, used for
+// Home's per-focus-area progress badges (lib/ui.tsx's Tile). Not part of
+// ORIGINAL.html's own tile design (which uses a flat horizontal bar in a
+// single accent color) — this is an intentional addition on top of it, so
+// each area's real % is visible in that area's own brand color at a glance,
+// not just as a same-colored bar length.
+export function MiniRing({
+  size = 30,
+  strokeWidth = 3.5,
+  pct,
+  color,
+  trackColor = '#fff',
+}: {
+  size?: number;
+  strokeWidth?: number;
+  pct: number;
+  color: string;
+  trackColor?: string;
+}) {
+  const r = (size - strokeWidth) / 2;
+  const cx = size / 2;
+  const cy = size / 2;
+  const c = 2 * Math.PI * r;
+  const offset = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
+  return (
+    <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+      <Circle cx={cx} cy={cy} r={r} fill="none" stroke={trackColor} strokeWidth={strokeWidth} />
+      <Circle
+        cx={cx}
+        cy={cy}
+        r={r}
+        fill="none"
+        stroke={color}
+        strokeWidth={strokeWidth}
+        strokeLinecap="round"
+        strokeDasharray={`${c} ${c}`}
+        strokeDashoffset={offset}
+        rotation={-90}
+        origin={`${cx},${cy}`}
+      />
+    </Svg>
+  );
+}
+
 export function BalanceRing({
   size = 210,
   pct1,

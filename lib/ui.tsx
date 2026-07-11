@@ -23,6 +23,7 @@ import {
 import { useTheme } from './ThemeProvider';
 import { radius, colors, typography } from './theme';
 import { Icon, IconName } from './icons';
+import { MiniRing } from './BalanceRing';
 
 // ----------------------------------------------------------------------------
 // Text — themed by default, with a few semantic variants.
@@ -280,6 +281,10 @@ export function Tile({
         pressed && { transform: [{ scale: 0.97 }] },
       ]}
     >
+      <View style={styles.ringBadge}>
+        <MiniRing size={30} pct={progress} color={color} trackColor={palette.border} />
+        <RNText style={[styles.ringBadgeLabel, { color: palette.textMuted }]}>{Math.round(Math.max(0, Math.min(100, progress)))}</RNText>
+      </View>
       <View style={[styles.catLogo, { backgroundColor: color }]}>
         <Icon name={icon} size={19} color="#fff" />
       </View>
@@ -468,6 +473,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.lg - 2,
     padding: 16,
+  },
+  ringBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ringBadgeLabel: {
+    position: 'absolute',
+    top: 10,
+    left: 0,
+    right: 0,
+    textAlign: 'center',
+    fontSize: 8,
+    fontFamily: typography.mono,
   },
   catLogo: {
     width: 40,
