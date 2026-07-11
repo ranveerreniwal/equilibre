@@ -34,6 +34,14 @@ async function awardXp(delta: number, reason: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+// Fire-and-forget: completes any of today's pending journal/mood/breathe/win
+// challenges of this kind (migration 0018). Never blocks or fails the real
+// action it's attached to — a missed auto-complete just means the challenge
+// stays pending, not that the mood/journal/etc. write is lost.
+function autoCompleteChallenges(kind: 'journal' | 'mood' | 'breathe' | 'win'): void {
+  supabase.rpc('auto_complete_challenges', { p_kind: kind }).then(() => {});
+}
+
 function uid(): Promise<string | null> {
   return supabase.auth.getUser().then(({ data }) => data?.user?.id ?? null);
 }
@@ -74,6 +82,7 @@ export async function logMood(score: number): Promise<ActionResult> {
     });
     if (error) return { ok: false, error: error.message };
     await awardXp(XP.mood, 'mood');
+    autoCompleteChallenges('mood');
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
@@ -86,6 +95,7 @@ export async function logMood(score: number): Promise<ActionResult> {
 export async function completeBreathing(): Promise<ActionResult> {
   try {
     await awardXp(XP.breathing, 'breathing');
+    autoCompleteChallenges('breathe');
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Could not award XP.' };
@@ -102,6 +112,7 @@ export async function addWin(text: string): Promise<ActionResult> {
     const { error } = await supabase.from('wins').insert({ user_id: id, text });
     if (error) return { ok: false, error: error.message };
     await awardXp(XP.win, 'win');
+    autoCompleteChallenges('win');
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
@@ -130,6 +141,7 @@ export async function saveJournal(body: string, crisisFlag: boolean): Promise<Ac
     });
     if (error) return { ok: false, error: error.message };
     await awardXp(XP.journal, 'journal');
+    autoCompleteChallenges('journal');
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
@@ -325,6 +337,13 @@ export interface ChallengeRow {
   completed_at: string | null;
   reflection: Record<string, string> | null;
   xp_awarded: number;
+}
+
+// Seeds one random journal/mood/breathe/win challenge for today if none
+// exists yet (migration 0018) — call before listing so there's always
+// something auto-completable. No-op past the first call each day.
+export async function ensureDailyObservableChallenge(): Promise<void> {
+  await supabase.rpc('ensure_daily_observable_challenge');
 }
 
 export async function listTodayChallenges(): Promise<ActionResult<ChallengeRow[]>> {

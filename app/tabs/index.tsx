@@ -22,6 +22,7 @@ import { useLocalState, todayKey, daysBetween } from '../../lib/localStore';
 import {
   ChallengeRow, listTodayChallenges, addManualChallenge, generateChallenges,
   challengeGenerationsRemaining, completeChallenge, deletePendingChallenge,
+  ensureDailyObservableChallenge,
 } from '../../lib/actions';
 import {
   colors,
@@ -38,6 +39,12 @@ import {
 
 const HELPED_OPTIONS = ['Reminder', 'Willpower', "Someone's support", 'Habit'];
 const FEEL_OPTIONS = ['😊 Proud', '😌 Relieved', '😐 Okay', '😴 Tired'];
+const KIND_HINT: Record<string, string> = {
+  journal: 'This completes automatically when you write a journal entry.',
+  mood: 'This completes automatically when you log your mood.',
+  breathe: 'This completes automatically when you do a breathing exercise.',
+  win: 'This completes automatically when you log a win.',
+};
 
 // Per-area pools, matching ORIGINAL.html's structure (falls back to a
 // per-area pool, not one flat generic list). Only areas the user selected in
@@ -87,6 +94,7 @@ export default function Home() {
   const [reflectFeel, setReflectFeel] = useState<string | null>(null);
   const [completing, setCompleting] = useState(false);
   const loadChallenges = useCallback(async () => {
+    await ensureDailyObservableChallenge();
     const [list, remaining] = await Promise.all([listTodayChallenges(), challengeGenerationsRemaining()]);
     if (list.ok) setChallenges(list.data);
     setGenRemaining(remaining);
@@ -147,6 +155,10 @@ export default function Home() {
   // a reflection answer and real XP), not a local flag you can flip back.
   function tapChallenge(c: ChallengeRow) {
     if (c.completed_at) return;
+    if (c.kind !== 'manual') {
+      show(KIND_HINT[c.kind] ?? 'This completes automatically.', 'info');
+      return;
+    }
     const dwelledLongEnough = Date.now() - new Date(c.created_at).getTime() >= MIN_DWELL_MS;
     if (!dwelledLongEnough) {
       show('Give it a couple minutes before marking this done.', 'info');
@@ -328,6 +340,7 @@ export default function Home() {
               done={!!c.completed_at}
               onToggle={() => tapChallenge(c)}
               onDelete={c.completed_at ? undefined : () => deleteChallenge(c.id)}
+              rightSlot={c.kind !== 'manual' && !c.completed_at ? <Mini>auto</Mini> : undefined}
             />
           ))
         )}
