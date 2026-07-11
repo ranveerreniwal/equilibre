@@ -150,6 +150,7 @@ export default function Mind() {
     setGroundAnswers((prev) => prev.map((a, i) => (i === groundStep ? text : a)));
   }
   function groundNext() {
+    if (!groundAnswers[groundStep].trim()) return show('Write something first.', 'error');
     if (groundStep < GROUNDING_STEPS.length - 1) setGroundStep((s) => s + 1);
     else setGroundOpen(false);
   }
@@ -332,7 +333,13 @@ export default function Mind() {
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button title="Close" variant="ghost" size="sm" onPress={() => setGroundOpen(false)} style={{ flex: 1 }} />
-            <Button title={groundStep < GROUNDING_STEPS.length - 1 ? 'Next' : 'Finish'} size="sm" onPress={groundNext} style={{ flex: 1 }} />
+            <Button
+              title={groundStep < GROUNDING_STEPS.length - 1 ? 'Next' : 'Finish'}
+              size="sm"
+              onPress={groundNext}
+              disabled={!groundAnswers[groundStep].trim()}
+              style={{ flex: 1 }}
+            />
           </View>
         </Card>
       )}
