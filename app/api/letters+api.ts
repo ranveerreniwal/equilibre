@@ -2,10 +2,12 @@
 // app/api/letters+api.ts — "Letter to future me" with a real server seal.
 // ----------------------------------------------------------------------------
 // The spec wants letters "completely inaccessible until 30 days have elapsed."
-// A client-side lock is theatre — anyone can read local storage. So the seal is
-// enforced HERE: on GET we return each letter's metadata always, but the body
-// ONLY when now() >= unlock_at. Before then, body is null and the client shows
-// a sealed card with a countdown.
+// A client-side lock is theatre — anyone can read local storage. The seal is
+// enforced in the DATABASE, not here: future_letters has no SELECT policy at
+// all (migration 0012), so the only way to read a letter — from this route or
+// any other client holding the user's own session — is the my_letters() RPC,
+// which masks body to null in SQL until unlock_at. This route just forwards
+// that result; it isn't what makes the seal real.
 //
 //   POST { body }        -> seal a new letter for 30 days
 //   GET                  -> list letters; locked ones have body: null
@@ -31,40 +33,28 @@ export async function POST(req: Request): Promise<Response> {
 
   const unlockAt = new Date(Date.now() + SEAL_DAYS * 24 * 3600 * 1000).toISOString();
 
-  const { data, error } = await authed.db
+  // No .select() here: future_letters has no SELECT policy (migration 0012),
+  // and under RLS, INSERT ... RETURNING needs one to return anything — asking
+  // for it back would make a successful insert look like a failure (0 rows
+  // returned -> .single() errors). The client doesn't need the row back.
+  const { error } = await authed.db
     .from('future_letters')
-    .insert({ user_id: authed.userId, body, unlock_at: unlockAt })
-    .select('id, created_at, unlock_at')
-    .single();
+    .insert({ user_id: authed.userId, body, unlock_at: unlockAt });
 
   if (error) return json({ error: error.message }, 500);
-  return json({ ok: true, letter: data }, 201);
+  return json({ ok: true, unlock_at: unlockAt }, 201);
 }
 
 export async function GET(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
-  const { data, error } = await authed.db
-    .from('future_letters')
-    .select('id, body, created_at, unlock_at')
-    .order('created_at', { ascending: false });
+  // my_letters() (migration 0012) does the unlock masking in SQL, as a
+  // SECURITY DEFINER function — future_letters itself has no SELECT policy
+  // anymore, so this RPC is the only way to read a letter, from this route
+  // or anywhere else. body comes back already null for anything still sealed.
+  const { data, error } = await authed.db.rpc('my_letters');
 
   if (error) return json({ error: error.message }, 500);
-
-  const now = Date.now();
-  // Mask the body of any letter that hasn't reached its unlock time.
-  type LetterRow = { id: string; body: string; created_at: string; unlock_at: string };
-  const letters = (data ?? []).map((l: LetterRow) => {
-    const unlocked = new Date(l.unlock_at).getTime() <= now;
-    return {
-      id: l.id,
-      created_at: l.created_at,
-      unlock_at: l.unlock_at,
-      unlocked,
-      body: unlocked ? l.body : null,
-    };
-  });
-
-  return json({ letters });
+  return json({ letters: data ?? [] });
 }
