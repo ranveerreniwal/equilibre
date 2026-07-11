@@ -6,8 +6,10 @@
 // Privacy note: posts/replies are stored with the real author_id (needed for
 // moderation + the ban system), but every screen renders a PSEUDONYM derived
 // deterministically from author_id — nobody's real display name is ever shown
-// in the feed, matching ORIGINAL.html's anonymity model. Likes are stored
-// locally per device (no `likes` table exists yet) — see lib/localStore.
+// in the feed, matching ORIGINAL.html's anonymity model. Likes are real
+// (migration 0022, post_likes table) — RLS only lets a user see their own
+// like row; aggregate counts come from the post_like_counts() RPC, so the
+// anonymity model extends to likes too (nobody can see who liked what).
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
@@ -19,8 +21,7 @@ import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
-import { listFeed, createPost, createReply, deletePost, deleteReply, PostRow, ReplyRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
-import { useLocalState } from '../../lib/localStore';
+import { listFeed, createPost, createReply, deletePost, deleteReply, toggleLike, PostRow, ReplyRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
 import { moderateText, getModState, recordStrike, modBlockedRemainingMs, modFormatDuration } from '../../lib/moderation';
 
 const PSEUDONYMS: { name: string; icon: IconName }[] = [
@@ -39,9 +40,6 @@ function hashStr(s: string): number {
 }
 function pseudonymFor(id: string) {
   return PSEUDONYMS[hashStr(id) % PSEUDONYMS.length];
-}
-function baseLikeCount(id: string): number {
-  return 5 + (hashStr(id) % 40);
 }
 function relativeTime(iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
@@ -64,7 +62,6 @@ export default function Community() {
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState('');
   const [busy, setBusy] = useState(false);
-  const [liked, setLiked] = useLocalState<Record<string, boolean>>('eq_community_likes_v1', {});
   const [modBlockMs, setModBlockMs] = useState(0);
   const [aliases, setAliases] = useState<Record<string, string | null>>({});
 
@@ -153,8 +150,20 @@ export default function Community() {
     load();
   }
 
-  function toggleLike(postId: string) {
-    setLiked((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  async function onToggleLike(post: PostRow) {
+    // Optimistic, but reconciled from the server on the next load() —
+    // toggleLike() is a real insert/delete against post_likes.
+    setFeed((prev) => prev.map((p) => (p.id === post.id
+      ? { ...p, likedByMe: !p.likedByMe, likeCount: p.likeCount + (p.likedByMe ? -1 : 1) }
+      : p)));
+    const res = await toggleLike(post.id, post.likedByMe);
+    if (!res.ok) {
+      // Roll back on failure.
+      setFeed((prev) => prev.map((p) => (p.id === post.id
+        ? { ...p, likedByMe: post.likedByMe, likeCount: post.likeCount }
+        : p)));
+      show(res.error, 'error');
+    }
   }
 
   function confirmDeletePost(post: PostRow) {
@@ -233,8 +242,8 @@ export default function Community() {
 
       {feed.map((p) => {
         const alias = nameFor(p.author_id);
-        const isLiked = !!liked[p.id];
-        const likeCount = baseLikeCount(p.id) + (isLiked ? 1 : 0);
+        const isLiked = p.likedByMe;
+        const likeCount = p.likeCount;
         return (
           <Card key={p.id}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
@@ -247,7 +256,7 @@ export default function Community() {
             <Text style={{ fontSize: 13.5, lineHeight: 20, color: palette.text }}>{p.body}</Text>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
-              <Pressable onPress={() => toggleLike(p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Pressable onPress={() => onToggleLike(p)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <Icon name="heart" size={14} color={isLiked ? colors.roseDeep : colors.mauve} filled={isLiked} />
                 <Mini color={isLiked ? colors.roseDeep : undefined}>{likeCount}</Mini>
               </Pressable>

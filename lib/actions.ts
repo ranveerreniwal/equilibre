@@ -234,6 +234,8 @@ export interface PostRow {
   id: string; author_id: string; body: string; created_at: string;
   author?: { display_name: string };
   replies?: ReplyRow[];
+  likeCount: number;
+  likedByMe: boolean;
 }
 export interface ReplyRow {
   id: string; post_id: string; author_id: string; body: string; created_at: string;
@@ -250,18 +252,49 @@ export async function listFeed(): Promise<ActionResult<PostRow[]>> {
 
   const ids = (posts ?? []).map((p: any) => p.id);
   let repliesByPost: Record<string, ReplyRow[]> = {};
+  const likeCounts: Record<string, number> = {};
+  const likedByMe: Record<string, boolean> = {};
   if (ids.length) {
-    const { data: replies } = await supabase
-      .from('replies')
-      .select('id, post_id, author_id, body, created_at, author:profiles(display_name)')
-      .in('post_id', ids)
-      .order('created_at', { ascending: true });
+    const [{ data: replies }, counts, myLikes] = await Promise.all([
+      supabase
+        .from('replies')
+        .select('id, post_id, author_id, body, created_at, author:profiles(display_name)')
+        .in('post_id', ids)
+        .order('created_at', { ascending: true }),
+      supabase.rpc('post_like_counts', { p_post_ids: ids }),
+      supabase.from('post_likes').select('post_id').in('post_id', ids),
+    ]);
     for (const r of replies ?? []) {
       (repliesByPost[r.post_id] ||= []).push(r as unknown as ReplyRow);
     }
+    for (const row of (counts.data ?? []) as { post_id: string; count: number }[]) {
+      likeCounts[row.post_id] = Number(row.count);
+    }
+    for (const row of (myLikes.data ?? []) as { post_id: string }[]) {
+      likedByMe[row.post_id] = true;
+    }
   }
-  const withReplies = (posts ?? []).map((p: any) => ({ ...p, replies: repliesByPost[p.id] ?? [] }));
+  const withReplies = (posts ?? []).map((p: any) => ({
+    ...p,
+    replies: repliesByPost[p.id] ?? [],
+    likeCount: likeCounts[p.id] ?? 0,
+    likedByMe: !!likedByMe[p.id],
+  }));
   return { ok: true, data: withReplies as PostRow[] };
+}
+
+// Real like/unlike — replaces the old locally-stored, hash-fabricated count.
+export async function toggleLike(postId: string, currentlyLiked: boolean): Promise<ActionResult> {
+  const id = await uid();
+  if (!id) return { ok: false, error: 'Not signed in.' };
+  if (currentlyLiked) {
+    const { error } = await supabase.from('post_likes').delete().eq('post_id', postId).eq('user_id', id);
+    if (error) return { ok: false, error: error.message };
+  } else {
+    const { error } = await supabase.from('post_likes').insert({ post_id: postId, user_id: id });
+    if (error) return { ok: false, error: error.message };
+  }
+  return { ok: true, data: undefined };
 }
 
 export async function createPost(body: string): Promise<ActionResult> {
