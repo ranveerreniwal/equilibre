@@ -12,7 +12,7 @@
 
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View, StyleSheet, Pressable } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, Button, Input, Mini } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
@@ -21,6 +21,7 @@ import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
 import { listFeed, createPost, createReply, PostRow, XP } from '../../lib/actions';
 import { useLocalState } from '../../lib/localStore';
+import { moderateText, getModState, recordStrike, modBlockedRemainingMs, modFormatDuration } from '../../lib/moderation';
 
 const PSEUDONYMS: { name: string; icon: IconName }[] = [
   { name: 'Night Owl', icon: 'owl' },
@@ -54,6 +55,7 @@ function relativeTime(iso: string): string {
 
 export default function Community() {
   const { palette } = useTheme();
+  const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { profile, refresh } = useProfile();
 
@@ -63,19 +65,49 @@ export default function Community() {
   const [replyBody, setReplyBody] = useState('');
   const [busy, setBusy] = useState(false);
   const [liked, setLiked] = useLocalState<Record<string, boolean>>('eq_community_likes_v1', {});
+  const [modBlockMs, setModBlockMs] = useState(0);
 
   const banned = profile?.communityBanned ?? false;
+  const modBlocked = modBlockMs > 0;
+  const composerDisabled = banned || modBlocked;
   const myAlias = useMemo(() => (profile ? pseudonymFor(profile.id) : PSEUDONYMS[0]), [profile]);
 
   const load = useCallback(async () => {
     const res = await listFeed();
     if (res.ok) setFeed(res.data);
     refresh();
+    setModBlockMs(modBlockedRemainingMs(await getModState()));
   }, [refresh]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  // Returns true if the text is clean and safe to submit. If it isn't,
+  // records a strike, updates the local block state, and — for a self-harm
+  // match specifically — routes to Support instead of just refusing.
+  async function passesModeration(text: string): Promise<boolean> {
+    const { blocked, category } = moderateText(text);
+    if (!blocked || !category) return true;
+
+    const next = await recordStrike(category);
+    setModBlockMs(modBlockedRemainingMs(next));
+
+    if (category === 'selfharm') {
+      show('That sounds heavy. Let\'s get you some support instead.', 'info');
+      router.push('/tabs/support');
+      return false;
+    }
+    const remaining = modBlockedRemainingMs(next);
+    show(
+      remaining > 0
+        ? `That doesn't fit here. Posting is paused for ${modFormatDuration(remaining)}.`
+        : 'That doesn\'t fit here — try rephrasing.',
+      'error',
+    );
+    return false;
+  }
+
   async function post() {
-    if (!body.trim()) return;
+    if (!body.trim() || composerDisabled) return;
+    if (!(await passesModeration(body))) return;
     setBusy(true);
     const res = await createPost(body.trim());
     setBusy(false);
@@ -86,7 +118,8 @@ export default function Community() {
   }
 
   async function reply(postId: string) {
-    if (!replyBody.trim()) return;
+    if (!replyBody.trim() || composerDisabled) return;
+    if (!(await passesModeration(replyBody))) return;
     const res = await createReply(postId, replyBody.trim());
     if (!res.ok) return show(res.error, 'error');
     setReplyBody('');
@@ -111,6 +144,13 @@ export default function Community() {
             {profile?.banReason ?? 'Your account is temporarily restricted from posting in the community.'}
           </Text>
         </View>
+      ) : modBlocked ? (
+        <View style={[styles.banBanner, { backgroundColor: colors.roseDeep }]}>
+          <Text style={{ color: '#fff', fontWeight: '700' }}>Posting paused</Text>
+          <Text style={{ color: '#fff', fontSize: 12, marginTop: 4 }}>
+            You can post again in {modFormatDuration(modBlockMs)}.
+          </Text>
+        </View>
       ) : (
         <Card variant="tint">
           <Mini style={{ lineHeight: 18 }}>
@@ -120,14 +160,14 @@ export default function Community() {
       )}
 
       <Input
-        placeholder={banned ? 'Posting is disabled' : 'Share a win or ask for support…'}
+        placeholder={composerDisabled ? 'Posting is disabled' : 'Share a win or ask for support…'}
         value={body}
         onChangeText={setBody}
-        editable={!banned}
+        editable={!composerDisabled}
         multiline
         style={{ height: 60, textAlignVertical: 'top' }}
       />
-      <Button title="Post to community" onPress={post} loading={busy} disabled={banned} style={{ marginBottom: 6 }} />
+      <Button title="Post to community" onPress={post} loading={busy} disabled={composerDisabled} style={{ marginBottom: 6 }} />
 
       {feed.map((p) => {
         const alias = pseudonymFor(p.author_id);
@@ -149,7 +189,7 @@ export default function Community() {
                 <Icon name="heart" size={14} color={isLiked ? colors.roseDeep : colors.mauve} filled={isLiked} />
                 <Mini color={isLiked ? colors.roseDeep : undefined}>{likeCount}</Mini>
               </Pressable>
-              {!banned && (
+              {!composerDisabled && (
                 <Pressable onPress={() => { setReplyTo(replyTo === p.id ? null : p.id); setReplyBody(''); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <Icon name="chat" size={14} color={colors.mauve} />
                   <Mini>Reply</Mini>
