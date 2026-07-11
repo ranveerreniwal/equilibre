@@ -171,10 +171,21 @@ export default function Study() {
   }
 
   function editSubjects() {
-    Alert.prompt?.('Add a subject', 'What should go on the wheel?', (text) => {
-      if (!text?.trim()) return;
-      setStudy((prev) => ({ ...prev, wheelSubjects: [...prev.wheelSubjects, text.trim()] }));
-    });
+    Alert.prompt?.(
+      'Edit study wheel',
+      'Subjects separated by commas (up to 8).',
+      (text) => {
+        if (!text?.trim()) return;
+        let list = text.split(',').map((s) => s.trim()).filter((s) => s.length);
+        if (list.length < 1) return show('Add at least one subject', 'error');
+        if (list.length > 8) list = list.slice(0, 8);
+        setStudy((prev) => ({ ...prev, wheelSubjects: list }));
+        setWheelResult(null);
+        show('Study wheel updated', 'success');
+      },
+      'plain-text',
+      study.wheelSubjects.join(', '),
+    );
   }
 
   // ---- study goals ----
