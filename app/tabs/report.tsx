@@ -13,13 +13,23 @@ import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
-import { useLocalState, todayKey } from '../../lib/localStore';
+import { useLocalState } from '../../lib/localStore';
 import {
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
-  STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN, MIND_KEY, DEFAULT_MIND,
+  STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN,
 } from '../../lib/trackers';
 import { exportWeeklyPdf } from '../../lib/pdf';
 import { apiGet } from '../../lib/api';
+
+function last7Days(): string[] {
+  const out: string[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  }
+  return out;
+}
 
 interface WeeklySummary {
   check_ins_this_week: number;
@@ -39,7 +49,6 @@ export default function ReportScreen() {
   const [alcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
   const [study] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
   const [screenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
-  const [mind] = useLocalState(MIND_KEY, DEFAULT_MIND);
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
 
@@ -54,9 +63,11 @@ export default function ReportScreen() {
   const weekFreeDays = Object.values(alcohol.weekLog).filter((v) => v === 'free').length;
   const alcoholPct = Math.min(100, Math.round((weekFreeDays / 7) * 100));
   const studyPct = Math.round((study.goals.filter((g) => g.done).length / (study.goals.length || 1)) * 100);
-  const screenMinutesToday = screenState.logs[todayKey()] ?? 0;
-  const screenPct = 100 - Math.min(100, Math.round((screenMinutesToday / 240) * 100));
-  const mindPct = mind.lastMoodLabel ? 100 : 0;
+  const screenMinutesThisWeek = last7Days().reduce((sum, d) => sum + (screenState.logs[d] ?? 0), 0);
+  const screenPct = 100 - Math.min(100, Math.round((screenMinutesThisWeek / (240 * 7)) * 100));
+  // Real weekly mood check-in count from the server (checkins.mood rows this
+  // week), not just "did you tap a mood face once, ever" — was a flat 0/100.
+  const mindPct = summary ? Math.min(100, Math.round((summary.check_ins_this_week / 7) * 100)) : 0;
 
   const areas = [
     { name: 'Tobacco', pct: tobaccoPct, icon: 'tobacco' as const, color: colors.catTobacco },
