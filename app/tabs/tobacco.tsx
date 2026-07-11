@@ -46,7 +46,15 @@ export default function TobaccoScreen() {
   }
 
   function relapse() {
-    Alert.alert('Had one?', 'That\'s okay — every quit attempt teaches you something. Reset the streak?', [
+    // Real stakes at the moment of the decision, not a permanent banner —
+    // still reassuring in tone, just no longer vague about what resets.
+    const stakes = days > 0
+      ? `That's okay — every quit attempt teaches you something. Logging this resets your ${days}-day streak and the ₹${money.toLocaleString()} you've saved.`
+      : 'That\'s okay — every quit attempt teaches you something.';
+    const resilience = tobacco.relapses > 0
+      ? ` You've restarted ${tobacco.relapses} time${tobacco.relapses === 1 ? '' : 's'} before, and made it back here — this one counts too.`
+      : '';
+    Alert.alert('Had one?', `${stakes}${resilience} Reset the streak?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Reset streak',
