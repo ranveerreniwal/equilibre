@@ -274,10 +274,14 @@ export async function setCommunityAlias(alias: string): Promise<ActionResult> {
 
 export async function getCommunityAliases(ids: string[]): Promise<Record<string, string | null>> {
   if (ids.length === 0) return {};
-  const { data } = await supabase.rpc('community_alias_for', { p_ids: [...new Set(ids)] });
-  const map: Record<string, string | null> = {};
-  for (const row of data ?? []) map[row.id] = row.community_alias;
-  return map;
+  try {
+    const { data } = await supabase.rpc('community_alias_for', { p_ids: [...new Set(ids)] });
+    const map: Record<string, string | null> = {};
+    for (const row of data ?? []) map[row.id] = row.community_alias;
+    return map;
+  } catch {
+    return {}; // pseudonymFor() fallback in the UI still works with an empty alias map
+  }
 }
 
 // ----------------------------------------------------------------------------

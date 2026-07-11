@@ -86,6 +86,8 @@ export default function Community() {
       const ids = res.data.flatMap((p) => [p.author_id, ...(p.replies ?? []).map((r) => r.author_id)]);
       if (profile) ids.push(profile.id);
       setAliases(await getCommunityAliases(ids));
+    } else {
+      show(res.error, 'error');
     }
     refresh();
     setModBlockMs(modBlockedRemainingMs(await getModState()));
