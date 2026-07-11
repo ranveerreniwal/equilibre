@@ -42,6 +42,15 @@ function autoCompleteChallenges(kind: 'journal' | 'mood' | 'breathe' | 'win'): v
   supabase.rpc('auto_complete_challenges', { p_kind: kind }).then(() => {});
 }
 
+// Fire-and-forget: server-verified (migration 0020) — checks real
+// journal_entries/wins rows for the last 7 UTC days, not any client-side
+// streak state. No-ops (returns 0) if not eligible or already claimed this
+// window. Petals land silently; the balance shown on Pet/Profile just goes
+// up, same as any other Petals grant.
+function tryClaimReflectionStreak(): void {
+  supabase.rpc('claim_reflection_streak').then(() => {});
+}
+
 function uid(): Promise<string | null> {
   return supabase.auth.getUser().then(({ data }) => data?.user?.id ?? null);
 }
@@ -113,6 +122,7 @@ export async function addWin(text: string): Promise<ActionResult> {
     if (error) return { ok: false, error: error.message };
     await awardXp(XP.win, 'win');
     autoCompleteChallenges('win');
+    tryClaimReflectionStreak();
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
@@ -142,6 +152,7 @@ export async function saveJournal(body: string, crisisFlag: boolean): Promise<Ac
     if (error) return { ok: false, error: error.message };
     await awardXp(XP.journal, 'journal');
     autoCompleteChallenges('journal');
+    tryClaimReflectionStreak();
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
