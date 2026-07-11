@@ -246,7 +246,7 @@ export default function ProfileScreen() {
       </Card>
 
       <SectionLabel>More</SectionLabel>
-      <Button title="Journal, Pet & Family" variant="ghost" size="sm" onPress={() => router.push('/tabs/journal')} style={{ marginBottom: 8 }} />
+      <Button title="Journal" variant="ghost" size="sm" onPress={() => router.push('/tabs/journal')} style={{ marginBottom: 8 }} />
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
         <Button title="Pet" variant="ghost" size="sm" onPress={() => router.push('/tabs/pet')} style={{ flex: 1 }} />
         <Button title="Family" variant="ghost" size="sm" onPress={() => router.push('/tabs/family')} style={{ flex: 1 }} />

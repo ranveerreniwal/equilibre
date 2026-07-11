@@ -306,12 +306,7 @@ export default function Home() {
         ))}
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 20, marginBottom: 10 }}>
-        <SectionLabel style={{ marginTop: 0, marginBottom: 0 }}>Your goals</SectionLabel>
-        <View style={{ backgroundColor: colors.blush, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 }}>
-          <Text style={{ fontSize: 9.5, color: colors.roseDeep, fontFamily: typography.sansSemiBold }}>AI-tracked</Text>
-        </View>
-      </View>
+      <SectionLabel style={{ marginTop: 20 }}>Your goals</SectionLabel>
       <Card>
         {myGoals.length === 0 ? (
           <Mini style={{ paddingVertical: 4 }}>No goals yet — add one below.</Mini>

@@ -1,7 +1,7 @@
 // ============================================================================
 // app/tabs/report.tsx — Weekly report (ORIGINAL.html #s-report). Overall
 // balance %, progress by area, this week's activity, an insight, PDF export
-// (lib/pdf.ts), reset weekly report.
+// (lib/pdf.ts). Rebuilds from real data every Monday — no manual reset.
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
