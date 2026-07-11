@@ -17,11 +17,6 @@ import { useLocalState, todayKey } from '../../lib/localStore';
 import { SCREEN_KEY, DEFAULT_SCREEN } from '../../lib/trackers';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-const TOP_APPS = [
-  { icon: 'camera2' as const, name: 'Instagram', time: '1h 04m' },
-  { icon: 'clapper' as const, name: 'YouTube', time: '48m' },
-  { icon: 'chat' as const, name: 'WhatsApp', time: '32m' },
-];
 const MISSIONS = [
   'Take a 15-minute walk', 'Sit outside for 10 minutes', 'Water a plant',
   'Look at the sky for 2 minutes', 'Do 10 minutes of stretching outdoors',
@@ -141,19 +136,6 @@ export default function ScreenTimeScreen() {
             );
           })}
         </View>
-      </Card>
-
-      <Card>
-        <Mini style={{ marginBottom: 8 }}>Top apps today</Mini>
-        {TOP_APPS.map((a) => (
-          <View key={a.name} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <Icon name={a.icon} size={16} color={palette.text} />
-              <Text style={{ fontSize: 13, color: palette.text }}>{a.name}</Text>
-            </View>
-            <Mini>{a.time}</Mini>
-          </View>
-        ))}
       </Card>
 
       <Button title="Enter focus mode" variant="dark" icon="lock" onPress={() => setFocusOpen(true)} />
