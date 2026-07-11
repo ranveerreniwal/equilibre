@@ -65,11 +65,26 @@ export default function LetterScreen() {
   const [body, setBody] = useState('');
   const [letters, setLetters] = useState<Letter[]>([]);
   const [pendingPhotos, setPendingPhotos] = useState<string[]>([]);
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string[]>>({});
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const res = await apiGet<{ letters: Letter[] }>('/api/letters');
-    if (res?.letters) setLetters(res.letters);
+    if (!res?.letters) return;
+    setLetters(res.letters);
+
+    // Signed URLs only resolve for photos whose letter is unlocked — storage
+    // RLS (migration 0013) checks that against future_letters itself, so this
+    // just quietly returns nothing for anything still sealed.
+    const entries = await Promise.all(
+      res.letters
+        .filter((l) => l.unlocked && l.photo_paths.length > 0)
+        .map(async (l): Promise<[string, string[]]> => {
+          const { data } = await supabase.storage.from('letter-photos').createSignedUrls(l.photo_paths, 3600);
+          return [l.id, (data ?? []).map((d) => d.signedUrl).filter((u): u is string => !!u)];
+        }),
+    );
+    setPhotoUrls(Object.fromEntries(entries));
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -188,6 +203,13 @@ export default function LetterScreen() {
             <>
               <Text variant="label" style={{ color: palette.good, marginBottom: 6 }}>Unlocked</Text>
               <Text style={{ color: palette.text, lineHeight: 20 }}>{l.body}</Text>
+              {(photoUrls[l.id]?.length ?? 0) > 0 && (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                  {photoUrls[l.id].map((url) => (
+                    <Image key={url} source={{ uri: url }} style={styles.thumb} />
+                  ))}
+                </View>
+              )}
             </>
           ) : (
             <View style={styles.sealedWrap}>
