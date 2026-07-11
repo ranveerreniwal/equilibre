@@ -436,6 +436,17 @@ export default function Mind() {
         </Card>
       </Pressable>
 
+      <Pressable onPress={() => router.push('/tabs/values')} style={{ marginTop: 10 }}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="gem" size={22} color={colors.roseDeep} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>My Values & Why</Text>
+            <Mini>What matters to you, and why — we'll bring it back when things get hard</Mini>
+          </View>
+          <Icon name="trend" size={16} color={colors.mauveSoft} />
+        </Card>
+      </Pressable>
+
       <Pressable
         onPress={() => router.push('/tabs/support')}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFF0F4', borderWidth: 1, borderColor: colors.blushDeep, borderRadius: 16, padding: 14, marginTop: 14 }}
