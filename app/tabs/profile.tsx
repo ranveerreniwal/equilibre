@@ -24,6 +24,7 @@ import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
 import { logout } from '../../lib/auth';
+import { supabase } from '../../lib/supabase';
 import { BADGES } from '../../lib/badges';
 import { loadFullBadgeStats } from '../../lib/badgeStats';
 import { ACCESSORIES, getInventory, purchase } from '../../lib/pet';
@@ -107,13 +108,29 @@ export default function ProfileScreen() {
     router.replace('/auth');
   }
 
+  function editName() {
+    Alert.prompt?.('Edit your name', 'Shown across the app — this is just for you.', async (text) => {
+      const next = (text ?? '').trim().slice(0, 24);
+      if (!next) return show('Name cannot be empty', 'error');
+      const { data: auth } = await supabase.auth.getUser();
+      const uid = auth?.user?.id;
+      if (!uid) return;
+      const { error } = await supabase.from('profiles').update({ display_name: next }).eq('id', uid);
+      if (error) return show(error.message, 'error');
+      show('Name updated', 'success');
+      refresh();
+    }, 'plain-text', name);
+  }
+
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
       <View style={styles.header}>
         <Avatar initial={name.charAt(0).toUpperCase()} emoji={avatarEmoji} goldFrame={hasGoldFrame} />
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 22, color: palette.text, flex: 1 }}>{name}</Text>
-        <Icon name="pencil" size={18} color={palette.textMuted} />
+        <Pressable onPress={editName} hitSlop={10}>
+          <Icon name="pencil" size={18} color={palette.textMuted} />
+        </Pressable>
       </View>
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
