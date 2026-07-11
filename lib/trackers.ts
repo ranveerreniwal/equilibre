@@ -41,6 +41,8 @@ export interface StudyState {
   petSpecies: string; // PetSpecies from lib/PetAvatar, kept as string to avoid a circular import
   petNames: Record<string, string>; // per-species custom name
   focusMinutesToday: number;
+  focusSessionsCount: number; // lifetime count, for badges (deepworker/focusfinisher)
+  wheelSpinsCount: number;    // lifetime count, for the wheelspinner badge
   wheelSubjects: string[];
 }
 export const DEFAULT_STUDY: StudyState = {
@@ -52,6 +54,8 @@ export const DEFAULT_STUDY: StudyState = {
   petSpecies: 'fox',
   petNames: {},
   focusMinutesToday: 0,
+  focusSessionsCount: 0,
+  wheelSpinsCount: 0,
   wheelSubjects: ['Math', 'Science', 'History', 'Language', 'Reading', 'Revision'],
 };
 
@@ -67,5 +71,6 @@ export interface MindState {
   lastMoodLabel: string | null;
   lastMoodAt: number | null;
   todaysAffirmation: { text: string; author: string } | null; // null = show quote-of-the-day
+  moodCount: number; // lifetime count, for the moodmaster/moodtracker badges
 }
-export const DEFAULT_MIND: MindState = { lastMoodLabel: null, lastMoodAt: null, todaysAffirmation: null };
+export const DEFAULT_MIND: MindState = { lastMoodLabel: null, lastMoodAt: null, todaysAffirmation: null, moodCount: 0 };

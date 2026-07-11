@@ -86,7 +86,7 @@ export default function Study() {
           if (s <= 1) {
             if (tickRef.current) clearInterval(tickRef.current);
             setRunning(false);
-            setStudy((prev) => ({ ...prev, focusMinutesToday: prev.focusMinutesToday + timerMins }));
+            setStudy((prev) => ({ ...prev, focusMinutesToday: prev.focusMinutesToday + timerMins, focusSessionsCount: prev.focusSessionsCount + 1 }));
             show('Focus session complete', 'success');
             return 0;
           }
@@ -133,6 +133,7 @@ export default function Study() {
           if (s <= 1) {
             if (lockTickRef.current) clearInterval(lockTickRef.current);
             setLockOpen(false);
+            setStudy((prev) => ({ ...prev, focusSessionsCount: prev.focusSessionsCount + 1 }));
             show('Deep Focus complete', 'success');
             return 0;
           }
@@ -282,7 +283,11 @@ export default function Study() {
           subjects={study.wheelSubjects}
           spinning={spinning}
           onSpinStart={() => setSpinning(true)}
-          onResult={(subject) => { setWheelResult(subject); setSpinning(false); }}
+          onResult={(subject) => {
+            setWheelResult(subject);
+            setSpinning(false);
+            setStudy((prev) => ({ ...prev, wheelSpinsCount: prev.wheelSpinsCount + 1 }));
+          }}
         />
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 18, color: colors.roseDeep, marginVertical: 10, minHeight: 24 }}>
           {wheelResult ? wheelResult : spinning ? '…' : 'Give it a spin →'}

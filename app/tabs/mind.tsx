@@ -90,7 +90,7 @@ export default function Mind() {
   const [selectedMood, setSelectedMood] = useState(2);
   async function pickMood(i: number) {
     setSelectedMood(i);
-    setMindState((prev) => ({ ...prev, lastMoodLabel: MOODS[i].label, lastMoodAt: Date.now() }));
+    setMindState((prev) => ({ ...prev, lastMoodLabel: MOODS[i].label, lastMoodAt: Date.now(), moodCount: prev.moodCount + 1 }));
     const res = await logMood(MOOD_SCORES[i]);
     if (res.ok) show(`+${XP.mood} XP`, 'success');
   }

@@ -25,7 +25,7 @@ import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
 import { logout } from '../../lib/auth';
 import { BADGES } from '../../lib/badges';
-import { loadBadgeStats } from '../../lib/actions';
+import { loadFullBadgeStats } from '../../lib/badgeStats';
 import { ACCESSORIES, getInventory, purchase } from '../../lib/pet';
 import { REWARDS } from '../../lib/rewards';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -61,7 +61,7 @@ export default function ProfileScreen() {
   const [busyItem, setBusyItem] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const stats = await loadBadgeStats();
+    const stats = await loadFullBadgeStats();
     setBadgeCount(BADGES.filter((b) => b.earned(stats)).length);
     setCheckinCount(stats.checkins);
     setInventory(await getInventory());

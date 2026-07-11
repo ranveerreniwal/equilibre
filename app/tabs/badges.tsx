@@ -1,27 +1,29 @@
 // ============================================================================
-// app/tabs/badges.tsx — achievements with focus-area filter.
+// app/tabs/badges.tsx — achievements with focus-area filter + detail popup.
 // ----------------------------------------------------------------------------
-// Shows all badges, unlocked ones highlighted, with a filter chip row to view
-// by focus area (Mindfulness, Consistency, Habits, Wellness, Social). Unlock
-// status is derived live from real stats — nothing to fake or drift.
+// Shows all 22 badges (ORIGINAL.html's exact set), unlocked ones highlighted,
+// filterable by focus area. Tapping a badge opens a detail modal with exact
+// progress ("4 / 7 days") and a progress bar — matching showBadgeInfo().
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View, Pressable, StyleSheet } from 'react-native';
+import { ScrollView, View, Pressable, Modal, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button } from '../../lib/ui';
-import { BADGES, FOCUS_LABELS, Focus, BadgeStats } from '../../lib/badges';
-import { loadBadgeStats } from '../../lib/actions';
+import { Text, Button, Card } from '../../lib/ui';
+import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats } from '../../lib/badges';
+import { loadFullBadgeStats } from '../../lib/badgeStats';
+import { colors } from '../../lib/theme';
 
 export default function Badges() {
   const { palette } = useTheme();
   const router = useRouter();
   const [filter, setFilter] = useState<Focus | 'all'>('all');
   const [stats, setStats] = useState<BadgeStats | null>(null);
+  const [detail, setDetail] = useState<BadgeDef | null>(null);
 
   const load = useCallback(async () => {
-    setStats(await loadBadgeStats());
+    setStats(await loadFullBadgeStats());
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -34,7 +36,7 @@ export default function Badges() {
     [stats],
   );
 
-  const focuses: (Focus | 'all')[] = ['all', 'mindfulness', 'consistency', 'habits', 'wellness', 'social'];
+  const focuses: (Focus | 'all')[] = ['all', 'tobacco', 'alcohol', 'mind', 'study', 'screen', ''];
 
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
@@ -50,7 +52,7 @@ export default function Badges() {
             const active = filter === f;
             return (
               <Pressable
-                key={f}
+                key={f || 'general'}
                 onPress={() => setFilter(f)}
                 style={{
                   paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5,
@@ -72,8 +74,9 @@ export default function Badges() {
         {visible.map((b) => {
           const earned = stats ? b.earned(stats) : false;
           return (
-            <View
+            <Pressable
               key={b.key}
+              onPress={() => setDetail(b)}
               style={[
                 styles.badge,
                 {
@@ -90,17 +93,41 @@ export default function Badges() {
               }}>
                 {b.name}
               </Text>
-              {!earned && (
-                <Text style={{ fontSize: 9, textAlign: 'center', marginTop: 2, color: palette.textMuted }}>
-                  {b.hint}
-                </Text>
-              )}
-            </View>
+            </Pressable>
           );
         })}
       </View>
 
       <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ marginTop: 16 }} />
+
+      <Modal visible={!!detail} transparent animationType="fade" onRequestClose={() => setDetail(null)}>
+        <Pressable style={styles.modalBg} onPress={() => setDetail(null)}>
+          <Pressable onPress={() => {}} style={{ width: '100%', maxWidth: 380 }}>
+            {detail && stats && (
+              <Card style={{ marginBottom: 0 }}>
+                <Text style={{ fontSize: 30, textAlign: 'center' }}>{detail.glyph}</Text>
+                <Text variant="title" style={{ textAlign: 'center', marginTop: 6, fontSize: 20 }}>{detail.name}</Text>
+                <Text style={{ fontSize: 13, color: palette.textMuted, textAlign: 'center', marginTop: 8, lineHeight: 19 }}>
+                  {detail.how}
+                </Text>
+                <Text style={{ fontSize: 13, fontWeight: '700', color: detail.earned(stats) ? colors.good : palette.text, textAlign: 'center', marginTop: 12 }}>
+                  {detail.earned(stats) ? 'Earned ✅' : 'Not earned yet'}
+                </Text>
+                <Text variant="muted" style={{ textAlign: 'center', marginTop: 4, fontSize: 12 }}>
+                  {Math.min(detail.progress(stats), detail.target)} / {detail.target}
+                </Text>
+                <View style={{ height: 8, backgroundColor: colors.blush, borderRadius: 8, marginTop: 10, overflow: 'hidden' }}>
+                  <View style={{
+                    width: `${Math.min(100, Math.round((detail.progress(stats) / detail.target) * 100))}%`,
+                    height: '100%', backgroundColor: colors.rose, borderRadius: 8,
+                  }} />
+                </View>
+                <Button title="Close" variant="ghost" size="sm" onPress={() => setDetail(null)} style={{ marginTop: 16 }} />
+              </Card>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </ScrollView>
   );
 }
@@ -110,6 +137,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   badge: {
     width: '30%', flexGrow: 1, alignItems: 'center',
-    padding: 14, borderRadius: 14, borderWidth: 1, minHeight: 110, justifyContent: 'center',
+    padding: 14, borderRadius: 14, borderWidth: 1, minHeight: 100, justifyContent: 'center',
   },
+  modalBg: { flex: 1, backgroundColor: 'rgba(26,14,20,.5)', alignItems: 'center', justifyContent: 'center', padding: 24 },
 });

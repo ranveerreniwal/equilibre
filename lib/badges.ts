@@ -1,21 +1,25 @@
 // ============================================================================
 // lib/badges.ts — achievement definitions + unlock evaluation.
 // ----------------------------------------------------------------------------
-// Badges are grouped by "focus area" so the UI can filter them. Unlock status
-// is DERIVED from real stats (streak, counts, xp) read from the server — we
-// never store a separate "unlocked" flag that could drift from reality.
+// The exact 22 badges from ORIGINAL.html's BADGE_META/BADGE_CONDITIONS
+// (verbatim keys, titles, categories, thresholds — not an invented set).
+// `cat` matches the same 5 focus-area keys used everywhere else in the app
+// (tobacco/alcohol/mind/study/screen), so badge visibility can filter by the
+// user's onboarding selection the same way Home's tiles do; '' means
+// universal (always visible, not tied to one focus area).
 // ============================================================================
 
-export type Focus = 'mindfulness' | 'consistency' | 'habits' | 'wellness' | 'social';
+export type Focus = 'tobacco' | 'alcohol' | 'mind' | 'study' | 'screen' | '';
 
 export interface BadgeDef {
   key: string;
   name: string;
   glyph: string;
   focus: Focus;
-  // Returns true when earned, given the user's stats.
+  how: string;
+  target: number;
+  progress: (s: BadgeStats) => number; // raw count toward target, NOT a percent
   earned: (s: BadgeStats) => boolean;
-  hint: string;
 }
 
 export interface BadgeStats {
@@ -29,51 +33,51 @@ export interface BadgeStats {
   valuesSet: boolean;
   lettersSealed: number;
   accessoriesOwned: number;
+  moodCount: number;
+  focusSessions: number;
+  wheelSpins: number;
+  grassMissions: number;
+  tobaccoDays: number;
+  alcoholFreeDays: number;
+  petalsEarnedTotal: number;
 }
 
 export const BADGES: BadgeDef[] = [
-  // Mindfulness
-  { key: 'first_checkin', name: 'First Steps', glyph: '👣', focus: 'mindfulness', earned: s => s.checkins >= 1, hint: 'Complete your first check-in' },
-  { key: 'checkin_10', name: 'Present', glyph: '🌼', focus: 'mindfulness', earned: s => s.checkins >= 10, hint: '10 check-ins' },
-  { key: 'checkin_50', name: 'Grounded', glyph: '🧘', focus: 'mindfulness', earned: s => s.checkins >= 50, hint: '50 check-ins' },
-  { key: 'breathe_1', name: 'First Breath', glyph: '🫧', focus: 'mindfulness', earned: s => s.breathingSessions >= 1, hint: 'Finish a breathing session' },
-  { key: 'breathe_20', name: 'Calm Keeper', glyph: '🌬️', focus: 'mindfulness', earned: s => s.breathingSessions >= 20, hint: '20 breathing sessions' },
-  { key: 'values_set', name: 'Know Thyself', glyph: '🎯', focus: 'mindfulness', earned: s => s.valuesSet, hint: 'Write your values' },
-  { key: 'journal_1', name: 'Dear Diary', glyph: '📔', focus: 'mindfulness', earned: s => s.journalEntries >= 1, hint: 'Write a journal entry' },
-  { key: 'journal_25', name: 'Reflective', glyph: '🪞', focus: 'mindfulness', earned: s => s.journalEntries >= 25, hint: '25 journal entries' },
-
-  // Consistency
-  { key: 'streak_3', name: 'Getting Going', glyph: '🌱', focus: 'consistency', earned: s => s.streak >= 3, hint: '3-day streak' },
-  { key: 'streak_7', name: 'One Week', glyph: '🔥', focus: 'consistency', earned: s => s.streak >= 7, hint: '7-day streak' },
-  { key: 'streak_30', name: 'One Month', glyph: '🌟', focus: 'consistency', earned: s => s.streak >= 30, hint: '30-day streak' },
-  { key: 'streak_100', name: 'Centurion', glyph: '💯', focus: 'consistency', earned: s => s.streak >= 100, hint: '100-day streak' },
-  { key: 'streak_365', name: 'A Full Year', glyph: '🎆', focus: 'consistency', earned: s => s.streak >= 365, hint: '365-day streak' },
-
-  // Habits
-  { key: 'letter_1', name: 'Time Traveler', glyph: '💌', focus: 'habits', earned: s => s.lettersSealed >= 1, hint: 'Seal a letter to your future self' },
-  { key: 'letter_5', name: 'Pen Pal', glyph: '✉️', focus: 'habits', earned: s => s.lettersSealed >= 5, hint: '5 sealed letters' },
-  { key: 'wins_1', name: 'First Win', glyph: '🏆', focus: 'habits', earned: s => s.wins >= 1, hint: 'Log your first win' },
-  { key: 'wins_25', name: 'Winning Streak', glyph: '🥇', focus: 'habits', earned: s => s.wins >= 25, hint: '25 wins' },
-  { key: 'wins_100', name: 'Champion', glyph: '👑', focus: 'habits', earned: s => s.wins >= 100, hint: '100 wins' },
-
-  // Wellness
-  { key: 'xp_100', name: 'Rising', glyph: '⭐', focus: 'wellness', earned: s => s.xp >= 100, hint: 'Earn 100 XP' },
-  { key: 'xp_500', name: 'Thriving', glyph: '✨', focus: 'wellness', earned: s => s.xp >= 500, hint: 'Earn 500 XP' },
-  { key: 'xp_1000', name: 'Flourishing', glyph: '💫', focus: 'wellness', earned: s => s.xp >= 1000, hint: 'Earn 1,000 XP' },
-  { key: 'xp_5000', name: 'Radiant', glyph: '🌈', focus: 'wellness', earned: s => s.xp >= 5000, hint: 'Earn 5,000 XP' },
-  { key: 'closet_1', name: 'Dress Up', glyph: '🎀', focus: 'wellness', earned: s => s.accessoriesOwned >= 1, hint: 'Buy a pet accessory' },
-  { key: 'closet_all', name: 'Fashionista', glyph: '👗', focus: 'wellness', earned: s => s.accessoriesOwned >= 4, hint: 'Own all accessories' },
-
-  // Social
-  { key: 'post_1', name: 'Hello World', glyph: '👋', focus: 'social', earned: s => s.posts >= 1, hint: 'Make your first post' },
-  { key: 'post_10', name: 'Community Voice', glyph: '💬', focus: 'social', earned: s => s.posts >= 10, hint: '10 posts' },
+  { key: 'streak7', name: '7-day streak', glyph: '🔥', focus: '', how: 'Keep a daily streak going for 7 days.', target: 7, progress: s => s.streak, earned: s => s.streak >= 7 },
+  { key: 'smokefree7', name: 'Smoke-free week', glyph: '🚭', focus: 'tobacco', how: 'Stay tobacco-free for 7 days in a row.', target: 7, progress: s => s.tobaccoDays, earned: s => s.tobaccoDays >= 7 },
+  { key: 'moodmaster', name: 'Mood master', glyph: '🧠', focus: 'mind', how: 'Log your mood on 5 different occasions.', target: 5, progress: s => s.moodCount, earned: s => s.moodCount >= 5 },
+  { key: 'studystar', name: 'Study star', glyph: '⭐', focus: 'study', how: 'Verify 3 study goals with a photo.', target: 3, progress: () => 0, earned: () => false }, // real photo-verification pipeline doesn't exist yet (see study.tsx) — never falsely claim "photo-verified"
+  { key: 'grasstoucher', name: 'Grass toucher', glyph: '🌿', focus: 'screen', how: 'Complete a touch-grass / outdoor mission.', target: 1, progress: s => s.grassMissions, earned: s => s.grassMissions >= 1 },
+  { key: 'kindsoul', name: 'Kind soul', glyph: '💗', focus: '', how: 'Post support in the community once.', target: 1, progress: s => s.posts, earned: s => s.posts >= 1 },
+  { key: 'journalkeeper', name: 'Journal keeper', glyph: '📔', focus: 'mind', how: 'Write 5 journal entries.', target: 5, progress: s => s.journalEntries, earned: s => s.journalEntries >= 5 },
+  { key: 'wheelspinner', name: 'Wheel spinner', glyph: '🎡', focus: 'study', how: 'Spin the study wheel 3 times.', target: 3, progress: s => s.wheelSpins, earned: s => s.wheelSpins >= 3 },
+  { key: 'focusfinisher', name: 'Focus finisher', glyph: '⏱️', focus: 'study', how: 'Finish at least one focus timer session.', target: 1, progress: s => s.focusSessions, earned: s => s.focusSessions >= 1 },
+  { key: 'streak30', name: '30-day streak', glyph: '🌟', focus: '', how: 'Keep a daily streak going for 30 days.', target: 30, progress: s => s.streak, earned: s => s.streak >= 30 },
+  { key: 'allbalanced', name: 'All 5 balanced', glyph: '🏆', focus: '', how: 'Make progress in all five focus areas.', target: 1, progress: s => (s.tobaccoDays >= 1 && s.alcoholFreeDays >= 1 && s.moodCount >= 1 && s.focusSessions >= 1 ? 1 : 0), earned: s => s.tobaccoDays >= 1 && s.alcoholFreeDays >= 1 && s.moodCount >= 1 && s.focusSessions >= 1 },
+  { key: 'nightowl', name: 'Night owl', glyph: '🌙', focus: '', how: 'Use the app late at night (11 PM–5 AM).', target: 1, progress: () => (isNight() ? 1 : 0), earned: () => isNight() },
+  { key: 'smokefree30', name: '30 days smoke-free', glyph: '🚭', focus: 'tobacco', how: 'Stay tobacco-free for 30 days.', target: 30, progress: s => s.tobaccoDays, earned: s => s.tobaccoDays >= 30 },
+  { key: 'drymonth', name: 'Dry month', glyph: '💧', focus: 'alcohol', how: 'Log 30 alcohol-free days.', target: 30, progress: s => s.alcoholFreeDays, earned: s => s.alcoholFreeDays >= 30 },
+  { key: 'firststep', name: 'First step', glyph: '👣', focus: 'alcohol', how: 'Log your first alcohol-free day.', target: 1, progress: s => s.alcoholFreeDays, earned: s => s.alcoholFreeDays >= 1 },
+  { key: 'deepworker', name: 'Deep worker', glyph: '🧑‍💻', focus: 'study', how: 'Finish 10 focus sessions.', target: 10, progress: s => s.focusSessions, earned: s => s.focusSessions >= 10 },
+  { key: 'reflective', name: 'Reflective', glyph: '🪞', focus: 'mind', how: 'Write 15 journal entries.', target: 15, progress: s => s.journalEntries, earned: s => s.journalEntries >= 15 },
+  { key: 'moodtracker', name: 'Mood tracker', glyph: '📈', focus: 'mind', how: 'Log your mood 20 times.', target: 20, progress: s => s.moodCount, earned: s => s.moodCount >= 20 },
+  { key: 'explorer', name: 'Outdoor explorer', glyph: '🧭', focus: 'screen', how: 'Complete 5 outdoor missions.', target: 5, progress: s => s.grassMissions, earned: s => s.grassMissions >= 5 },
+  { key: 'supporter', name: 'Community pillar', glyph: '🤝', focus: '', how: 'Post 10 times in the community.', target: 10, progress: s => s.posts, earned: s => s.posts >= 10 },
+  { key: 'centurion', name: 'Level 5 reached', glyph: '💯', focus: '', how: 'Reach Level 5 (8,000 XP).', target: 8000, progress: s => s.xp, earned: s => s.xp >= 8000 },
+  { key: 'collector', name: 'Petal collector', glyph: '🌸', focus: '', how: 'Earn 2,000 Petals in total.', target: 2000, progress: s => s.petalsEarnedTotal, earned: s => s.petalsEarnedTotal >= 2000 },
 ];
+
+function isNight(): boolean {
+  const h = new Date().getHours();
+  return h >= 23 || h < 5;
+}
 
 export const FOCUS_LABELS: Record<Focus | 'all', string> = {
   all: 'All',
-  mindfulness: 'Mindfulness',
-  consistency: 'Consistency',
-  habits: 'Habits',
-  wellness: 'Wellness',
-  social: 'Social',
+  tobacco: 'Tobacco',
+  alcohol: 'Alcohol',
+  mind: 'Emotional wellbeing',
+  study: 'Academics',
+  screen: 'Technology',
+  '': 'General',
 };
