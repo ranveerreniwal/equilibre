@@ -11,7 +11,7 @@
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View, StyleSheet, Pressable } from 'react-native';
+import { ScrollView, View, StyleSheet, Pressable, Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, Button, Input, Mini } from '../../lib/ui';
@@ -19,7 +19,7 @@ import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
-import { listFeed, createPost, createReply, PostRow, XP } from '../../lib/actions';
+import { listFeed, createPost, createReply, PostRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
 import { useLocalState } from '../../lib/localStore';
 import { moderateText, getModState, recordStrike, modBlockedRemainingMs, modFormatDuration } from '../../lib/moderation';
 
@@ -66,19 +66,43 @@ export default function Community() {
   const [busy, setBusy] = useState(false);
   const [liked, setLiked] = useLocalState<Record<string, boolean>>('eq_community_likes_v1', {});
   const [modBlockMs, setModBlockMs] = useState(0);
+  const [aliases, setAliases] = useState<Record<string, string | null>>({});
 
   const banned = profile?.communityBanned ?? false;
   const modBlocked = modBlockMs > 0;
   const composerDisabled = banned || modBlocked;
-  const myAlias = useMemo(() => (profile ? pseudonymFor(profile.id) : PSEUDONYMS[0]), [profile]);
+  const myAliasName = (profile && aliases[profile.id]) || (profile ? pseudonymFor(profile.id).name : PSEUDONYMS[0].name);
+
+  function nameFor(id: string): { name: string; icon: IconName } {
+    const custom = aliases[id];
+    const fallback = pseudonymFor(id);
+    return custom ? { name: custom, icon: fallback.icon } : fallback;
+  }
 
   const load = useCallback(async () => {
     const res = await listFeed();
-    if (res.ok) setFeed(res.data);
+    if (res.ok) {
+      setFeed(res.data);
+      const ids = res.data.flatMap((p) => [p.author_id, ...(p.replies ?? []).map((r) => r.author_id)]);
+      if (profile) ids.push(profile.id);
+      setAliases(await getCommunityAliases(ids));
+    }
     refresh();
     setModBlockMs(modBlockedRemainingMs(await getModState()));
-  }, [refresh]);
+  }, [refresh, profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  function changeDisplayName() {
+    Alert.prompt?.('Change display name', 'Anonymous, but yours — 2–24 characters', async (text) => {
+      const name = (text ?? '').trim();
+      if (name.length < 2 || name.length > 24) return show('2–24 characters', 'error');
+      if (!(await passesModeration(name))) return;
+      const res = await setCommunityAlias(name);
+      if (!res.ok) return show(res.error, 'error');
+      setAliases((prev) => (profile ? { ...prev, [profile.id]: name } : prev));
+      show('Updated', 'success');
+    }, 'plain-text', myAliasName);
+  }
 
   // Returns true if the text is clean and safe to submit. If it isn't,
   // records a strike, updates the local block state, and — for a self-harm
@@ -154,8 +178,11 @@ export default function Community() {
       ) : (
         <Card variant="tint">
           <Mini style={{ lineHeight: 18 }}>
-            You're posting anonymously as <Text style={{ color: colors.roseDeep, fontWeight: '700' }}>{myAlias.name}</Text>. Be kind — everyone here is working on something.
+            You're posting anonymously as <Text style={{ color: colors.roseDeep, fontWeight: '700' }}>{myAliasName}</Text>. Be kind — everyone here is working on something.
           </Mini>
+          <Pressable onPress={changeDisplayName} style={{ marginTop: 8 }}>
+            <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Change display name</Mini>
+          </Pressable>
         </Card>
       )}
 
@@ -170,7 +197,7 @@ export default function Community() {
       <Button title="Post to community" onPress={post} loading={busy} disabled={composerDisabled} style={{ marginBottom: 6 }} />
 
       {feed.map((p) => {
-        const alias = pseudonymFor(p.author_id);
+        const alias = nameFor(p.author_id);
         const isLiked = !!liked[p.id];
         const likeCount = baseLikeCount(p.id) + (isLiked ? 1 : 0);
         return (
@@ -200,7 +227,7 @@ export default function Community() {
             {p.replies && p.replies.length > 0 && (
               <View style={{ marginTop: 10 }}>
                 {p.replies.map((r) => {
-                  const ralias = pseudonymFor(r.author_id);
+                  const ralias = nameFor(r.author_id);
                   return (
                     <View key={r.id} style={{ backgroundColor: colors.blush, borderRadius: 12, padding: 10, marginTop: 6 }}>
                       <Text style={{ fontSize: 11, fontWeight: '700', color: colors.roseDeep }}>{ralias.name}</Text>

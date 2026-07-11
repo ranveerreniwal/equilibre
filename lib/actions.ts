@@ -255,6 +255,32 @@ export async function createReply(postId: string, body: string): Promise<ActionR
 }
 
 // ----------------------------------------------------------------------------
+// Community display alias — a real, user-chosen anonymous name (migration
+// 0011). community_alias_for() is a narrow SECURITY DEFINER function that
+// exposes ONLY the alias column for a set of ids; nothing else about another
+// user's profile becomes readable.
+// ----------------------------------------------------------------------------
+export async function setCommunityAlias(alias: string): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    const { error } = await supabase.from('profiles').update({ community_alias: alias }).eq('id', id);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
+  }
+}
+
+export async function getCommunityAliases(ids: string[]): Promise<Record<string, string | null>> {
+  if (ids.length === 0) return {};
+  const { data } = await supabase.rpc('community_alias_for', { p_ids: [...new Set(ids)] });
+  const map: Record<string, string | null> = {};
+  for (const row of data ?? []) map[row.id] = row.community_alias;
+  return map;
+}
+
+// ----------------------------------------------------------------------------
 // Aggregate stats for the badges screen. Uses head:true count queries so we
 // fetch counts, not rows. XP/streak come from the profile.
 // ----------------------------------------------------------------------------
