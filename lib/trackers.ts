@@ -19,8 +19,12 @@ export interface TobaccoState {
   costPerDay: number;        // ₹/day, for money-saved
   bestStreakDays: number;
   relapses: number;
+  locations: string[];       // trigger locations, user-editable
 }
-export const DEFAULT_TOBACCO: TobaccoState = { quitDate: null, costPerDay: 150, bestStreakDays: 0, relapses: 0 };
+export const DEFAULT_TOBACCO: TobaccoState = {
+  quitDate: null, costPerDay: 150, bestStreakDays: 0, relapses: 0,
+  locations: ['Outside school', 'The café', 'Bus stop'],
+};
 
 export const ALCOHOL_KEY = 'eq_alcohol_v1';
 export interface AlcoholState {

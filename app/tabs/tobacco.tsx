@@ -16,14 +16,13 @@ import { useLocalState, daysBetween } from '../../lib/localStore';
 import { TOBACCO_KEY, DEFAULT_TOBACCO } from '../../lib/trackers';
 
 const MILESTONES = [1, 7, 30, 90, 180, 365];
-const LOCATIONS_KEY_DEFAULTS = ['Outside school', 'The café', 'Bus stop'];
 
 export default function TobaccoScreen() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const [tobacco, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
-  const [locations, setLocations] = useState(LOCATIONS_KEY_DEFAULTS);
+  const locations = tobacco.locations;
 
   const days = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const money = days * tobacco.costPerDay;
@@ -73,7 +72,8 @@ export default function TobaccoScreen() {
 
   function addLocation() {
     Alert.prompt?.('Add a trigger location', undefined, (text) => {
-      if (text?.trim()) setLocations((prev) => [...prev, text.trim()]);
+      if (!text?.trim()) return;
+      setTobacco((prev) => ({ ...prev, locations: [...prev.locations, text.trim()] }));
     });
   }
 
