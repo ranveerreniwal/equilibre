@@ -20,7 +20,8 @@ import { useFeedback } from '../../lib/useFeedback';
 import { useLocalState } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
-import { PetAvatar, PET_SPECIES, PetSpecies } from '../../lib/PetAvatar';
+import { PET_SPECIES, PetSpecies } from '../../lib/PetAvatar';
+import { AnimatedPet, PetAnim } from '../../lib/AnimatedPet';
 import { PetMood } from '../../lib/pet';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
 
@@ -44,6 +45,10 @@ const ENERGY_LABEL: Record<Energy, string> = {
 // Reuse PetAvatar's 4 mouth shapes for the 5 energy tiers.
 const ENERGY_MOOD: Record<Energy, PetMood> = {
   lazy: 'low', sleepy: 'low', content: 'content', energetic: 'happy', hyper: 'happy',
+};
+// ORIGINAL.html's petLazy/(none)/pet-happy/pet-hyper idle-animation mapping.
+const ENERGY_ANIM: Record<Energy, PetAnim> = {
+  lazy: 'lazy', sleepy: 'lazy', content: 'none', energetic: 'bob', hyper: 'hyper',
 };
 
 function fmtClock(totalSeconds: number): string {
@@ -332,7 +337,7 @@ export default function Study() {
 
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Your study pet</Mini>
-        <PetAvatar mood={ENERGY_MOOD[energy]} accessories={[]} species={species} size={110} />
+        <AnimatedPet anim={ENERGY_ANIM[energy]} mood={ENERGY_MOOD[energy]} accessories={[]} species={species} size={110} />
         <Pressable onPress={renamePet} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
           <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text }}>{petName}</Text>
           <Icon name="pencil" size={14} color={colors.mauveSoft} />
