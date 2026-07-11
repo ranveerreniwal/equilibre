@@ -112,6 +112,7 @@ export const colors = {
   mauve: '#9C5C77',
   mauveSoft: '#C98BA5',
   good: '#38B48B',
+  gold: '#E8B84B', // the app's one existing "premium/mastery" accent (was inline-only in ui.tsx's gold-frame avatar border)
   line: 'rgba(26,14,20,0.09)',
   // category logo chip colors, exactly as in ORIGINAL.html
   catTobacco: '#F2755B',

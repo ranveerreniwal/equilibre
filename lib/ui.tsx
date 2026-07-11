@@ -235,7 +235,7 @@ export function Avatar({
         backgroundColor: colors.rose,
         alignItems: 'center',
         justifyContent: 'center',
-        ...(goldFrame ? { borderWidth: 3, borderColor: '#E8B84B' } : null),
+        ...(goldFrame ? { borderWidth: 3, borderColor: colors.gold } : null),
       }}
     >
       {emoji ? (

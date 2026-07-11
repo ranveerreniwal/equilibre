@@ -35,6 +35,10 @@ export default function Badges() {
     () => (stats ? BADGES.filter((b) => b.earned(stats)).length : 0),
     [stats],
   );
+  // Prestige is measured against the core 22 only — the rotating seasonal
+  // set is a reward FOR reaching prestige, not one more thing needed to get
+  // there (it always leaves something incomplete by design).
+  const prestige = unlockedCount === BADGES.length;
 
   const focuses: (Focus | 'all')[] = ['all', 'tobacco', 'alcohol', 'mind', 'study', 'screen', ''];
 
@@ -47,6 +51,16 @@ export default function Badges() {
       <Text variant="muted" style={{ marginBottom: 16 }}>
         {unlockedCount} of {BADGES.length} earned
       </Text>
+
+      {prestige && (
+        <View style={[styles.prestigeBanner, { backgroundColor: colors.ink, borderColor: colors.gold }]}>
+          <Text style={{ fontSize: 26 }}>🌟</Text>
+          <Text style={{ fontWeight: '800', fontSize: 16, color: colors.gold, marginTop: 4 }}>Mastery achieved</Text>
+          <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 12, marginTop: 2, textAlign: 'center' }}>
+            Every badge earned. New seasonal badges below.
+          </Text>
+        </View>
+      )}
 
       {/* Focus filter chips */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
@@ -83,8 +97,8 @@ export default function Badges() {
               style={[
                 styles.badge,
                 {
-                  backgroundColor: earned ? palette.accent : palette.surface,
-                  borderColor: earned ? palette.accent : palette.border,
+                  backgroundColor: earned ? (prestige ? colors.gold : palette.accent) : palette.surface,
+                  borderColor: earned ? (prestige ? colors.gold : palette.accent) : palette.border,
                   opacity: earned ? 1 : 0.55,
                 },
               ]}
@@ -135,6 +149,7 @@ export default function Badges() {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  prestigeBanner: { alignItems: 'center', borderRadius: 18, borderWidth: 1.5, padding: 16, marginBottom: 16 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   badge: {
     width: '30%', flexGrow: 1, alignItems: 'center',
