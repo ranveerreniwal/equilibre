@@ -32,14 +32,26 @@ async function authHeader(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-export async function apiGet<T = any>(path: string): Promise<T> {
-  const headers = await authHeader();
-  const res = await fetch(`${apiBase()}${path}`, { headers });
-  return res.json();
+export async function apiGet<T = any>(path: string): Promise<T | null> {
+  const url = `${apiBase()}${path}`;
+  try {
+    const headers = await authHeader();
+    const res = await fetch(url, { headers });
+    return await res.json();
+  } catch (e: any) {
+    console.log('[DIAG apiGet] request failed', { url, error: e?.message });
+    return null;
+  }
 }
 
-export async function apiPost<T = any>(path: string, body: unknown): Promise<T> {
-  const headers = { 'content-type': 'application/json', ...(await authHeader()) };
-  const res = await fetch(`${apiBase()}${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
-  return res.json();
+export async function apiPost<T = any>(path: string, body: unknown): Promise<T | null> {
+  const url = `${apiBase()}${path}`;
+  try {
+    const headers = { 'content-type': 'application/json', ...(await authHeader()) };
+    const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+    return await res.json();
+  } catch (e: any) {
+    console.log('[DIAG apiPost] request failed', { url, error: e?.message });
+    return null;
+  }
 }
