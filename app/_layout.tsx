@@ -38,10 +38,14 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
+      console.log('[DIAG Gate] initial getSession', { hasSession: !!data.session, userId: data.session?.user?.id });
       setSession(data.session);
       setChecking(false);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      console.log('[DIAG Gate] onAuthStateChange', { event, hasSession: !!s, userId: s?.user?.id });
+      setSession(s);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
@@ -58,7 +62,8 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       .select('focus_areas')
       .eq('id', session.user.id)
       .single()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        console.log('[DIAG Gate] profile/onboarding query', { data, error: error?.message, code: (error as any)?.code });
         if (!cancelled) setNeedsOnboarding(!data?.focus_areas);
       });
     return () => { cancelled = true; };

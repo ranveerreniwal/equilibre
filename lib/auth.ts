@@ -40,7 +40,7 @@ export async function adultSignUp(
   const invalid = validateCredentials(email, password);
   if (invalid) return { ok: false, error: invalid };
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -50,6 +50,7 @@ export async function adultSignUp(
       },
     },
   });
+  console.log('[DIAG adultSignUp]', { error: error?.message, hasSession: !!data.session, hasUser: !!data.user, userId: data.user?.id });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
 }
@@ -61,7 +62,8 @@ export async function login(email: string, password: string): Promise<AuthResult
   const invalid = validateCredentials(email, password);
   if (invalid) return { ok: false, error: invalid };
 
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  console.log('[DIAG login]', { error: error?.message, hasSession: !!data.session, userId: data.user?.id });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
 }
