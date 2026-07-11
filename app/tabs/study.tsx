@@ -226,7 +226,11 @@ export default function Study() {
   function deleteGoal(id: string) {
     setStudy((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }));
   }
+  const GOAL_LIMIT = 12;
   function addGoal() {
+    if (study.goals.length >= GOAL_LIMIT) {
+      return show(`You've reached the ${GOAL_LIMIT}-goal limit — clear one out first`, 'error');
+    }
     Alert.prompt?.('Add a study goal', undefined, (text) => {
       if (!text?.trim()) return;
       const goal: StudyGoal = { id: `g-${Date.now()}`, text: text.trim(), done: false };
@@ -373,7 +377,13 @@ export default function Study() {
       <Mini style={{ marginHorizontal: 4, marginBottom: 8 }}>
         Tip: tap a goal to attach a photo as proof. It's not AI-checked — just for you, on the honor system.
       </Mini>
-      <Button title="+ Add a study goal" variant="ghost" size="sm" onPress={addGoal} />
+      <Button
+        title={study.goals.length >= GOAL_LIMIT ? `Goal limit reached (${GOAL_LIMIT})` : '+ Add a study goal'}
+        variant="ghost"
+        size="sm"
+        disabled={study.goals.length >= GOAL_LIMIT}
+        onPress={addGoal}
+      />
 
       <Modal visible={lockOpen} animationType="fade" statusBarTranslucent>
         <View style={styles.lockOverlay}>
