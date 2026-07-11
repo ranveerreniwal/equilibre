@@ -52,6 +52,15 @@ export default function ScreenTimeScreen() {
   const maxMinutes = Math.max(60, ...week.map((d) => screenState.logs[d] ?? 0));
   const missionDone = !!screenState.missionDone[today];
 
+  // Rolling average of every previously logged day (not just the last 7),
+  // matching ORIGINAL.html's comparison — lower than your own average is
+  // good, not "lower is always good" against some fixed target.
+  const priorDays = Object.keys(screenState.logs).filter((d) => d !== today);
+  const rollingAvg = priorDays.length
+    ? Math.round(priorDays.reduce((sum, d) => sum + screenState.logs[d], 0) / priorDays.length)
+    : null;
+  const delta = rollingAvg != null && todayMinutes > 0 ? todayMinutes - rollingAvg : null;
+
   function logScreenTime() {
     Alert.prompt?.('Log screen time', 'Minutes spent on your phone today', (text) => {
       const mins = parseInt(text ?? '', 10);
@@ -102,7 +111,13 @@ export default function ScreenTimeScreen() {
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 44, color: '#fff', marginVertical: 4 }}>
           {todayMinutes > 0 ? `${Math.floor(todayMinutes / 60)}h ${todayMinutes % 60}m` : '—'}
         </Text>
-        <Mini style={{ color: colors.good }}>Tap below to log today's screen time</Mini>
+        {delta != null ? (
+          <Mini style={{ color: delta <= 0 ? colors.good : '#FF8A80' }}>
+            {delta === 0 ? 'Same as' : delta < 0 ? `↓ ${Math.abs(delta)} min below` : `↑ ${delta} min above`} your average ({rollingAvg} min)
+          </Mini>
+        ) : (
+          <Mini style={{ color: colors.good }}>Tap below to log today's screen time</Mini>
+        )}
         <Button title="Log screen time" size="sm" onPress={logScreenTime} style={{ marginTop: 12, maxWidth: 220 }} />
       </Card>
       <Mini style={{ textAlign: 'center', marginTop: -8, marginBottom: 12, marginHorizontal: 4 }}>
