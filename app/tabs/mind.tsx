@@ -89,12 +89,15 @@ export default function Mind() {
   }, []));
 
   // ---- mood -----------------------------------------------------------------
-  const [selectedMood, setSelectedMood] = useState(2);
+  // -1 = nothing picked yet — was defaulting to index 2 ("good"), which made
+  // the screen look like a mood was already logged before any tap.
+  const [selectedMood, setSelectedMood] = useState(-1);
   async function pickMood(i: number) {
+    const res = await logMood(MOOD_SCORES[i]);
+    if (!res.ok) return show(res.error, 'error');
     setSelectedMood(i);
     setMindState((prev) => ({ ...prev, lastMoodLabel: MOODS[i].label, lastMoodAt: Date.now(), moodCount: prev.moodCount + 1 }));
-    const res = await logMood(MOOD_SCORES[i]);
-    if (res.ok) show(`+${XP.mood} XP`, 'success');
+    show(`+${XP.mood} XP`, 'success');
   }
 
   // ---- breathing (4-7-8) -----------------------------------------------------
