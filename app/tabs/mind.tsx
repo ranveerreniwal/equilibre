@@ -17,7 +17,7 @@ import { Text, Card, SectionLabel, Mini, Button, Input } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
-import { logMood, completeBreathing, addWin, listWins, listJournal, XP } from '../../lib/actions';
+import { logMood, completeBreathing, completeGrounding, addWin, listWins, listJournal, XP } from '../../lib/actions';
 import { apiGet, apiPost } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useLocalState } from '../../lib/localStore';
@@ -144,6 +144,7 @@ export default function Mind() {
   const [groundStep, setGroundStep] = useState(0);
   const [groundAnswers, setGroundAnswers] = useState<string[]>(['', '', '', '', '']);
 
+
   function startGrounding() {
     setGroundStep(0);
     setGroundAnswers(['', '', '', '', '']);
@@ -152,10 +153,16 @@ export default function Mind() {
   function setGroundAnswer(text: string) {
     setGroundAnswers((prev) => prev.map((a, i) => (i === groundStep ? text : a)));
   }
-  function groundNext() {
+  async function groundNext() {
     if (!groundAnswers[groundStep].trim()) return show('Write something first.', 'error');
-    if (groundStep < GROUNDING_STEPS.length - 1) setGroundStep((s) => s + 1);
-    else setGroundOpen(false);
+    if (groundStep < GROUNDING_STEPS.length - 1) {
+      setGroundStep((s) => s + 1);
+      return;
+    }
+    setGroundOpen(false);
+    const res = await completeGrounding(groundAnswers);
+    if (!res.ok) return show(res.error, 'error');
+    show(`+${XP.grounding} XP`, 'success');
   }
 
   // ---- affirmation ------------------------------------------------------------

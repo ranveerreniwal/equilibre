@@ -16,6 +16,7 @@ export const XP = {
   checkin: 10,
   mood: 5,
   breathing: 30,
+  grounding: 10,
   win: 10,
   journal: 15,
   values: 15,
@@ -108,6 +109,28 @@ export async function completeBreathing(): Promise<ActionResult> {
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Could not award XP.' };
+  }
+}
+
+// ----------------------------------------------------------------------------
+// 5-4-3-2-1 grounding — the 5 typed answers are real content, saved as a real
+// journal entry (same table, same reflection-streak/challenge side effects
+// journaling already has) rather than discarded on Finish.
+// ----------------------------------------------------------------------------
+export async function completeGrounding(answers: string[]): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    const labels = ['5 things I could see', '4 things I could touch', '3 things I could hear', '2 things I could smell', '1 thing I could taste'];
+    const body = '5-4-3-2-1 grounding exercise:\n' + labels.map((l, i) => `${l}: ${answers[i]}`).join('\n');
+    const { error } = await supabase.from('journal_entries').insert({ user_id: id, body, crisis_flag: false });
+    if (error) return { ok: false, error: error.message };
+    await awardXp(XP.grounding, 'grounding');
+    autoCompleteChallenges('journal');
+    tryClaimReflectionStreak();
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
   }
 }
 
