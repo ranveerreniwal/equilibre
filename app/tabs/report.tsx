@@ -5,7 +5,7 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { View, ScrollView, Alert, StyleSheet } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, Mini, Button, BackButton } from '../../lib/ui';
@@ -36,9 +36,9 @@ export default function ReportScreen() {
   const { profile } = useProfile();
 
   const [tobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
-  const [alcohol, setAlcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
-  const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
-  const [screenState, setScreenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
+  const [alcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
+  const [study] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
+  const [screenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
   const [mind] = useLocalState(MIND_KEY, DEFAULT_MIND);
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -79,22 +79,6 @@ export default function ReportScreen() {
     const res = await exportWeeklyPdf();
     setPdfBusy(false);
     if (!res.ok) show(res.error, 'error');
-  }
-
-  function resetWeeklyReport() {
-    Alert.alert('Reset weekly report?', 'This clears this week\'s drink-free log, screen-time log, and study goal completions. Your streak and XP are untouched.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Reset',
-        style: 'destructive',
-        onPress: () => {
-          setAlcohol((prev) => ({ ...prev, weekLog: {} }));
-          setScreenState((prev) => ({ ...prev, logs: {}, missionDone: {} }));
-          setStudy((prev) => ({ ...prev, goals: prev.goals.map((g) => ({ ...g, done: false })) }));
-          show('Weekly report reset', 'success');
-        },
-      },
-    ]);
   }
 
   return (
@@ -150,7 +134,6 @@ export default function ReportScreen() {
       </Card>
 
       <Button title="Download this week's report (PDF)" icon="trend" onPress={downloadPdf} loading={pdfBusy} />
-      <Button title="Reset weekly report" variant="ghost" size="sm" onPress={resetWeeklyReport} style={{ marginTop: 8 }} />
       <Mini style={{ textAlign: 'center', marginTop: 8 }}>Your report resets every Monday and rebuilds from what you actually do in the app.</Mini>
     </ScrollView>
   );
