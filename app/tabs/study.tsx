@@ -233,9 +233,33 @@ export default function Study() {
     }
     Alert.prompt?.('Add a study goal', undefined, (text) => {
       if (!text?.trim()) return;
-      const goal: StudyGoal = { id: `g-${Date.now()}`, text: text.trim(), done: false };
-      setStudy((prev) => ({ ...prev, goals: [...prev.goals, goal] }));
+      const goalText = text.trim();
+      Alert.prompt?.(
+        'Time limit? (optional)',
+        'Days until due — e.g. "7". Leave blank for no deadline.',
+        (daysText) => {
+          const days = daysText?.trim() ? parseInt(daysText.trim(), 10) : NaN;
+          const dueDate = Number.isFinite(days) && days > 0
+            ? new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
+            : undefined;
+          const goal: StudyGoal = { id: `g-${Date.now()}`, text: goalText, done: false, dueDate };
+          setStudy((prev) => ({ ...prev, goals: [...prev.goals, goal] }));
+        },
+        'plain-text',
+        '',
+        'number-pad',
+      );
     });
+  }
+  function daysRemainingLabel(dueDate?: string): string | null {
+    if (!dueDate) return null;
+    const due = new Date(`${dueDate}T00:00:00`);
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const diff = Math.round((due.getTime() - now.getTime()) / 86400000);
+    if (diff < 0) return 'Overdue';
+    if (diff === 0) return 'Due today';
+    return `${diff} day${diff === 1 ? '' : 's'} left`;
   }
   function renamePet() {
     Alert.prompt?.('Name your pet', undefined, (text) => {
@@ -361,6 +385,13 @@ export default function Study() {
           <CheckItem
             key={g.id}
             label={g.text}
+            subLabel={
+              !g.done && daysRemainingLabel(g.dueDate) ? (
+                <Mini color={daysRemainingLabel(g.dueDate) === 'Overdue' ? colors.rose : colors.mauve}>
+                  {daysRemainingLabel(g.dueDate)}
+                </Mini>
+              ) : undefined
+            }
             done={g.done}
             onToggle={() => toggleGoal(g.id)}
             onDelete={() => deleteGoal(g.id)}

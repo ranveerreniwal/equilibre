@@ -39,7 +39,7 @@ export interface AlcoholState {
 export const DEFAULT_ALCOHOL: AlcoholState = { weekLog: {}, costPerDrink: 300, calsPerDrink: 150 };
 
 export const STUDY_KEY = 'eq_study_v1';
-export interface StudyGoal { id: string; text: string; done: boolean; photoUri?: string; }
+export interface StudyGoal { id: string; text: string; done: boolean; photoUri?: string; dueDate?: string; }
 export interface StudyState {
   goals: StudyGoal[];
   petSpecies: string; // PetSpecies from lib/PetAvatar, kept as string to avoid a circular import

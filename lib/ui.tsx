@@ -334,12 +334,14 @@ export function Pill({
 // ----------------------------------------------------------------------------
 export function CheckItem({
   label,
+  subLabel,
   done,
   onToggle,
   onDelete,
   rightSlot,
 }: {
   label: string;
+  subLabel?: React.ReactNode;
   done: boolean;
   onToggle: () => void;
   onDelete?: () => void;
@@ -367,6 +369,7 @@ export function CheckItem({
         >
           {label}
         </RNText>
+        {subLabel}
       </Pressable>
       {rightSlot}
       {onDelete && (
