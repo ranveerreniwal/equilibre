@@ -29,6 +29,7 @@ export async function loadFullBadgeStats(): Promise<BadgeStats> {
   const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const alcoholFreeDays = Object.values(alcohol.weekLog).filter((v) => v === 'free').length;
   const grassMissions = Object.values(screenState.missionDone).filter(Boolean).length;
+  const photoVerifiedGoals = study.goals.filter((g) => g.done && !!g.photoUri).length;
 
   return {
     ...remote,
@@ -39,5 +40,6 @@ export async function loadFullBadgeStats(): Promise<BadgeStats> {
     tobaccoDays,
     alcoholFreeDays,
     petalsEarnedTotal: remote.xp,
+    photoVerifiedGoals,
   };
 }
