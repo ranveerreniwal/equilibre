@@ -17,6 +17,10 @@ export const MYGOALS_KEY = 'eq_mygoals_v1';
 export interface MyGoal { id: string; text: string; }
 export const DEFAULT_MYGOALS: MyGoal[] = [];
 
+export const SUPPORT_CONTACTS_KEY = 'eq_support_contacts_v1';
+export interface SupportContact { id: string; name: string; phone: string; }
+export const DEFAULT_SUPPORT_CONTACTS: SupportContact[] = [];
+
 export const TOBACCO_KEY = 'eq_tobacco_v1';
 export interface TobaccoState {
   quitDate: string | null;   // ISO date the streak started

@@ -251,7 +251,8 @@ export default function ProfileScreen() {
         <Button title="Pet" variant="ghost" size="sm" onPress={() => router.push('/tabs/pet')} style={{ flex: 1 }} />
         <Button title="Family" variant="ghost" size="sm" onPress={() => router.push('/tabs/family')} style={{ flex: 1 }} />
       </View>
-      <Button title="Wisdom" variant="ghost" size="sm" onPress={() => router.push('/tabs/quotes')} />
+      <Button title="Wisdom" variant="ghost" size="sm" onPress={() => router.push('/tabs/quotes')} style={{ marginBottom: 8 }} />
+      <Button title="Support" icon="lifering" variant="ghost" size="sm" onPress={() => router.push('/tabs/support')} />
 
       <Button title="Reset app data" variant="ghost" size="sm" onPress={resetAppData} style={{ marginTop: 20 }} />
       <Button title="Sign out" variant="ghost" onPress={onSignOut} style={{ marginTop: 8 }} />
