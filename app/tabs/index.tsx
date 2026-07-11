@@ -31,13 +31,18 @@ import {
   MIND_KEY, DEFAULT_MIND,
 } from '../../lib/trackers';
 
-const CHALLENGE_POOL = [
-  'Drink enough water', 'Spend 15 min outdoors', 'Take a 10-min screen break',
-  'Write down one thing you\'re grateful for', 'Stretch for 5 minutes',
-  'Text a friend hello', 'Tidy your desk for 5 minutes', 'Go to bed 20 min earlier',
-  'Eat a fruit or vegetable', 'Take 10 deep breaths', 'Step outside for fresh air',
-  'Do one small task you\'ve been avoiding',
-];
+// Per-area pools, matching ORIGINAL.html's structure (falls back to a
+// per-area pool, not one flat generic list). Only areas the user selected in
+// onboarding are drawn from.
+const CHALLENGE_POOL: Record<string, string[]> = {
+  tobacco: ['Note what triggered your last craving', 'Chew gum instead today', 'Text someone when you feel the urge', 'Set aside today\'s cigarette money'],
+  alcohol: ['Order a mocktail tonight', 'Plan a drink-free day this week', 'Drink a glass of water first', 'Notice how you feel without a drink'],
+  mind: ['Write down one thing you\'re grateful for', 'Take 10 deep breaths', 'Name one feeling you had today', 'Send a kind message to someone'],
+  study: ['Do one 25-minute focus session', 'Tidy your desk for 5 minutes', 'Review today\'s notes for 10 minutes', 'Solve 5 practice questions'],
+  screen: ['Take a 10-min screen break', 'Step outside for fresh air', 'Go to bed 20 min earlier', 'Put your phone away during a meal'],
+};
+
+const ALL_AREAS = ['tobacco', 'alcohol', 'mind', 'study', 'screen'];
 
 function formatWeekday(): string {
   return new Date().toLocaleDateString('en-US', { weekday: 'long' });
@@ -60,6 +65,9 @@ export default function Home() {
 
   const name = profile?.displayName ?? 'friend';
   const streak = profile?.streak ?? 0;
+  // All 5 while onboarding data hasn't loaded yet, or if somehow empty —
+  // never silently hide every tile.
+  const selectedAreas = profile?.focusAreas?.length ? profile.focusAreas : ALL_AREAS;
 
   // ---- focus-area tile summaries -------------------------------------------
   const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
@@ -77,9 +85,14 @@ export default function Home() {
 
   const mindProgress = mind.lastMoodLabel ? 100 : 0;
 
-  const overallPct = Math.round(
-    (tobaccoProgress + alcoholProgress + studyProgress + mindProgress + (100 - screenProgress)) / 5,
-  );
+  const progressByArea: Record<string, number> = {
+    tobacco: tobaccoProgress, alcohol: alcoholProgress, study: studyProgress,
+    mind: mindProgress, screen: 100 - screenProgress,
+  };
+  const activeProgress = selectedAreas.map((a) => progressByArea[a] ?? 0);
+  const overallPct = activeProgress.length
+    ? Math.round(activeProgress.reduce((a, b) => a + b, 0) / activeProgress.length)
+    : 0;
   // Rings are three tiers layered around the same real number (not three
   // unrelated area metrics) so the visualization actually reflects the %
   // printed in its center.
@@ -94,9 +107,11 @@ export default function Home() {
     setChallenges((prev) => prev.filter((c) => c.id !== id));
   }
   function generateAIChallenges() {
-    // Non-AI fallback (no Anthropic key configured yet): pick 3 fresh ones
-    // from the local pool rather than calling out anywhere.
-    const shuffled = [...CHALLENGE_POOL].sort(() => Math.random() - 0.5).slice(0, 3);
+    // Non-AI fallback (no Anthropic key configured yet): pick from the
+    // pools for the user's selected focus areas rather than calling out
+    // anywhere.
+    const pool = selectedAreas.flatMap((a) => CHALLENGE_POOL[a] ?? []);
+    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
     setChallenges(shuffled.map((text, i) => ({ id: `gen-${Date.now()}-${i}`, text, done: false, addedAt: Date.now() })));
   }
   function addChallengeManually() {
@@ -121,6 +136,15 @@ export default function Home() {
   function deleteMyGoal(id: string) {
     setMyGoals((prev) => prev.filter((g) => g.id !== id));
   }
+
+  const allTiles = [
+    { key: 'tobacco', icon: 'tobacco' as const, color: colors.catTobacco, name: 'Tobacco', sub: `${tobaccoDays} days free`, progress: tobaccoProgress, onPress: () => router.push('/tabs/tobacco') },
+    { key: 'alcohol', icon: 'alcohol' as const, color: colors.catAlcohol, name: 'Alcohol', sub: `${weekFreeDays} free days`, progress: alcoholProgress, onPress: () => router.push('/tabs/alcohol') },
+    { key: 'mind', icon: 'mind' as const, color: colors.catMind, name: 'Emotional wellbeing', sub: mind.lastMoodLabel ? `Feeling ${mind.lastMoodLabel}` : 'No mood logged yet', progress: mindProgress, onPress: () => router.push('/tabs/mind') },
+    { key: 'study', icon: 'academics' as const, color: colors.catStudy, name: 'Academics', sub: `${studyDone}/${studyTotal} goals`, progress: studyProgress, onPress: () => router.push('/tabs/study') },
+    { key: 'screen', icon: 'screen' as const, color: colors.catScreen, name: 'Technology', sub: `${screenMinutesToday} min today`, progress: screenProgress, onPress: () => router.push('/tabs/screen') },
+  ];
+  const visibleTiles = allTiles.filter((t) => selectedAreas.includes(t.key));
 
   return (
     <ScrollView
@@ -175,11 +199,18 @@ export default function Home() {
 
       <SectionLabel>Your focus areas</SectionLabel>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        <Tile icon="tobacco" color={colors.catTobacco} name="Tobacco" sub={`${tobaccoDays} days free`} progress={tobaccoProgress} onPress={() => router.push('/tabs/tobacco')} />
-        <Tile icon="alcohol" color={colors.catAlcohol} name="Alcohol" sub={`${weekFreeDays} free days`} progress={alcoholProgress} onPress={() => router.push('/tabs/alcohol')} />
-        <Tile icon="mind" color={colors.catMind} name="Emotional wellbeing" sub={mind.lastMoodLabel ? `Feeling ${mind.lastMoodLabel}` : 'No mood logged yet'} progress={mindProgress} onPress={() => router.push('/tabs/mind')} />
-        <Tile icon="academics" color={colors.catStudy} name="Academics" sub={`${studyDone}/${studyTotal} goals`} progress={studyProgress} onPress={() => router.push('/tabs/study')} />
-        <Tile icon="screen" color={colors.catScreen} name="Technology" sub={`${screenMinutesToday} min today`} progress={screenProgress} onPress={() => router.push('/tabs/screen')} wide />
+        {visibleTiles.map((t, i) => (
+          <Tile
+            key={t.key}
+            icon={t.icon}
+            color={t.color}
+            name={t.name}
+            sub={t.sub}
+            progress={t.progress}
+            onPress={t.onPress}
+            wide={i === visibleTiles.length - 1 && visibleTiles.length % 2 === 1}
+          />
+        ))}
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 20, marginBottom: 10 }}>
