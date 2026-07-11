@@ -34,7 +34,10 @@ alter table public.challenges enable row level security;
 
 create policy challenges_owner_select on public.challenges
   for select using (user_id = auth.uid());
+-- Only pending challenges can be deleted (decluttering) — once completed,
+-- the reflection answer is the weekly report's real record and shouldn't be
+-- erasable.
 create policy challenges_owner_delete on public.challenges
-  for delete using (user_id = auth.uid());
+  for delete using (user_id = auth.uid() and completed_at is null);
 
 create index challenges_user_day_idx on public.challenges (user_id, created_at);
