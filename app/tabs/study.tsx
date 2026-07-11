@@ -31,6 +31,19 @@ function fmtClock(totalSeconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+// Accepts "1h 30m", "1h30m", "90", "2:15" — matches ORIGINAL.html's
+// parseCustomDuration. Returns whole minutes, or null if unparseable.
+function parseCustomDuration(text: string): number | null {
+  const t = text.trim().toLowerCase();
+  if (!t) return null;
+  const colon = t.match(/^(\d{1,2}):(\d{2})$/);
+  if (colon) return parseInt(colon[1], 10) * 60 + parseInt(colon[2], 10);
+  const hm = t.match(/^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?$/);
+  if (hm && (hm[1] || hm[2])) return parseInt(hm[1] || '0', 10) * 60 + parseInt(hm[2] || '0', 10);
+  if (/^\d+$/.test(t)) return parseInt(t, 10);
+  return null;
+}
+
 export default function Study() {
   const { palette } = useTheme();
   const { show, Feedback } = useFeedback();
@@ -72,9 +85,23 @@ export default function Study() {
   }
   function toggleTimer() { setRunning((r) => !r); }
   function resetTimer() { setRunning(false); setSecondsLeft(timerMins * 60); }
+  function pickCustomTimer() {
+    Alert.prompt?.('Custom length', 'e.g. "1h 30m", "90", or "2:15"', (text) => {
+      const mins = parseCustomDuration(text ?? '');
+      if (!mins || mins <= 0) return show('Could not read that duration', 'error');
+      pickTimer(mins);
+    });
+  }
 
   // ---- deep focus lock ----
   const [lockMins, setLockMins] = useState(30);
+  function pickCustomLock() {
+    Alert.prompt?.('Custom lock length', 'e.g. "1h 30m", "90", or "2:15"', (text) => {
+      const mins = parseCustomDuration(text ?? '');
+      if (!mins || mins <= 0) return show('Could not read that duration', 'error');
+      setLockMins(mins);
+    });
+  }
   const [lockOpen, setLockOpen] = useState(false);
   const [lockSecondsLeft, setLockSecondsLeft] = useState(30 * 60);
   const lockTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -195,6 +222,7 @@ export default function Study() {
           {TIMER_PRESETS.map((m) => (
             <Pill key={m} label={`${m} min`} active={timerMins === m} onPress={() => pickTimer(m)} />
           ))}
+          <Pill label="Custom" active={!TIMER_PRESETS.includes(timerMins)} onPress={pickCustomTimer} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
           <Button title={running ? 'Pause' : 'Start focus'} size="sm" onPress={toggleTimer} style={{ flex: 1 }} />
@@ -213,6 +241,7 @@ export default function Study() {
           {LOCK_PRESETS.map((m) => (
             <Pill key={m} label={m >= 60 ? `${m / 60} hr` : `${m} min`} active={lockMins === m} onPress={() => setLockMins(m)} />
           ))}
+          <Pill label="Custom" active={!LOCK_PRESETS.includes(lockMins)} onPress={pickCustomLock} />
         </View>
         <Button title="Start Deep Focus Lock" size="sm" onPress={startDeepFocus} />
       </Card>
