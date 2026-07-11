@@ -1,10 +1,14 @@
 // ============================================================================
 // app/tabs/letter.tsx — "Letter to future me" (30-day seal).
 // ----------------------------------------------------------------------------
-// Write a letter that's sealed for 30 days. The seal is enforced server-side
-// (the letters API returns body:null until unlock_at), so a locked letter
-// genuinely can't be read early. Locked letters show a countdown; unlocked ones
-// reveal their text.
+// Write a letter that's sealed for 30 days. The seal is enforced in the
+// database (future_letters has no SELECT policy — see migration 0012 and
+// my_letters()), so body is genuinely never sent to the client until
+// unlock_at. Locked letters show a countdown PLUS a blurred placeholder — but
+// since the real text never arrives while locked, that placeholder is fixed
+// decoy copy behind a frosted veil, not the real letter with a CSS blur on
+// top (which would mean shipping the real text early and just hiding it,
+// defeating the whole point of the server-side seal).
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
@@ -12,9 +16,17 @@ import { ScrollView, View, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, Input, BackButton } from '../../lib/ui';
+import { Icon } from '../../lib/icons';
+import { colors } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { apiGet, apiPost } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
+
+const SEALED_PLACEHOLDER =
+  'Dear future me, by the time you read this, some things will have changed ' +
+  'and others will still feel the same. I hope you remember why today ' +
+  'mattered, and what you were working toward when you wrote these words ' +
+  'down for someone you have not met yet.';
 
 interface Letter {
   id: string;
@@ -30,7 +42,7 @@ function daysLeft(unlockAt: string): number {
 }
 
 export default function LetterScreen() {
-  const { palette } = useTheme();
+  const { palette, isDark } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const [body, setBody] = useState('');
@@ -89,10 +101,24 @@ export default function LetterScreen() {
               <Text style={{ color: palette.text, lineHeight: 20 }}>{l.body}</Text>
             </>
           ) : (
-            <>
-              <Text variant="label" style={{ marginBottom: 6 }}>🔒 Sealed</Text>
-              <Text variant="muted">Opens in {daysLeft(l.unlock_at)} day{daysLeft(l.unlock_at) === 1 ? '' : 's'}.</Text>
-            </>
+            <View style={styles.sealedWrap}>
+              <Text
+                numberOfLines={5}
+                style={{ color: palette.text, lineHeight: 20, opacity: 0.3, letterSpacing: 0.5 }}
+              >
+                {SEALED_PLACEHOLDER}
+              </Text>
+              <View
+                style={[
+                  styles.sealedVeil,
+                  { backgroundColor: isDark ? 'rgba(10,14,31,0.78)' : 'rgba(255,246,250,0.82)' },
+                ]}
+              >
+                <Icon name="lock" size={22} color={colors.roseDeep} strokeWidth={1.8} />
+                <Text variant="label" style={{ marginTop: 6 }}>Sealed</Text>
+                <Text variant="muted">Opens in {daysLeft(l.unlock_at)} day{daysLeft(l.unlock_at) === 1 ? '' : 's'}.</Text>
+              </View>
+            </View>
           )}
           <Text variant="muted" style={{ fontSize: 11, marginTop: 8 }}>
             Written {new Date(l.created_at).toLocaleDateString()}
@@ -107,4 +133,9 @@ export default function LetterScreen() {
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
   card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
+  sealedWrap: { borderRadius: 10, overflow: 'hidden' },
+  sealedVeil: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    alignItems: 'center', justifyContent: 'center',
+  },
 });
