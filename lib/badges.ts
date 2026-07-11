@@ -47,6 +47,7 @@ export interface BadgeStats {
   monthJournalEntries: number;
   monthWins: number;
   monthBreathingSessions: number;
+  nightOwlEarned: boolean;
 }
 
 export const BADGES: BadgeDef[] = [
@@ -65,7 +66,7 @@ export const BADGES: BadgeDef[] = [
   { key: 'focusfinisher', name: 'Focus finisher', glyph: '⏱️', focus: 'study', how: 'Finish at least one focus timer session.', target: 1, progress: s => s.focusSessions, earned: s => s.focusSessions >= 1 },
   { key: 'streak30', name: '30-day streak', glyph: '🌟', focus: '', how: 'Keep a daily streak going for 30 days.', target: 30, progress: s => s.streak, earned: s => s.streak >= 30 },
   { key: 'allbalanced', name: 'All 5 balanced', glyph: '🏆', focus: '', how: 'Make progress in all five focus areas.', target: 1, progress: s => (s.tobaccoDays >= 1 && s.alcoholFreeDays >= 1 && s.moodCount >= 1 && s.focusSessions >= 1 ? 1 : 0), earned: s => s.tobaccoDays >= 1 && s.alcoholFreeDays >= 1 && s.moodCount >= 1 && s.focusSessions >= 1 },
-  { key: 'nightowl', name: 'Night owl', glyph: '🌙', focus: '', how: 'Use the app late at night (11 PM–5 AM).', target: 1, progress: () => (isNight() ? 1 : 0), earned: () => isNight() },
+  { key: 'nightowl', name: 'Night owl', glyph: '🌙', focus: '', how: 'Use the app late at night (11 PM–5 AM).', target: 1, progress: s => (s.nightOwlEarned ? 1 : 0), earned: s => s.nightOwlEarned },
   { key: 'smokefree30', name: '30 days smoke-free', glyph: '🚭', focus: 'tobacco', how: 'Stay tobacco-free for 30 days.', target: 30, progress: s => s.tobaccoDays, earned: s => s.tobaccoDays >= 30 },
   { key: 'drymonth', name: 'Dry month', glyph: '💧', focus: 'alcohol', how: 'Log 30 alcohol-free days.', target: 30, progress: s => s.alcoholFreeDays, earned: s => s.alcoholFreeDays >= 30 },
   { key: 'firststep', name: 'First step', glyph: '👣', focus: 'alcohol', how: 'Log your first alcohol-free day.', target: 1, progress: s => s.alcoholFreeDays, earned: s => s.alcoholFreeDays >= 1 },
@@ -81,7 +82,7 @@ export const BADGES: BadgeDef[] = [
   { key: 'collector', name: 'Petal collector', glyph: '🌸', focus: '', how: 'Earn 2,000 Petals in total.', target: 2000, progress: s => s.petalsEarnedTotal, earned: s => s.petalsEarnedTotal >= 2000 },
 ];
 
-function isNight(): boolean {
+export function isNight(): boolean {
   const h = new Date().getHours();
   return h >= 23 || h < 5;
 }

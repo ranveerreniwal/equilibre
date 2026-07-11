@@ -87,3 +87,10 @@ export const PREMIUM_KEY = 'eq_premium_v1';
 export type PremiumPlan = 'free' | 'monthly' | 'yearly';
 export interface PremiumState { plan: PremiumPlan }
 export const DEFAULT_PREMIUM: PremiumState = { plan: 'free' };
+
+// Badges whose condition can't be re-derived from a running total (e.g.
+// "was the app open at night") need a persisted first-earned flag, or the
+// badge flips back off as soon as the moment passes.
+export const BADGES_KEY = 'eq_badges_v1';
+export interface BadgesState { nightOwlEarned: boolean }
+export const DEFAULT_BADGES: BadgesState = { nightOwlEarned: false };
