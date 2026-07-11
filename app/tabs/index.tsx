@@ -16,6 +16,8 @@ import { Logo } from '../../lib/Logo';
 import { MonthCalendar } from '../../lib/MonthCalendar';
 import { BalanceRing } from '../../lib/BalanceRing';
 import { useProfile } from '../../lib/useProfile';
+import { useFeedback } from '../../lib/useFeedback';
+import { supabase } from '../../lib/supabase';
 import { useLocalState, todayKey, daysBetween } from '../../lib/localStore';
 import {
   colors,
@@ -52,6 +54,7 @@ export default function Home() {
   const { palette } = useTheme();
   const router = useRouter();
   const { profile, activeDays, loading, refresh } = useProfile();
+  const { show, Feedback } = useFeedback();
 
   const [challenges, setChallenges] = useLocalState<Challenge[]>(CHALLENGES_KEY, DEFAULT_CHALLENGES);
   const [myGoals, setMyGoals] = useLocalState<MyGoal[]>(MYGOALS_KEY, DEFAULT_MYGOALS);
@@ -100,8 +103,33 @@ export default function Home() {
   const ringMid = Math.max(0, Math.min(100, overallPct - 12));
   const ringInner = Math.max(0, Math.min(100, overallPct - 24));
 
+  const CHALLENGE_XP = 15;
+  const MIN_DWELL_MS = 2 * 60 * 1000; // 2 minutes — matches ORIGINAL.html
+
   function toggleChallenge(id: string) {
-    setChallenges((prev) => prev.map((c) => (c.id === id ? { ...c, done: !c.done } : c)));
+    const c = challenges.find((x) => x.id === id);
+    if (!c) return;
+
+    // Un-checking needs no friction.
+    if (c.done) {
+      setChallenges((prev) => prev.map((x) => (x.id === id ? { ...x, done: false } : x)));
+      return;
+    }
+
+    // Anti-farming: must have sat on the list a couple minutes, and you have
+    // to say what you actually did — no AI judgment needed for this to still
+    // be a real speed bump against instant-tap-everything farming.
+    const dwelledLongEnough = Date.now() - c.addedAt >= MIN_DWELL_MS;
+    if (!dwelledLongEnough) {
+      show('Give it a couple minutes before marking this done.', 'info');
+      return;
+    }
+    Alert.prompt?.('What did you do?', c.text, async (text) => {
+      if (!text?.trim()) return;
+      setChallenges((prev) => prev.map((x) => (x.id === id ? { ...x, done: true } : x)));
+      const { error } = await supabase.rpc('award_xp', { p_delta: CHALLENGE_XP, p_reason: 'challenge' });
+      if (!error) { show(`+${CHALLENGE_XP} XP`, 'success'); refresh(); }
+    });
   }
   function deleteChallenge(id: string) {
     setChallenges((prev) => prev.filter((c) => c.id !== id));
@@ -152,6 +180,7 @@ export default function Home() {
       contentContainerStyle={styles.wrap}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={palette.accent} />}
     >
+      <Feedback />
       {/* Top bar */}
       <View style={styles.top}>
         <View>
