@@ -15,6 +15,13 @@
         {
           "locationAlwaysAndWhenInUsePermission": "Équilibre uses location only when a young person has explicitly turned on location sharing with their guardian. It is off by default and can be turned off at any time."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Équilibre uses your photos so you can attach proof to a study goal.",
+          "cameraPermission": "Équilibre uses your camera so you can take a photo to attach to a study goal."
+        }
       ]
     ],
     "ios": {

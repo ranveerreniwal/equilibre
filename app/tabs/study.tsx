@@ -2,14 +2,16 @@
 // app/tabs/study.tsx — Study (ORIGINAL.html #s-study: "Academics").
 // ----------------------------------------------------------------------------
 // Study pet, focus timer, Deep Focus Lock, subject picker, photo-verified
-// goals. No Anthropic key yet, so "photo verification" is a working non-AI
-// fallback: tapping it marks the goal done immediately with an honest note
-// that real photo/AI verification isn't wired up yet (CLAUDE.md rule).
+// goals. No Anthropic key yet, so "photo verification" is a real, honest
+// non-AI fallback: marking a goal done launches the camera/library so a real
+// photo gets attached and stored locally, but nothing reviews it — the
+// success message says plainly that it's on the honor system, not AI-checked.
 // ============================================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Pressable, Modal, Alert, StyleSheet } from 'react-native';
+import { View, ScrollView, Image, Pressable, Modal, Alert, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill, CheckItem } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
@@ -176,12 +178,50 @@ export default function Study() {
   }
 
   // ---- study goals ----
+  // Marking a goal done is a real photo capture/attach — but nothing reviews
+  // the photo (no AI key configured), so we say so plainly rather than
+  // pretending it was verified.
   function toggleGoal(id: string) {
     const goal = study.goals.find((g) => g.id === id);
-    if (goal && !goal.done) {
-      show('Marked done — real photo verification is coming soon', 'success');
+    if (!goal) return;
+    if (goal.done) {
+      setStudy((prev) => ({
+        ...prev,
+        goals: prev.goals.map((g) => (g.id === id ? { ...g, done: false, photoUri: undefined } : g)),
+      }));
+      return;
     }
-    setStudy((prev) => ({ ...prev, goals: prev.goals.map((g) => (g.id === id ? { ...g, done: !g.done } : g)) }));
+    Alert.alert(
+      'Verify with a photo',
+      'Attach a quick photo as your own proof. This isn\'t AI-checked — it\'s just for you, on the honor system.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Take photo', onPress: () => attachPhoto(id, 'camera') },
+        { text: 'Choose from library', onPress: () => attachPhoto(id, 'library') },
+        { text: 'Mark done without a photo', onPress: () => completeGoal(id, undefined) },
+      ],
+    );
+  }
+
+  async function attachPhoto(id: string, source: 'camera' | 'library') {
+    try {
+      const perm = source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) return show('Permission needed to attach a photo.', 'error');
+      const result = source === 'camera'
+        ? await ImagePicker.launchCameraAsync({ quality: 0.5 })
+        : await ImagePicker.launchImageLibraryAsync({ quality: 0.5 });
+      if (result.canceled) return;
+      completeGoal(id, result.assets[0].uri);
+    } catch {
+      show('Could not attach a photo', 'error');
+    }
+  }
+
+  function completeGoal(id: string, photoUri: string | undefined) {
+    setStudy((prev) => ({ ...prev, goals: prev.goals.map((g) => (g.id === id ? { ...g, done: true, photoUri } : g)) }));
+    show(photoUri ? 'Photo attached — not AI-verified, just for you' : 'Marked done', 'success');
   }
   function deleteGoal(id: string) {
     setStudy((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }));
@@ -320,12 +360,18 @@ export default function Study() {
             done={g.done}
             onToggle={() => toggleGoal(g.id)}
             onDelete={() => deleteGoal(g.id)}
-            rightSlot={<Icon name="camera" size={17} color={colors.mauveSoft} />}
+            rightSlot={
+              g.photoUri ? (
+                <Image source={{ uri: g.photoUri }} style={{ width: 26, height: 26, borderRadius: 6 }} />
+              ) : (
+                <Icon name="camera" size={17} color={colors.mauveSoft} />
+              )
+            }
           />
         ))}
       </Card>
       <Mini style={{ marginHorizontal: 4, marginBottom: 8 }}>
-        Tip: photo verification is coming soon — for now, tap a goal to mark it done.
+        Tip: tap a goal to attach a photo as proof. It's not AI-checked — just for you, on the honor system.
       </Mini>
       <Button title="+ Add a study goal" variant="ghost" size="sm" onPress={addGoal} />
 
