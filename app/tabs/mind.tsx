@@ -20,7 +20,6 @@ import { useFeedback } from '../../lib/useFeedback';
 import { logMood, completeBreathing, addWin, listWins, listJournal, XP } from '../../lib/actions';
 import { apiGet, apiPost } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
-import { QUOTES, quoteOfTheDay } from '../../lib/quotes';
 import { useLocalState } from '../../lib/localStore';
 import { MIND_KEY, DEFAULT_MIND } from '../../lib/trackers';
 import { getInventory } from '../../lib/pet';
@@ -34,6 +33,23 @@ const MOODS: { icon: IconName; label: string }[] = [
 ];
 const MOOD_SCORES = [2, 4, 7, 9, 10];
 const MOOD_CUSTOM_COLORS = ['#8B6A78', '#C98BA5', '#FF9EC1', '#FF5C93', '#E0407A']; // ORIGINAL.html .mood-custom
+
+// Exact ORIGINAL.html affirms/affirmsBonus (bonus unlocked by the Motivation
+// Pack Petals reward).
+const AFFIRMS = [
+  'You have handled every hard day so far. Today is no different.',
+  'Progress, not perfection.',
+  'You are allowed to take up space and rest.',
+  'One small step still moves you forward.',
+  'Your feelings are valid, and they will pass.',
+];
+const AFFIRMS_BONUS = [
+  'You are not behind. You are exactly where your story needs you to be.',
+  'Rest is productive. Your nervous system is doing important work.',
+  'You don\'t need to earn your worth today — you already have it.',
+  'Small, boring consistency beats big, occasional effort.',
+  'The version of you a year from now is being built by today\'s small choices.',
+];
 
 // Real, verified-reachable royalty-free loops (Mixkit Sound Effects Free
 // License — https://mixkit.co/license/#sfxFree). The old Pixabay URLs here
@@ -74,7 +90,7 @@ export default function Mind() {
   const [selectedMood, setSelectedMood] = useState(2);
   async function pickMood(i: number) {
     setSelectedMood(i);
-    setMindState({ lastMoodLabel: MOODS[i].label, lastMoodAt: Date.now() });
+    setMindState((prev) => ({ ...prev, lastMoodLabel: MOODS[i].label, lastMoodAt: Date.now() }));
     const res = await logMood(MOOD_SCORES[i]);
     if (res.ok) show(`+${XP.mood} XP`, 'success');
   }
@@ -136,10 +152,18 @@ export default function Mind() {
     else setGroundOpen(false);
   }
 
-  // ---- affirmation --------------------------------------------------------------
-  const [affirmation, setAffirmation] = useState(() => quoteOfTheDay());
+  // ---- affirmation ------------------------------------------------------------
+  // Shared with the Quotes screen's "set as today's affirmation" via
+  // mindState.todaysAffirmation, persisted through the same MIND_KEY state.
+  const [hasMotivationPack, setHasMotivationPack] = useState(false);
+  useFocusEffect(useCallback(() => {
+    getInventory().then((inv) => setHasMotivationPack((inv['motivation_pack'] ?? 0) > 0));
+  }, []));
+  const affirmation = mindState.todaysAffirmation ?? { text: AFFIRMS[0], author: '' };
   function newAffirmation() {
-    setAffirmation(QUOTES[Math.floor(Math.random() * QUOTES.length)]);
+    const pool = hasMotivationPack ? [...AFFIRMS, ...AFFIRMS_BONUS] : AFFIRMS;
+    const text = pool[Math.floor(Math.random() * pool.length)];
+    setMindState((prev) => ({ ...prev, todaysAffirmation: { text, author: '' } }));
   }
 
   // ---- calming sounds --------------------------------------------------------
@@ -310,7 +334,7 @@ export default function Mind() {
         <Text style={{ fontFamily: typography.serif, fontStyle: 'italic', fontSize: 18, lineHeight: 25, textAlign: 'center', marginTop: 6, color: palette.text }}>
           "{affirmation.text}"
         </Text>
-        <Mini style={{ marginTop: 6 }}>— {affirmation.author}</Mini>
+        {!!affirmation.author && <Mini style={{ marginTop: 6 }}>— {affirmation.author}</Mini>}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, width: '100%' }}>
           <Button title="New affirmation" variant="ghost" size="sm" onPress={newAffirmation} style={{ flex: 1 }} />
           <Button title="Browse quotes" variant="ghost" size="sm" onPress={() => router.push('/tabs/quotes')} style={{ flex: 1 }} />

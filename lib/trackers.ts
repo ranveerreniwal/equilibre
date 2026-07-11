@@ -66,5 +66,6 @@ export const MIND_KEY = 'eq_mind_v1';
 export interface MindState {
   lastMoodLabel: string | null;
   lastMoodAt: number | null;
+  todaysAffirmation: { text: string; author: string } | null; // null = show quote-of-the-day
 }
-export const DEFAULT_MIND: MindState = { lastMoodLabel: null, lastMoodAt: null };
+export const DEFAULT_MIND: MindState = { lastMoodLabel: null, lastMoodAt: null, todaysAffirmation: null };
