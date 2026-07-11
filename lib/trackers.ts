@@ -38,7 +38,8 @@ export const STUDY_KEY = 'eq_study_v1';
 export interface StudyGoal { id: string; text: string; done: boolean; }
 export interface StudyState {
   goals: StudyGoal[];
-  petKey: string;
+  petSpecies: string; // PetSpecies from lib/PetAvatar, kept as string to avoid a circular import
+  petNames: Record<string, string>; // per-species custom name
   focusMinutesToday: number;
   wheelSubjects: string[];
 }
@@ -48,7 +49,8 @@ export const DEFAULT_STUDY: StudyState = {
     { id: 'g2', text: 'Revise for 30 minutes', done: false },
     { id: 'g3', text: 'Solve 20 practice questions', done: false },
   ],
-  petKey: 'panda',
+  petSpecies: 'fox',
+  petNames: {},
   focusMinutesToday: 0,
   wheelSubjects: ['Math', 'Science', 'History', 'Language', 'Reading', 'Revision'],
 };

@@ -15,15 +15,32 @@ import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { useLocalState } from '../../lib/localStore';
+import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal } from '../../lib/trackers';
-import { PetAvatar } from '../../lib/PetAvatar';
-import { getPetMood, PetMood } from '../../lib/pet';
+import { PetAvatar, PET_SPECIES, PetSpecies } from '../../lib/PetAvatar';
+import { PetMood } from '../../lib/pet';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
 
 const TIMER_PRESETS = [25, 45, 60, 90];
 const LOCK_PRESETS = [30, 60, 120];
-const MOOD_LABEL: Record<PetMood, string> = {
-  happy: 'thriving', content: 'content', low: 'a bit low', neutral: 'very lazy',
+
+// XP-tier energy (ORIGINAL.html): the Study pet's energy comes from total XP,
+// not recent mood — a different axis than the Pet screen's companion, which
+// still mirrors check-in mood.
+type Energy = 'lazy' | 'sleepy' | 'content' | 'energetic' | 'hyper';
+function energyForXp(xp: number): Energy {
+  if (xp < 300) return 'lazy';
+  if (xp < 1000) return 'sleepy';
+  if (xp < 2500) return 'content';
+  if (xp < 5000) return 'energetic';
+  return 'hyper';
+}
+const ENERGY_LABEL: Record<Energy, string> = {
+  lazy: 'very lazy 😴', sleepy: 'sleepy', content: 'content', energetic: 'energetic ⚡', hyper: 'EXTREMELY hyper ⚡⚡⚡',
+};
+// Reuse PetAvatar's 4 mouth shapes for the 5 energy tiers.
+const ENERGY_MOOD: Record<Energy, PetMood> = {
+  lazy: 'low', sleepy: 'low', content: 'content', energetic: 'happy', hyper: 'happy',
 };
 
 function fmtClock(totalSeconds: number): string {
@@ -48,11 +65,13 @@ function parseCustomDuration(text: string): number | null {
 export default function Study() {
   const { palette } = useTheme();
   const { show, Feedback } = useFeedback();
+  const { profile } = useProfile();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
-  const [petMood, setPetMood] = useState<PetMood>('neutral');
-  const [petName, setPetName] = useState('Bao');
+  const [pickerOpen, setPickerOpen] = useState(false);
 
-  useEffect(() => { getPetMood().then(setPetMood); }, []);
+  const species = (study.petSpecies ?? 'fox') as PetSpecies;
+  const energy = energyForXp(profile?.xp ?? 0);
+  const petName = study.petNames?.[species] ?? PET_SPECIES.find((s) => s.key === species)?.label ?? 'Buddy';
 
   // ---- focus timer ----
   const [timerMins, setTimerMins] = useState(25);
@@ -172,10 +191,17 @@ export default function Study() {
     });
   }
   function renamePet() {
-    Alert.prompt?.('Change pet name', undefined, (text) => {
-      if (text?.trim()) setPetName(text.trim());
-    });
+    Alert.prompt?.('Name your pet', undefined, (text) => {
+      if (!text?.trim()) return;
+      setStudy((prev) => ({ ...prev, petNames: { ...prev.petNames, [species]: text.trim() } }));
+    }, 'plain-text', petName);
   }
+  function choosePet(next: PetSpecies) {
+    setStudy((prev) => ({ ...prev, petSpecies: next }));
+    setPickerOpen(false);
+  }
+
+  const petLevel = Math.floor((profile?.xp ?? 0) / 2000) + 1;
 
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
@@ -189,10 +215,30 @@ export default function Study() {
 
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Your study pet</Mini>
-        <PetAvatar mood={petMood} accessories={[]} size={110} />
-        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>{petName}</Text>
-        <Mini style={{ marginTop: 2 }}>Level 1 · {MOOD_LABEL[petMood]} · fed by your XP</Mini>
-        <Button title="Change pet" variant="ghost" size="sm" onPress={renamePet} style={{ marginTop: 10, width: 160 }} />
+        <PetAvatar mood={ENERGY_MOOD[energy]} accessories={[]} species={species} size={110} />
+        <Pressable onPress={renamePet}>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>{petName}</Text>
+        </Pressable>
+        <Mini style={{ marginTop: 2 }}>Level {petLevel} · {ENERGY_LABEL[energy]} · fed by your XP</Mini>
+        <Button title="Change pet" variant="ghost" size="sm" onPress={() => setPickerOpen((v) => !v)} style={{ marginTop: 10, width: 160 }} />
+        {pickerOpen && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 14 }}>
+            {PET_SPECIES.map((s) => (
+              <Pressable
+                key={s.key}
+                onPress={() => choosePet(s.key)}
+                style={{
+                  alignItems: 'center', padding: 8, borderRadius: 14, width: 68,
+                  backgroundColor: species === s.key ? colors.blush : 'transparent',
+                  borderWidth: species === s.key ? 1.5 : 0, borderColor: colors.rose,
+                }}
+              >
+                <Text style={{ fontSize: 26 }}>{s.glyph}</Text>
+                <Mini style={{ marginTop: 2 }}>{s.label}</Mini>
+              </Pressable>
+            ))}
+          </View>
+        )}
       </Card>
 
       <Card>
