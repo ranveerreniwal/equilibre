@@ -55,3 +55,68 @@ export async function requestNotifPermission(): Promise<boolean> {
   const { status } = await Notifications.requestPermissionsAsync();
   return status === 'granted';
 }
+
+// ---------------------------------------------------------------------------
+// Streak-at-risk nudge — a single one-off local notification, rescheduled
+// from scratch every time relevant state changes (app foreground, a
+// check-in completing). No repeating OS-level trigger: those can't be
+// conditionally skipped for a single day, so instead we always cancel and
+// recompute, which also means a stale "you haven't checked in" nudge can
+// never survive past the moment you actually check in.
+// ---------------------------------------------------------------------------
+
+const STREAK_NUDGE_ID = 'eq-nudge-streak';
+const STREAK_NUDGE_HOUR = 20; // 8pm local time
+const QUIET_HOURS_START = 21; // 9pm
+const QUIET_HOURS_END = 8; // 8am
+
+function isQuietHour(d: Date): boolean {
+  const h = d.getHours();
+  return h >= QUIET_HOURS_START || h < QUIET_HOURS_END;
+}
+
+function atHour(base: Date, hour: number): Date {
+  const d = new Date(base);
+  d.setHours(hour, 0, 0, 0);
+  return d;
+}
+
+// Exported for testing/inspection — pure function, no side effects.
+export function computeStreakNudgeTime(now: Date): Date {
+  const todayTarget = atHour(now, STREAK_NUDGE_HOUR);
+  if (now.getTime() < todayTarget.getTime()) return todayTarget;
+
+  // Past today's 8pm slot. If we're still in the window before quiet hours
+  // start, give one last same-day nudge soon rather than waiting a full day.
+  if (!isQuietHour(now)) {
+    const soon = new Date(now.getTime() + 10 * 60 * 1000);
+    if (!isQuietHour(soon)) return soon;
+  }
+
+  // Already in quiet hours (or the "soon" nudge would land inside them) —
+  // no nudge tonight. Next one is tomorrow at the usual time.
+  const tomorrow = atHour(now, STREAK_NUDGE_HOUR);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return tomorrow;
+}
+
+function streakNudgeCopy(streak: number): string {
+  if (streak > 0) {
+    return `Your ${streak}-day streak is still there — a 60-second check-in keeps it going.`;
+  }
+  return "A 60-second check-in keeps today on the board — no pressure, just here when you're ready.";
+}
+
+export async function scheduleStreakNudge(streak: number, checkedInToday: boolean): Promise<void> {
+  await Notifications.cancelScheduledNotificationAsync(STREAK_NUDGE_ID).catch(() => {});
+  if (checkedInToday) return;
+  if (!(await getNotifsEnabled())) return;
+  if ((await getNotifPermissionStatus()) !== 'granted') return;
+
+  const fireAt = computeStreakNudgeTime(new Date());
+  await Notifications.scheduleNotificationAsync({
+    identifier: STREAK_NUDGE_ID,
+    content: { title: 'Équilibre', body: streakNudgeCopy(streak) },
+    trigger: fireAt,
+  });
+}

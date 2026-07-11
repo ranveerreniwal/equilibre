@@ -6,7 +6,7 @@
 // challenges" checklist (AsyncStorage); three bottom buttons.
 // ============================================================================
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Pressable, Modal, StyleSheet, RefreshControl, Alert } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
@@ -36,6 +36,7 @@ import {
   SCREEN_KEY, DEFAULT_SCREEN,
   MIND_KEY, DEFAULT_MIND,
 } from '../../lib/trackers';
+import { scheduleStreakNudge } from '../../lib/notifications';
 
 const HELPED_OPTIONS = ['Reminder', 'Willpower', "Someone's support", 'Habit'];
 const FEEL_OPTIONS = ['😊 Proud', '😌 Relieved', '😐 Okay', '😴 Tired'];
@@ -114,6 +115,10 @@ export default function Home() {
   // flash a name that's about to be replaced by the real one.
   const name = profile?.displayName;
   const streak = profile?.streak ?? 0;
+  // Re-derived (cancel + reschedule) on every relevant change, rather than a
+  // repeating OS trigger — so it's always accurate to "have I checked in
+  // today," never a stale reminder for something already done.
+  useEffect(() => { scheduleStreakNudge(streak, checkedInToday); }, [streak, checkedInToday]);
   // All 5 while onboarding data hasn't loaded yet, or if somehow empty —
   // never silently hide every tile.
   const selectedAreas = profile?.focusAreas?.length ? profile.focusAreas : ALL_AREAS;
