@@ -8,10 +8,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
 export async function getJSON<T>(key: string, fallback: T): Promise<T> {
   try {
     const raw = await AsyncStorage.getItem(key);
-    return raw != null ? (JSON.parse(raw) as T) : fallback;
+    if (raw == null) return fallback;
+    const parsed = JSON.parse(raw);
+    // Shallow-merge onto the default so a field added to a tracker's shape
+    // (e.g. StudyState.flashcards) doesn't come back undefined for a user
+    // whose AsyncStorage predates it. Arrays keep full-replace semantics —
+    // only plain-object trackers get merged.
+    if (isPlainObject(fallback) && isPlainObject(parsed)) {
+      return { ...fallback, ...parsed } as T;
+    }
+    return parsed as T;
   } catch {
     return fallback;
   }
