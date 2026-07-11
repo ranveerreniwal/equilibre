@@ -17,6 +17,7 @@ import { useRouter } from 'expo-router';
 import { Audio } from 'expo-av';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, BackButton } from '../../lib/ui';
+import { Icon } from '../../lib/icons';
 import { useFeedback } from '../../lib/useFeedback';
 
 interface Track { key: string; label: string; glyph: string; uri: string; }
@@ -104,9 +105,13 @@ export default function AudioScreen() {
             }}>
               {t.label}
             </Text>
-            <Text style={{ color: isPlaying ? palette.accentInk : palette.accent, fontWeight: '700' }}>
-              {isLoading ? '…' : isPlaying ? '❚❚' : '▶'}
-            </Text>
+            <View style={styles.ctrl}>
+              {isLoading ? (
+                <Text style={{ color: isPlaying ? palette.accentInk : palette.accent, fontWeight: '700' }}>…</Text>
+              ) : (
+                <Icon name={isPlaying ? 'pause' : 'play'} size={18} color={isPlaying ? palette.accentInk : palette.accent} />
+              )}
+            </View>
           </Pressable>
         );
       })}
@@ -118,4 +123,5 @@ export default function AudioScreen() {
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
   row: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, padding: 16, marginBottom: 10 },
+  ctrl: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
 });
