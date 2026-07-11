@@ -11,7 +11,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { ScrollView, View, Pressable, Animated, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button } from '../../lib/ui';
+import { Text, Button, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { PetAvatar } from '../../lib/PetAvatar';
 import { ACCESSORIES, getPetMood, getInventory, purchase, PetMood } from '../../lib/pet';
@@ -70,7 +70,10 @@ export default function Pet() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 6 }}>Your companion</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">Your companion</Text>
+      </View>
 
       <Pressable onPress={celebrate} style={{ alignItems: 'center', marginVertical: 12 }}>
         <Animated.View style={{ transform: [{ scale: bounce }] }}>
