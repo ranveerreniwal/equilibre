@@ -66,7 +66,9 @@ export default function Home() {
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
-  const name = profile?.displayName ?? 'friend';
+  // No 'friend' placeholder — better to briefly show "Bonjour." than to
+  // flash a name that's about to be replaced by the real one.
+  const name = profile?.displayName;
   const streak = profile?.streak ?? 0;
   // All 5 while onboarding data hasn't loaded yet, or if somehow empty —
   // never silently hide every tile.
@@ -187,7 +189,7 @@ export default function Home() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Logo size={22} />
             <Text style={{ fontFamily: typography.serifMedium, fontSize: 26, color: palette.text }}>
-              Bonjour, {name}.
+              Bonjour{name ? `, ${name}` : ''}.
             </Text>
           </View>
           <Mini style={{ marginTop: 2 }}>{formatWeekday()}</Mini>
@@ -200,7 +202,7 @@ export default function Home() {
             <Icon name="flame" size={16} color={colors.roseDeep} strokeWidth={1.9} />
             <Text style={{ fontWeight: '700', fontSize: 14, color: colors.roseDeep }}>{streak}</Text>
           </Pressable>
-          <Avatar initial={name.charAt(0).toUpperCase()} onPress={() => router.push('/tabs/profile')} />
+          <Avatar initial={name ? name.charAt(0).toUpperCase() : ''} onPress={() => router.push('/tabs/profile')} />
         </View>
       </View>
 
