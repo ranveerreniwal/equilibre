@@ -40,6 +40,7 @@ export const DEFAULT_ALCOHOL: AlcoholState = { weekLog: {}, costPerDrink: 300, c
 
 export const STUDY_KEY = 'eq_study_v1';
 export interface StudyGoal { id: string; text: string; done: boolean; photoUri?: string; dueDate?: string; }
+export interface Flashcard { id: string; front: string; back: string; }
 export interface StudyState {
   goals: StudyGoal[];
   petSpecies: string; // PetSpecies from lib/PetAvatar, kept as string to avoid a circular import
@@ -48,6 +49,8 @@ export interface StudyState {
   focusSessionsCount: number; // lifetime count, for badges (deepworker/focusfinisher)
   wheelSpinsCount: number;    // lifetime count, for the wheelspinner badge
   wheelSubjects: string[];
+  flashcards: Flashcard[];
+  flashcardsKnownCount: number; // lifetime "Got it" count, second study method's own tally
 }
 export const DEFAULT_STUDY: StudyState = {
   goals: [
@@ -61,6 +64,11 @@ export const DEFAULT_STUDY: StudyState = {
   focusSessionsCount: 0,
   wheelSpinsCount: 0,
   wheelSubjects: ['Math', 'Science', 'History', 'Language', 'Reading', 'Revision'],
+  flashcards: [
+    { id: 'fc1', front: 'What is the capital of France?', back: 'Paris' },
+    { id: 'fc2', front: '7 × 8', back: '56' },
+  ],
+  flashcardsKnownCount: 0,
 };
 
 export const SCREEN_KEY = 'eq_screen_v1';

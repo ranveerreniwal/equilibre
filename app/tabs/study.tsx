@@ -19,7 +19,7 @@ import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { useLocalState } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
-import { STUDY_KEY, DEFAULT_STUDY, StudyGoal } from '../../lib/trackers';
+import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
 import { PetAvatar, PET_SPECIES, PetSpecies } from '../../lib/PetAvatar';
 import { PetMood } from '../../lib/pet';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
@@ -188,6 +188,41 @@ export default function Study() {
     );
   }
 
+  // ---- study method 2: active-recall flashcards ----
+  const [cardIdx, setCardIdx] = useState(0);
+  const [cardFlipped, setCardFlipped] = useState(false);
+  const safeCardIdx = study.flashcards.length ? Math.min(cardIdx, study.flashcards.length - 1) : 0;
+  const currentCard: Flashcard | undefined = study.flashcards[safeCardIdx];
+
+  function stepCard(dir: 1 | -1) {
+    setCardFlipped(false);
+    setCardIdx((i) => {
+      const n = study.flashcards.length;
+      if (n === 0) return 0;
+      return (i + dir + n) % n;
+    });
+  }
+  function markCard(known: boolean) {
+    if (known) setStudy((prev) => ({ ...prev, flashcardsKnownCount: prev.flashcardsKnownCount + 1 }));
+    stepCard(1);
+  }
+  function addFlashcard() {
+    Alert.prompt?.('Add a flashcard', 'Front — the question or term', (front) => {
+      if (!front?.trim()) return;
+      Alert.prompt?.('Add a flashcard', 'Back — the answer', (back) => {
+        if (!back?.trim()) return;
+        const card: Flashcard = { id: `fc-${Date.now()}`, front: front.trim(), back: back.trim() };
+        setStudy((prev) => ({ ...prev, flashcards: [...prev.flashcards, card] }));
+      });
+    });
+  }
+  function deleteFlashcard() {
+    if (!currentCard) return;
+    setStudy((prev) => ({ ...prev, flashcards: prev.flashcards.filter((c) => c.id !== currentCard.id) }));
+    setCardFlipped(false);
+    setCardIdx(0);
+  }
+
   // ---- study goals ----
   // Marking a goal done is a real photo capture/attach — but nothing reviews
   // the photo (no AI key configured), so we say so plainly rather than
@@ -338,6 +373,39 @@ export default function Study() {
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
           <Button title={running ? 'Pause' : 'Start focus'} size="sm" onPress={toggleTimer} style={{ flex: 1 }} />
           <Button title="Reset" variant="ghost" size="sm" onPress={resetTimer} style={{ flex: 1 }} />
+        </View>
+      </Card>
+
+      <Card>
+        <Mini style={{ textAlign: 'center' }}>Study method 2 · Active recall flashcards</Mini>
+        {currentCard ? (
+          <>
+            <Pressable
+              onPress={() => setCardFlipped((f) => !f)}
+              style={{
+                minHeight: 130, alignItems: 'center', justifyContent: 'center',
+                backgroundColor: colors.blush, borderRadius: 16, marginVertical: 10, padding: 16,
+              }}
+            >
+              <Mini>{cardFlipped ? 'Answer' : 'Question'} · {safeCardIdx + 1}/{study.flashcards.length}</Mini>
+              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 19, color: palette.text, textAlign: 'center', marginTop: 8 }}>
+                {cardFlipped ? currentCard.back : currentCard.front}
+              </Text>
+              <Mini style={{ marginTop: 10 }}>Tap to flip</Mini>
+            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button title="‹" variant="ghost" size="sm" onPress={() => stepCard(-1)} style={{ width: 44 }} />
+              <Button title="Still learning" variant="ghost" size="sm" onPress={() => markCard(false)} style={{ flex: 1 }} />
+              <Button title="Got it" size="sm" onPress={() => markCard(true)} style={{ flex: 1 }} />
+              <Button title="›" variant="ghost" size="sm" onPress={() => stepCard(1)} style={{ width: 44 }} />
+            </View>
+          </>
+        ) : (
+          <Mini style={{ textAlign: 'center', marginVertical: 20 }}>No flashcards yet — add your first below.</Mini>
+        )}
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+          <Button title="+ Add flashcard" variant="ghost" size="sm" onPress={addFlashcard} style={{ flex: 1 }} />
+          {currentCard && <Button title="Delete card" variant="ghost" size="sm" onPress={deleteFlashcard} style={{ flex: 1 }} />}
         </View>
       </Card>
 
