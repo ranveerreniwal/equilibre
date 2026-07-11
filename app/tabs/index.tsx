@@ -7,10 +7,10 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, RefreshControl, Alert } from 'react-native';
+import { View, ScrollView, Pressable, Modal, StyleSheet, RefreshControl, Alert } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, Tile, SectionLabel, Mini, Avatar, CheckItem, Button } from '../../lib/ui';
+import { Text, Card, Tile, SectionLabel, Mini, Avatar, CheckItem, Button, Pill } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { Logo } from '../../lib/Logo';
 import { MonthCalendar } from '../../lib/MonthCalendar';
@@ -20,11 +20,14 @@ import { useFeedback } from '../../lib/useFeedback';
 import { supabase } from '../../lib/supabase';
 import { useLocalState, todayKey, daysBetween } from '../../lib/localStore';
 import {
+  ChallengeRow, listTodayChallenges, addManualChallenge, generateChallenges,
+  challengeGenerationsRemaining, completeChallenge, deletePendingChallenge,
+} from '../../lib/actions';
+import {
   colors,
   typography,
 } from '../../lib/theme';
 import {
-  CHALLENGES_KEY, DEFAULT_CHALLENGES, Challenge,
   MYGOALS_KEY, DEFAULT_MYGOALS, MyGoal,
   TOBACCO_KEY, DEFAULT_TOBACCO,
   ALCOHOL_KEY, DEFAULT_ALCOHOL,
@@ -32,6 +35,9 @@ import {
   SCREEN_KEY, DEFAULT_SCREEN,
   MIND_KEY, DEFAULT_MIND,
 } from '../../lib/trackers';
+
+const HELPED_OPTIONS = ['Reminder', 'Willpower', "Someone's support", 'Habit'];
+const FEEL_OPTIONS = ['😊 Proud', '😌 Relieved', '😐 Okay', '😴 Tired'];
 
 // Per-area pools, matching ORIGINAL.html's structure (falls back to a
 // per-area pool, not one flat generic list). Only areas the user selected in
@@ -74,7 +80,19 @@ export default function Home() {
   }, []);
   useFocusEffect(useCallback(() => { loadCheckinStatus(); }, [loadCheckinStatus]));
 
-  const [challenges, setChallenges] = useLocalState<Challenge[]>(CHALLENGES_KEY, DEFAULT_CHALLENGES);
+  const [challenges, setChallenges] = useState<ChallengeRow[]>([]);
+  const [genRemaining, setGenRemaining] = useState<number | null>(null);
+  const [reflectingId, setReflectingId] = useState<string | null>(null);
+  const [reflectHelped, setReflectHelped] = useState<string | null>(null);
+  const [reflectFeel, setReflectFeel] = useState<string | null>(null);
+  const [completing, setCompleting] = useState(false);
+  const loadChallenges = useCallback(async () => {
+    const [list, remaining] = await Promise.all([listTodayChallenges(), challengeGenerationsRemaining()]);
+    if (list.ok) setChallenges(list.data);
+    setGenRemaining(remaining);
+  }, []);
+  useFocusEffect(useCallback(() => { loadChallenges(); }, [loadChallenges]));
+
   const [myGoals, setMyGoals] = useLocalState<MyGoal[]>(MYGOALS_KEY, DEFAULT_MYGOALS);
   const [tobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
   const [alcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
@@ -123,52 +141,60 @@ export default function Home() {
   const ringMid = Math.max(0, Math.min(100, overallPct - 12));
   const ringInner = Math.max(0, Math.min(100, overallPct - 24));
 
-  const CHALLENGE_XP = 15;
   const MIN_DWELL_MS = 2 * 60 * 1000; // 2 minutes — matches ORIGINAL.html
 
-  function toggleChallenge(id: string) {
-    const c = challenges.find((x) => x.id === id);
-    if (!c) return;
-
-    // Un-checking needs no friction.
-    if (c.done) {
-      setChallenges((prev) => prev.map((x) => (x.id === id ? { ...x, done: false } : x)));
-      return;
-    }
-
-    // Anti-farming: must have sat on the list a couple minutes, and you have
-    // to say what you actually did — no AI judgment needed for this to still
-    // be a real speed bump against instant-tap-everything farming.
-    const dwelledLongEnough = Date.now() - c.addedAt >= MIN_DWELL_MS;
+  // Un-completing isn't offered anymore: completion is server-recorded (with
+  // a reflection answer and real XP), not a local flag you can flip back.
+  function tapChallenge(c: ChallengeRow) {
+    if (c.completed_at) return;
+    const dwelledLongEnough = Date.now() - new Date(c.created_at).getTime() >= MIN_DWELL_MS;
     if (!dwelledLongEnough) {
       show('Give it a couple minutes before marking this done.', 'info');
       return;
     }
-    Alert.prompt?.('What did you do?', c.text, async (text) => {
-      if (!text?.trim()) return;
-      setChallenges((prev) => prev.map((x) => (x.id === id ? { ...x, done: true } : x)));
-      const { error } = await supabase.rpc('award_xp', { p_delta: CHALLENGE_XP, p_reason: 'challenge' });
-      if (!error) { show(`+${CHALLENGE_XP} XP`, 'success'); refresh(); }
-    });
+    setReflectingId(c.id);
+    setReflectHelped(null);
+    setReflectFeel(null);
   }
-  function deleteChallenge(id: string) {
-    setChallenges((prev) => prev.filter((c) => c.id !== id));
+  async function confirmReflection() {
+    if (!reflectingId || !reflectHelped || !reflectFeel) return;
+    setCompleting(true);
+    const res = await completeChallenge(reflectingId, { helped: reflectHelped, feel: reflectFeel });
+    setCompleting(false);
+    setReflectingId(null);
+    if (!res.ok) return show(res.error, 'error');
+    show(res.data > 0 ? `+${res.data} XP` : "Logged — today's challenge XP is used up", 'success');
+    refresh();
+    loadChallenges();
   }
-  function generateAIChallenges() {
+  async function deleteChallenge(id: string) {
+    const res = await deletePendingChallenge(id);
+    if (!res.ok) return show(res.error, 'error');
+    loadChallenges();
+  }
+  async function generateAIChallenges() {
+    if (!genRemaining) {
+      return show('Daily generation limit reached — more tomorrow.', 'error');
+    }
     // Non-AI fallback (no Anthropic key configured yet): pick from the
     // pools for the user's selected focus areas rather than calling out
-    // anywhere.
+    // anywhere. The server still validates the text and enforces the daily
+    // generation cap — this isn't just client-side flavor.
     const pool = selectedAreas.flatMap((a) => CHALLENGE_POOL[a] ?? []);
     const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
-    setChallenges(shuffled.map((text, i) => ({ id: `gen-${Date.now()}-${i}`, text, done: false, addedAt: Date.now() })));
+    const res = await generateChallenges(shuffled);
+    if (!res.ok) return show(res.error, 'error');
+    loadChallenges();
   }
   function addChallengeManually() {
     Alert.prompt?.(
       'Add a challenge',
       'What do you want to add to today\'s list?',
-      (text) => {
+      async (text) => {
         if (!text?.trim()) return;
-        setChallenges((prev) => [...prev, { id: `manual-${Date.now()}`, text: text.trim(), done: false, addedAt: Date.now() }]);
+        const res = await addManualChallenge(text.trim());
+        if (!res.ok) return show(res.error, 'error');
+        loadChallenges();
       },
     );
   }
@@ -296,13 +322,65 @@ export default function Home() {
           <Mini style={{ paddingVertical: 14 }}>No challenges yet — generate or add one below.</Mini>
         ) : (
           challenges.map((c) => (
-            <CheckItem key={c.id} label={c.text} done={c.done} onToggle={() => toggleChallenge(c.id)} onDelete={() => deleteChallenge(c.id)} />
+            <CheckItem
+              key={c.id}
+              label={c.text}
+              done={!!c.completed_at}
+              onToggle={() => tapChallenge(c)}
+              onDelete={c.completed_at ? undefined : () => deleteChallenge(c.id)}
+            />
           ))
         )}
       </Card>
-      <Button title="Generate today's challenges (AI)" icon="sparkle" onPress={generateAIChallenges} style={{ marginTop: 2 }} />
+      <Button
+        title={genRemaining === 0 ? 'Generation limit reached today' : 'Generate today\'s challenges (AI)'}
+        icon="sparkle"
+        onPress={generateAIChallenges}
+        disabled={genRemaining === 0}
+        style={{ marginTop: 2 }}
+      />
+      {genRemaining !== null && genRemaining > 0 && (
+        <Mini style={{ marginTop: 4, marginHorizontal: 4 }}>{genRemaining} generation{genRemaining === 1 ? '' : 's'} left today</Mini>
+      )}
       <Button title="+ Add a challenge manually" variant="ghost" size="sm" onPress={addChallengeManually} style={{ marginTop: 8 }} />
       <Button title="View this week's report" variant="ghost" icon="trend" onPress={() => router.push('/tabs/report')} style={{ marginTop: 10 }} />
+
+      <Modal visible={!!reflectingId} transparent animationType="fade">
+        <View style={styles.reflectOverlay}>
+          <View style={[styles.reflectCard, { backgroundColor: palette.surface }]}>
+            <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 18, color: palette.text, marginBottom: 4 }}>
+              Nice work
+            </Text>
+            <Mini style={{ marginBottom: 14 }}>Quick reflection to lock it in.</Mini>
+
+            <SectionLabel>What helped you do this?</SectionLabel>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
+              {HELPED_OPTIONS.map((o) => (
+                <Pill key={o} label={o} active={reflectHelped === o} onPress={() => setReflectHelped(o)} />
+              ))}
+            </View>
+
+            <SectionLabel>How do you feel now?</SectionLabel>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 }}>
+              {FEEL_OPTIONS.map((o) => (
+                <Pill key={o} label={o} active={reflectFeel === o} onPress={() => setReflectFeel(o)} />
+              ))}
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <Button title="Cancel" variant="ghost" size="sm" onPress={() => setReflectingId(null)} style={{ flex: 1 }} />
+              <Button
+                title="Mark done"
+                size="sm"
+                onPress={confirmReflection}
+                loading={completing}
+                disabled={!reflectHelped || !reflectFeel}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -310,4 +388,6 @@ export default function Home() {
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 },
+  reflectOverlay: { flex: 1, backgroundColor: 'rgba(26,14,20,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  reflectCard: { width: '100%', maxWidth: 360, borderRadius: 22, padding: 20 },
 });

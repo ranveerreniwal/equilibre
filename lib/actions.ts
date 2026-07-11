@@ -311,6 +311,68 @@ export async function getCommunityAliases(ids: string[]): Promise<Record<string,
 }
 
 // ----------------------------------------------------------------------------
+// Challenges — server-backed (migrations 0015-0017). Creating and completing
+// both go through SECURITY DEFINER functions (genuine-text validation,
+// generation cap, reflection-required anti-farming XP), never a direct table
+// write — see those migrations for why a raw insert/update wouldn't hold.
+// ----------------------------------------------------------------------------
+export interface ChallengeRow {
+  id: string;
+  text: string;
+  source: 'manual' | 'ai';
+  kind: 'manual' | 'journal' | 'mood' | 'breathe' | 'win';
+  created_at: string;
+  completed_at: string | null;
+  reflection: Record<string, string> | null;
+  xp_awarded: number;
+}
+
+export async function listTodayChallenges(): Promise<ActionResult<ChallengeRow[]>> {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const { data, error } = await supabase
+    .from('challenges')
+    .select('id, text, source, kind, created_at, completed_at, reflection, xp_awarded')
+    .gte('created_at', start.toISOString())
+    .order('created_at', { ascending: true });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data ?? [] };
+}
+
+export async function addManualChallenge(text: string): Promise<ActionResult> {
+  const { error } = await supabase.rpc('add_manual_challenge', { p_text: text });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: undefined };
+}
+
+export async function generateChallenges(items: string[]): Promise<ActionResult> {
+  const { error } = await supabase.rpc('generate_challenges', { p_items: items });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: undefined };
+}
+
+export async function challengeGenerationsRemaining(): Promise<number> {
+  const { data, error } = await supabase.rpc('challenge_generations_remaining_today');
+  if (error) return 0;
+  return data ?? 0;
+}
+
+export async function completeChallenge(
+  id: string,
+  reflection: Record<string, string>,
+): Promise<ActionResult<number>> {
+  const { data, error } = await supabase.rpc('complete_challenge', { p_challenge_id: id, p_reflection: reflection });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data ?? 0 };
+}
+
+export async function deletePendingChallenge(id: string): Promise<ActionResult> {
+  const { error } = await supabase.from('challenges').delete().eq('id', id);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: undefined };
+}
+
+// ----------------------------------------------------------------------------
 // Aggregate stats for the badges screen. Uses head:true count queries so we
 // fetch counts, not rows. XP/streak come from the profile.
 // ----------------------------------------------------------------------------

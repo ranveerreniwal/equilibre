@@ -31,7 +31,7 @@ import { ACCESSORIES, getInventory, purchase } from '../../lib/pet';
 import { REWARDS } from '../../lib/rewards';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  CHALLENGES_KEY, TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
+  TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
 } from '../../lib/trackers';
 import { levelProgress } from '../../lib/xp';
 
@@ -42,7 +42,9 @@ const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: st
   { mode: 'midnight', label: 'Midnight', rewardKey: 'theme_midnight' },
 ];
 
-const LOCAL_KEYS = [CHALLENGES_KEY, TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY];
+// Challenges moved server-side (migrations 0015-0017) — no longer part of
+// the local-storage reset list.
+const LOCAL_KEYS = [TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY];
 
 function levelInfo(xp: number) {
   const { level, into, span } = levelProgress(xp);

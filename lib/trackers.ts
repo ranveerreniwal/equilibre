@@ -5,14 +5,6 @@
 // never drift out of sync.
 // ============================================================================
 
-export const CHALLENGES_KEY = 'eq_challenges_v1';
-export interface Challenge { id: string; text: string; done: boolean; addedAt: number; }
-export const DEFAULT_CHALLENGES: Challenge[] = [
-  { id: 'c1', text: 'Drink enough water', done: false, addedAt: 0 },
-  { id: 'c2', text: 'Spend 15 min outdoors', done: false, addedAt: 0 },
-  { id: 'c3', text: 'Take a 10-min screen break', done: false, addedAt: 0 },
-];
-
 export const MYGOALS_KEY = 'eq_mygoals_v1';
 export interface MyGoal { id: string; text: string; }
 export const DEFAULT_MYGOALS: MyGoal[] = [];
