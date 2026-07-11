@@ -34,6 +34,7 @@ import {
   TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
 } from '../../lib/trackers';
 import { levelProgress } from '../../lib/xp';
+import { getNotifsEnabled, setNotifsEnabled, requestNotifPermission } from '../../lib/notifications';
 
 const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: string; rewardKey?: string }[] = [
   { mode: 'light', label: 'Light' },
@@ -60,14 +61,28 @@ export default function ProfileScreen() {
   const [checkinCount, setCheckinCount] = useState(0);
   const [inventory, setInventory] = useState<Record<string, number>>({});
   const [busyItem, setBusyItem] = useState<string | null>(null);
+  const [notifsEnabled, setNotifsEnabledState] = useState(false);
 
   const load = useCallback(async () => {
     const stats = await loadFullBadgeStats();
     setBadgeCount(BADGES.filter((b) => b.earned(stats)).length);
     setCheckinCount(stats.checkins);
     setInventory(await getInventory());
+    setNotifsEnabledState(await getNotifsEnabled());
   }, []);
   useFocusEffect(useCallback(() => { refresh(); load(); }, [refresh, load]));
+
+  async function onToggleNotifs(next: boolean) {
+    if (next) {
+      const granted = await requestNotifPermission();
+      if (!granted) {
+        show('Enable notifications for Équilibre in iOS Settings first', 'error');
+        return;
+      }
+    }
+    await setNotifsEnabled(next);
+    setNotifsEnabledState(next);
+  }
 
   const name = profile?.displayName ?? 'Friend';
   const xp = profile?.xp ?? 0;
@@ -139,6 +154,17 @@ export default function ProfileScreen() {
           <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Dark mode</Text>
         </View>
         <Switch value={isDark} onValueChange={toggle} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
+      </Card>
+
+      <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+          <Icon name="clock-circle" size={20} color={colors.roseDeep} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Reminders</Text>
+            <Mini>Gentle nudges to keep your streak going — never at night</Mini>
+          </View>
+        </View>
+        <Switch value={notifsEnabled} onValueChange={onToggleNotifs} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
       </Card>
 
       <Card style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

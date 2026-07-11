@@ -22,7 +22,8 @@
           "photosPermission": "Équilibre uses your photos so you can attach proof to a study goal.",
           "cameraPermission": "Équilibre uses your camera so you can take a photo to attach to a study goal."
         }
-      ]
+      ],
+      "expo-notifications"
     ],
     "ios": {
       "supportsTablet": true,
