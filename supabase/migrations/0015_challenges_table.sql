@@ -9,12 +9,14 @@
 -- repeatedly, up to the existing 400 XP/day global cap, with zero
 -- corresponding challenge ever having existed.
 --
--- This table is the real record. Division of labor matches the rest of this
--- schema: RLS here only enforces ownership for INSERT/SELECT/DELETE — there
--- is deliberately NO UPDATE policy, so completed_at/reflection/xp_awarded can
--- only ever be set by the complete_challenge() SECURITY DEFINER function
--- (added in a later migration alongside anti-farming), never by a direct
--- client UPDATE.
+-- This table is the real record. RLS here only grants ownership for
+-- SELECT/DELETE — there is deliberately NO INSERT and NO UPDATE policy.
+-- Creating a challenge means passing "genuine, not blank/junk" validation
+-- (manual) or the server-enforced daily generation cap (AI fallback);
+-- completing one means running the anti-farming XP calculation. All of that
+-- has to be unbypassable, so every write goes through a SECURITY DEFINER
+-- function (add_manual_challenge / generate_challenges / complete_challenge,
+-- added in later migrations) — never a direct client INSERT or UPDATE.
 -- ============================================================================
 
 create table public.challenges (
@@ -30,8 +32,6 @@ create table public.challenges (
 );
 alter table public.challenges enable row level security;
 
-create policy challenges_owner_insert on public.challenges
-  for insert with check (user_id = auth.uid());
 create policy challenges_owner_select on public.challenges
   for select using (user_id = auth.uid());
 create policy challenges_owner_delete on public.challenges
