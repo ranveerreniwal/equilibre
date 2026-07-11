@@ -49,7 +49,17 @@ function paths(name: IconName): { viewBox: string; el: React.ReactNode } {
     case 'check-sm':
       return { viewBox: '0 0 14 14', el: <Path d="M2 7l3 3 7-8" strokeLinecap="round" strokeLinejoin="round" /> };
     case 'breathe':
-      return { viewBox: '0 0 24 24', el: <G><Path d="M12 4v9" /><Path d="M12 13c-1-3-6-3-7 0-1 3 1 6 4 6 2 0 3-1 3-3" /><Path d="M12 13c1-3 6-3 7 0 1 3-1 6-4 6-2 0-3-1-3-3" /></G> };
+      return {
+        viewBox: '0 0 24 24',
+        el: (
+          <G>
+            <Path d="M12 3v8" />
+            <Path d="M12 9c-1.5-2-3-2.5-4.5-2-2 .7-3 3-2.5 6 .4 2.6 2 4.5 4 4.5 1.3 0 2-.8 2-2.2V9z" />
+            <Path d="M12 9c1.5-2 3-2.5 4.5-2 2 .7 3 3 2.5 6-.4 2.6-2 4.5-4 4.5-1.3 0-2-.8-2-2.2V9z" />
+            <Path d="M9.5 8.2L8 6M14.5 8.2L16 6" />
+          </G>
+        ),
+      };
     case 'heart':
       return { viewBox: '0 0 24 24', el: <Path d="M12 20s-7.5-4.7-9.4-9.4C1.4 7.2 3.6 4 7 4c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.6 3.2 4.4 6.6C19.5 15.3 12 20 12 20z" /> };
     case 'chat':
