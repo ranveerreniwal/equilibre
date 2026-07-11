@@ -490,7 +490,10 @@ export async function loadBadgeStats(): Promise<{
     supabase.from('wins').select('id', { count: 'exact', head: true }),
     supabase.from('journal_entries').select('id', { count: 'exact', head: true }),
     supabase.from('posts').select('id', { count: 'exact', head: true }).eq('author_id', id),
-    supabase.from('future_letters').select('id', { count: 'exact', head: true }),
+    // future_letters has no SELECT policy (migration 0012) — a direct count
+    // here silently returns 0 under RLS, not an error. letters_sealed_count()
+    // (migration 0023) is the real read path, count-only like my_letters().
+    supabase.rpc('letters_sealed_count'),
     supabase.from('values_statements').select('user_id').maybeSingle(),
     supabase.from('inventory').select('item_key, qty'),
     supabase.from('xp_ledger').select('id', { count: 'exact', head: true }).eq('reason', 'breathing'),
@@ -514,7 +517,7 @@ export async function loadBadgeStats(): Promise<{
     posts: posts.count ?? 0,
     breathingSessions: ledger.count ?? 0,
     valuesSet: !!values.data,
-    lettersSealed: letters.count ?? 0,
+    lettersSealed: letters.data ?? 0,
     accessoriesOwned,
     monthCheckins: monthCheckins.count ?? 0,
     monthJournalEntries: monthJournal.count ?? 0,
