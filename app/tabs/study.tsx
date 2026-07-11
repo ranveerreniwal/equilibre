@@ -23,6 +23,7 @@ import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/tracke
 import { PET_SPECIES, PetSpecies } from '../../lib/PetAvatar';
 import { AnimatedPet, AnimatedPetHandle, PetAnim } from '../../lib/AnimatedPet';
 import { PetMood } from '../../lib/pet';
+import { levelForXp } from '../../lib/xp';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
 
 const TIMER_PRESETS = [25, 45, 60, 90];
@@ -337,7 +338,7 @@ export default function Study() {
     setPickerOpen(false);
   }
 
-  const petLevel = Math.floor((profile?.xp ?? 0) / 2000) + 1;
+  const petLevel = levelForXp(profile?.xp ?? 0);
 
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>

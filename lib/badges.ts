@@ -9,6 +9,8 @@
 // universal (always visible, not tied to one focus area).
 // ============================================================================
 
+import { levelForXp, cumulativeXpForLevel } from './xp';
+
 export type Focus = 'tobacco' | 'alcohol' | 'mind' | 'study' | 'screen' | '';
 
 export interface BadgeDef {
@@ -63,7 +65,10 @@ export const BADGES: BadgeDef[] = [
   { key: 'moodtracker', name: 'Mood tracker', glyph: '📈', focus: 'mind', how: 'Log your mood 20 times.', target: 20, progress: s => s.moodCount, earned: s => s.moodCount >= 20 },
   { key: 'explorer', name: 'Outdoor explorer', glyph: '🧭', focus: 'screen', how: 'Complete 5 outdoor missions.', target: 5, progress: s => s.grassMissions, earned: s => s.grassMissions >= 5 },
   { key: 'supporter', name: 'Community pillar', glyph: '🤝', focus: '', how: 'Post 10 times in the community.', target: 10, progress: s => s.posts, earned: s => s.posts >= 10 },
-  { key: 'centurion', name: 'Level 5 reached', glyph: '💯', focus: '', how: 'Reach Level 5 (8,000 XP).', target: 8000, progress: s => s.xp, earned: s => s.xp >= 8000 },
+  // Threshold recomputed from lib/xp.ts's level curve (not ORIGINAL.html's
+  // flat 2,000/level figure) — this badge changing when the curve changes is
+  // the point, not a fidelity slip.
+  { key: 'centurion', name: 'Level 5 reached', glyph: '💯', focus: '', how: `Reach Level 5 (${cumulativeXpForLevel(5).toLocaleString()} XP).`, target: cumulativeXpForLevel(5), progress: s => s.xp, earned: s => levelForXp(s.xp) >= 5 },
   { key: 'collector', name: 'Petal collector', glyph: '🌸', focus: '', how: 'Earn 2,000 Petals in total.', target: 2000, progress: s => s.petalsEarnedTotal, earned: s => s.petalsEarnedTotal >= 2000 },
 ];
 

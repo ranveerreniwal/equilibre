@@ -33,6 +33,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   CHALLENGES_KEY, TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
 } from '../../lib/trackers';
+import { levelProgress } from '../../lib/xp';
 
 const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: string; rewardKey?: string }[] = [
   { mode: 'light', label: 'Light' },
@@ -43,12 +44,9 @@ const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: st
 
 const LOCAL_KEYS = [CHALLENGES_KEY, TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY];
 
-const XP_PER_LEVEL = 2000; // matches ORIGINAL.html
-
 function levelInfo(xp: number) {
-  const level = Math.floor(xp / XP_PER_LEVEL) + 1;
-  const intoLevel = xp % XP_PER_LEVEL;
-  return { level, pct: (intoLevel / XP_PER_LEVEL) * 100, toNext: XP_PER_LEVEL - intoLevel };
+  const { level, into, span } = levelProgress(xp);
+  return { level, pct: (into / span) * 100, toNext: span - into };
 }
 
 export default function ProfileScreen() {
