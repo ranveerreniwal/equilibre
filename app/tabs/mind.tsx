@@ -21,7 +21,7 @@ import { logMood, completeBreathing, addWin, listWins, listJournal, XP } from '.
 import { apiGet, apiPost } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useLocalState } from '../../lib/localStore';
-import { MIND_KEY, DEFAULT_MIND } from '../../lib/trackers';
+import { MIND_KEY, DEFAULT_MIND, PREMIUM_KEY, DEFAULT_PREMIUM } from '../../lib/trackers';
 import { getInventory } from '../../lib/pet';
 
 const MOODS: { icon: IconName; label: string }[] = [
@@ -54,11 +54,13 @@ const AFFIRMS_BONUS = [
 // Real, verified-reachable royalty-free loops (Mixkit Sound Effects Free
 // License — https://mixkit.co/license/#sfxFree). The old Pixabay URLs here
 // were placeholders that 403'd on every request.
+// Ocean Waves + White Noise are Premium-gated, matching ORIGINAL.html gating
+// some tracks behind its Premium toggle.
 const TRACKS = [
-  { key: 'rain', label: 'Gentle Rain', uri: 'https://assets.mixkit.co/active_storage/sfx/2393/2393-preview.mp3' },
-  { key: 'forest', label: 'Forest', uri: 'https://assets.mixkit.co/active_storage/sfx/17/17-preview.mp3' },
-  { key: 'waves', label: 'Ocean Waves', uri: 'https://assets.mixkit.co/active_storage/sfx/1185/1185-preview.mp3' },
-  { key: 'white', label: 'White Noise', uri: 'https://assets.mixkit.co/active_storage/sfx/1177/1177-preview.mp3' },
+  { key: 'rain', label: 'Gentle Rain', uri: 'https://assets.mixkit.co/active_storage/sfx/2393/2393-preview.mp3', premium: false },
+  { key: 'forest', label: 'Forest', uri: 'https://assets.mixkit.co/active_storage/sfx/17/17-preview.mp3', premium: false },
+  { key: 'waves', label: 'Ocean Waves', uri: 'https://assets.mixkit.co/active_storage/sfx/1185/1185-preview.mp3', premium: true },
+  { key: 'white', label: 'White Noise', uri: 'https://assets.mixkit.co/active_storage/sfx/1177/1177-preview.mp3', premium: true },
 ];
 
 const GROUNDING_STEPS = [
@@ -167,10 +169,16 @@ export default function Mind() {
   }
 
   // ---- calming sounds --------------------------------------------------------
+  const [premium] = useLocalState(PREMIUM_KEY, DEFAULT_PREMIUM);
+  const isPremium = premium.plan !== 'free';
   const [sound, setSound] = useState<Audio.Sound | null>(null);
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   useEffect(() => () => { if (sound) sound.unloadAsync(); }, [sound]);
   async function toggleTrack(t: typeof TRACKS[number]) {
+    if (t.premium && !isPremium) {
+      show('That track is Premium — tap Go Premium on your profile', 'info');
+      return;
+    }
     try {
       if (playingKey === t.key && sound) {
         await sound.stopAsync(); await sound.unloadAsync();
@@ -346,6 +354,7 @@ export default function Mind() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
           {TRACKS.map((t) => {
             const active = playingKey === t.key;
+            const locked = t.premium && !isPremium;
             return (
               <Pressable
                 key={t.key}
@@ -354,9 +363,10 @@ export default function Mind() {
                   flexDirection: 'row', alignItems: 'center', gap: 6,
                   paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
                   backgroundColor: active ? colors.rose : colors.blush,
+                  opacity: locked ? 0.6 : 1,
                 }}
               >
-                <Icon name={active ? 'pause' : 'play'} size={13} color={active ? '#fff' : colors.roseDeep} />
+                <Icon name={locked ? 'lock' : active ? 'pause' : 'play'} size={13} color={active ? '#fff' : colors.roseDeep} />
                 <Text style={{ color: active ? '#fff' : colors.roseDeep, fontWeight: '700', fontSize: 12 }}>{t.label}</Text>
               </Pressable>
             );

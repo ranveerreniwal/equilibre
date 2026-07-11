@@ -1,16 +1,21 @@
 // ============================================================================
 // app/tabs/premium.tsx — Équilibre Premium (ORIGINAL.html #s-premium).
-// Payments aren't connected yet, so this is a preview of what Premium will
-// unlock — matching the original's own "Coming soon" disabled-button pattern.
+// Real payments aren't connected (no payment processor wired up), but
+// ORIGINAL.html's own toggle IS functional — it flips local state and
+// actually gates content (some Mind sound tracks). This matches that: a real
+// mock upgrade/cancel, honest about not charging any money.
 // ============================================================================
 
 import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView, Alert, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, Mini, BackButton } from '../../lib/ui';
+import { Text, Card, Mini, Button, BackButton } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
+import { useLocalState } from '../../lib/localStore';
+import { PREMIUM_KEY, DEFAULT_PREMIUM, PremiumPlan } from '../../lib/trackers';
+import { useFeedback } from '../../lib/useFeedback';
 
 const FEATURES = [
   'Unlimited calming sound tracks',
@@ -22,9 +27,24 @@ const FEATURES = [
 export default function PremiumScreen() {
   const { palette } = useTheme();
   const router = useRouter();
+  const { show, Feedback } = useFeedback();
+  const [premium, setPremium] = useLocalState(PREMIUM_KEY, DEFAULT_PREMIUM);
+  const isPremium = premium.plan !== 'free';
+
+  function upgrade(plan: PremiumPlan) {
+    setPremium({ plan });
+    show('Premium unlocked — no real payment was taken (not wired up yet)', 'success');
+  }
+  function cancel() {
+    Alert.alert('Cancel Premium?', undefined, [
+      { text: 'Keep it', style: 'cancel' },
+      { text: 'Cancel', style: 'destructive', onPress: () => setPremium({ plan: 'free' }) },
+    ]);
+  }
 
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <Feedback />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <Icon name="gem" size={22} color={palette.text} />
@@ -32,15 +52,19 @@ export default function PremiumScreen() {
       </View>
 
       <Card variant="dark" style={{ alignItems: 'center' }}>
-        <Text style={{ color: colors.pink, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>Free plan</Text>
-        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 22, color: '#fff', marginTop: 6 }}>Unlock the full toolkit</Text>
+        <Text style={{ color: colors.pink, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>
+          {isPremium ? `Premium · ${premium.plan}` : 'Free plan'}
+        </Text>
+        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 22, color: '#fff', marginTop: 6 }}>
+          {isPremium ? 'You have the full toolkit' : 'Unlock the full toolkit'}
+        </Text>
       </Card>
 
       <Card>
         <Mini style={{ marginBottom: 10 }}>What you get</Mini>
         {FEATURES.map((f) => (
           <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
-            <Icon name="check" size={16} color={colors.good} strokeWidth={2} />
+            <Icon name="check" size={16} color={isPremium ? colors.good : colors.mauveSoft} strokeWidth={2} />
             <Text style={{ fontSize: 13.5, color: palette.text }}>{f}</Text>
           </View>
         ))}
@@ -51,9 +75,11 @@ export default function PremiumScreen() {
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 32, color: colors.roseDeep }}>
           ₹199<Text style={{ fontSize: 14, color: colors.mauve }}>/mo</Text>
         </Text>
-        <View style={[styles.disabledBtn, { marginTop: 12 }]}>
-          <Text style={{ color: '#fff', fontWeight: '700' }}>Coming soon</Text>
-        </View>
+        {premium.plan === 'monthly' ? (
+          <Mini style={{ marginTop: 12, color: colors.good }}>Current plan</Mini>
+        ) : (
+          <Button title="Upgrade" size="sm" onPress={() => upgrade('monthly')} style={{ marginTop: 12, maxWidth: 200 }} />
+        )}
       </Card>
 
       <Card style={{ alignItems: 'center' }}>
@@ -61,13 +87,17 @@ export default function PremiumScreen() {
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 32, color: palette.text }}>
           ₹1,599<Text style={{ fontSize: 14, color: colors.mauve }}>/yr</Text>
         </Text>
-        <View style={[styles.disabledBtnGhost, { borderColor: palette.border, marginTop: 12 }]}>
-          <Text style={{ color: palette.text, fontWeight: '700' }}>Coming soon</Text>
-        </View>
+        {premium.plan === 'yearly' ? (
+          <Mini style={{ marginTop: 12, color: colors.good }}>Current plan</Mini>
+        ) : (
+          <Button title="Upgrade" variant="ghost" size="sm" onPress={() => upgrade('yearly')} style={{ marginTop: 12, maxWidth: 200 }} />
+        )}
       </Card>
 
+      {isPremium && <Button title="Cancel Premium" variant="ghost" size="sm" onPress={cancel} style={{ marginTop: 4 }} />}
+
       <Mini style={{ textAlign: 'center', marginTop: 10 }}>
-        Payments aren't connected yet — this screen is a preview of what Premium will unlock.
+        No payment processor is wired up yet — upgrading here is a real toggle (it actually unlocks content) but doesn't charge any money.
       </Mini>
     </ScrollView>
   );
@@ -76,10 +106,4 @@ export default function PremiumScreen() {
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
-  disabledBtn: {
-    backgroundColor: colors.rose, opacity: 0.5, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 28,
-  },
-  disabledBtnGhost: {
-    backgroundColor: '#fff', opacity: 0.5, borderRadius: 16, paddingVertical: 14, paddingHorizontal: 28, borderWidth: 1.5,
-  },
 });

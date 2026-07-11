@@ -74,3 +74,8 @@ export interface MindState {
   moodCount: number; // lifetime count, for the moodmaster/moodtracker badges
 }
 export const DEFAULT_MIND: MindState = { lastMoodLabel: null, lastMoodAt: null, todaysAffirmation: null, moodCount: 0 };
+
+export const PREMIUM_KEY = 'eq_premium_v1';
+export type PremiumPlan = 'free' | 'monthly' | 'yearly';
+export interface PremiumState { plan: PremiumPlan }
+export const DEFAULT_PREMIUM: PremiumState = { plan: 'free' };
