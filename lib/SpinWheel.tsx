@@ -8,7 +8,7 @@
 import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { View, Animated, Easing } from 'react-native';
 import Svg, { Path, Text as SvgText, G } from 'react-native-svg';
-import { colors } from './theme';
+import { colors, typography } from './theme';
 
 const SLICE_COLORS = [
   colors.rose, colors.pink, colors.catStudy, colors.catMind,
@@ -103,7 +103,7 @@ export const SpinWheel = forwardRef<SpinWheelHandle, {
                     y={labelPos.y}
                     fontSize={size * 0.045}
                     fill="#fff"
-                    fontWeight="700"
+                    fontFamily={typography.sansBold}
                     textAnchor="middle"
                     rotation={mid}
                     originX={labelPos.x}
