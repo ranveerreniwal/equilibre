@@ -27,6 +27,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   const segments = useSegments();
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
+  const [needsOnboarding, setNeedsOnboarding] = useState<boolean | null>(null);
   const [paintedOnce, setPaintedOnce] = useState(false);
 
   // Let Slot commit at least one real frame before anything tries to redirect.
@@ -44,9 +45,30 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
+  // Once signed in, check whether onboarding (focus_areas) is done — this is
+  // what decides /onboarding vs /tabs, separate from the auth check above.
+  useEffect(() => {
+    if (!session) {
+      setNeedsOnboarding(null);
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from('profiles')
+      .select('focus_areas')
+      .eq('id', session.user.id)
+      .single()
+      .then(({ data }) => {
+        if (!cancelled) setNeedsOnboarding(!data?.focus_areas);
+      });
+    return () => { cancelled = true; };
+  }, [session]);
+
   const inAuth = segments[0] === 'auth';
   const inTabs = segments[0] === 'tabs';
-  const canRedirect = fontsReady && !checking && paintedOnce;
+  const inOnboarding = segments[0] === 'onboarding';
+  const canRedirect =
+    fontsReady && !checking && paintedOnce && (!session || needsOnboarding !== null);
   const showOverlay = !canRedirect;
 
   return (
@@ -58,7 +80,8 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         </View>
       )}
       {canRedirect && !session && !inAuth && <Redirect href="/auth" />}
-      {canRedirect && session && !inTabs && <Redirect href="/tabs" />}
+      {canRedirect && session && needsOnboarding && !inOnboarding && <Redirect href="/onboarding" />}
+      {canRedirect && session && needsOnboarding === false && !inTabs && <Redirect href="/tabs" />}
     </View>
   );
 }

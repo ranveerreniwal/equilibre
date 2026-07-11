@@ -23,6 +23,7 @@ export interface Profile {
   streak: number;
   communityBanned: boolean;
   banReason: string | null;
+  focusAreas: string[] | null; // null = onboarding not completed yet
 }
 
 export interface ProfileState {
@@ -60,7 +61,7 @@ export function useProfile(): ProfileState {
     // Profile row (RLS: self-read).
     const { data: p, error: pErr } = await supabase
       .from('profiles')
-      .select('id, display_name, account_type, link_mode, xp, petals, streak, community_banned, ban_reason')
+      .select('id, display_name, account_type, link_mode, xp, petals, streak, community_banned, ban_reason, focus_areas')
       .eq('id', uid)
       .single();
 
@@ -80,6 +81,7 @@ export function useProfile(): ProfileState {
       streak: p.streak,
       communityBanned: p.community_banned,
       banReason: p.ban_reason,
+      focusAreas: p.focus_areas,
     });
 
     // Activity for the heatmap: union of check-in + win + journal days over the
