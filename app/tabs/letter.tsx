@@ -23,6 +23,7 @@ import { useFeedback } from '../../lib/useFeedback';
 import { apiGet, apiPost } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useProfile } from '../../lib/useProfile';
+import { sealLetterXp } from '../../lib/actions';
 
 const SEALED_PLACEHOLDER =
   'Dear future me, by the time you read this, some things will have changed ' +
@@ -142,16 +143,23 @@ export default function LetterScreen() {
       if (path) photoPaths.push(path);
     }
     const photosFailed = photoPaths.length < pendingPhotos.length;
-    // Award XP client-side via RPC (letter content is created by the API route).
+    // Letter content is created by the API route; XP is a separate checked
+    // call (was a bare, unchecked RPC — a failure here used to still show
+    // "+25 XP" to the user with nothing actually granted).
     const res = await apiPost('/api/letters', { id: letterId, body: body.trim(), photoPaths });
-    if (res?.ok) {
-      await supabase.rpc('award_xp', { p_delta: 25, p_reason: 'letter' });
-    }
+    let xpRes: { ok: boolean; error?: string } = { ok: true };
+    if (res?.ok) xpRes = await sealLetterXp();
     setBusy(false);
     if (!res?.ok) return show(res?.error ?? 'Could not seal letter.', 'error');
     setBody('');
     setPendingPhotos([]);
-    show(photosFailed ? 'Sealed, but some photos failed to attach' : 'Sealed for 30 days · +25 XP', photosFailed ? 'error' : 'success');
+    if (!xpRes.ok) {
+      show('Sealed for 30 days, but XP could not be awarded', 'error');
+    } else if (photosFailed) {
+      show('Sealed, but some photos failed to attach', 'error');
+    } else {
+      show('Sealed for 30 days · +25 XP', 'success');
+    }
     load();
   }
 

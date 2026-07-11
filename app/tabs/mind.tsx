@@ -17,7 +17,7 @@ import { Text, Card, SectionLabel, Mini, Button, Input } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
-import { logMood, completeBreathing, completeGrounding, addWin, listWins, listJournal, XP } from '../../lib/actions';
+import { logMood, completeBreathing, completeGrounding, addWin, listWins, listJournal, sealLetterXp, XP } from '../../lib/actions';
 import { apiGet, apiPost } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useLocalState } from '../../lib/localStore';
@@ -225,10 +225,10 @@ export default function Mind() {
   async function sealLetter() {
     if (!letterBody.trim()) return show('Write your letter first.', 'error');
     const res = await apiPost('/api/letters', { body: letterBody.trim() });
-    if (res?.ok) await supabase.rpc('award_xp', { p_delta: XP.letter, p_reason: 'letter' });
     if (!res?.ok) return show(res?.error ?? 'Could not seal letter.', 'error');
+    const xpRes = await sealLetterXp();
     setLetterBody('');
-    show(`Sealed for 30 days · +${XP.letter} XP`, 'success');
+    show(xpRes.ok ? `Sealed for 30 days · +${XP.letter} XP` : 'Sealed for 30 days, but XP could not be awarded', xpRes.ok ? 'success' : 'error');
     loadLetters();
   }
 

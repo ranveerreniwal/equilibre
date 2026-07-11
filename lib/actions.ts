@@ -35,6 +35,20 @@ async function awardXp(delta: number, reason: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+// Letter-sealing awards XP as a separate step from the /api/letters POST
+// (which creates the letter itself) — this used to be a bare
+// supabase.rpc('award_xp', ...) inlined in two screens with the result
+// discarded, unlike every other action here. Centralized so both call sites
+// actually check for failure instead of showing "+25 XP" regardless.
+export async function sealLetterXp(): Promise<ActionResult> {
+  try {
+    await awardXp(XP.letter, 'letter');
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Could not award XP for this letter.' };
+  }
+}
+
 // Fire-and-forget: completes any of today's pending journal/mood/breathe/win
 // challenges of this kind (migration 0018). Never blocks or fails the real
 // action it's attached to — a missed auto-complete just means the challenge
