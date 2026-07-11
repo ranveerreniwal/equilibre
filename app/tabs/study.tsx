@@ -333,8 +333,9 @@ export default function Study() {
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Your study pet</Mini>
         <PetAvatar mood={ENERGY_MOOD[energy]} accessories={[]} species={species} size={110} />
-        <Pressable onPress={renamePet}>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>{petName}</Text>
+        <Pressable onPress={renamePet} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text }}>{petName}</Text>
+          <Icon name="pencil" size={14} color={colors.mauveSoft} />
         </Pressable>
         <Mini style={{ marginTop: 2 }}>Level {petLevel} · {ENERGY_LABEL[energy]} · fed by your XP</Mini>
         <Button title="Change pet" variant="ghost" size="sm" onPress={() => setPickerOpen((v) => !v)} style={{ marginTop: 10, width: 160 }} />
