@@ -40,7 +40,7 @@ export async function adultSignUp(
   const invalid = validateCredentials(email, password);
   if (invalid) return { ok: false, error: invalid };
 
-  const { data, error } = await supabase.auth.signUp({
+  const { error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -50,7 +50,6 @@ export async function adultSignUp(
       },
     },
   });
-  console.log('[DIAG adultSignUp]', { error: error?.message, hasSession: !!data.session, hasUser: !!data.user, userId: data.user?.id });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
 }
@@ -62,8 +61,7 @@ export async function login(email: string, password: string): Promise<AuthResult
   const invalid = validateCredentials(email, password);
   if (invalid) return { ok: false, error: invalid };
 
-  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  console.log('[DIAG login]', { error: error?.message, hasSession: !!data.session, userId: data.user?.id });
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
 }
@@ -93,7 +91,7 @@ export async function minorEmailSignUp(
     return { ok: false, error: 'This path is for under-18 accounts.' };
   }
 
-  const { data, error } = await supabase.auth.signUp({
+  const { error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -105,7 +103,6 @@ export async function minorEmailSignUp(
       },
     },
   });
-  console.log('[DIAG minorEmailSignUp]', { error: error?.message, hasSession: !!data.session, userId: data.user?.id });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
 }
@@ -128,7 +125,7 @@ export async function minorCodeSignUp(
     return { ok: false, error: 'That guardian code doesn’t look right.' };
   }
 
-  const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
+  const { error: signUpErr } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -140,7 +137,6 @@ export async function minorCodeSignUp(
       },
     },
   });
-  console.log('[DIAG minorCodeSignUp]', { error: signUpErr?.message, hasSession: !!signUpData.session, userId: signUpData.user?.id });
   if (signUpErr) return { ok: false, error: humanize(signUpErr.message) };
 
   // Redeem the code. If email confirmation is on, the session may not exist yet;

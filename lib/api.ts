@@ -39,7 +39,7 @@ export async function apiGet<T = any>(path: string): Promise<T | null> {
     const res = await fetch(url, { headers });
     return await res.json();
   } catch (e: any) {
-    console.log('[DIAG apiGet] request failed', { url, error: e?.message });
+    console.warn('apiGet failed', url, e?.message);
     return null;
   }
 }
@@ -51,7 +51,7 @@ export async function apiPost<T = any>(path: string, body: unknown): Promise<T |
     const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
     return await res.json();
   } catch (e: any) {
-    console.log('[DIAG apiPost] request failed', { url, error: e?.message });
+    console.warn('apiPost failed', url, e?.message);
     return null;
   }
 }
