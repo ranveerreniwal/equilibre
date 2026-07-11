@@ -13,7 +13,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
-import { AnimatedPet, PetAnim } from '../../lib/AnimatedPet';
+import { AnimatedPet, AnimatedPetHandle, PetAnim } from '../../lib/AnimatedPet';
 import { ACCESSORIES, getPetMood, getInventory, purchase, PetMood } from '../../lib/pet';
 import { useProfile } from '../../lib/useProfile';
 
@@ -36,6 +36,7 @@ export default function Pet() {
   const [inventory, setInventory] = useState<Record<string, number>>({});
   const [equipped, setEquipped] = useState<string[]>([]);
   const bounce = useRef(new Animated.Value(1)).current;
+  const petRef = useRef<AnimatedPetHandle>(null);
 
   const load = useCallback(async () => {
     const [m, inv] = await Promise.all([getPetMood(), getInventory()]);
@@ -84,11 +85,20 @@ export default function Pet() {
 
       <Pressable onPress={celebrate} style={{ alignItems: 'center', marginVertical: 12 }}>
         <Animated.View style={{ transform: [{ scale: bounce }] }}>
-          <AnimatedPet anim={MOOD_ANIM[mood]} mood={mood} accessories={equipped} size={170} />
+          <AnimatedPet ref={petRef} anim={MOOD_ANIM[mood]} mood={mood} accessories={equipped} size={170} />
         </Animated.View>
         <Text variant="muted" style={{ marginTop: 8 }}>Your buddy is {moodLabel[mood]}.</Text>
         <Text variant="muted" style={{ fontSize: 11 }}>(reflects your recent check-ins)</Text>
       </Pressable>
+      {mood === 'happy' && (
+        <Button
+          title="Do a trick"
+          variant="ghost"
+          size="sm"
+          onPress={() => petRef.current?.trick()}
+          style={{ alignSelf: 'center', width: 160, marginBottom: 12 }}
+        />
+      )}
 
       {/* Petals balance — separate from XP, so spending here never touches your level */}
       <View style={[styles.card, { backgroundColor: palette.surfaceAlt, borderColor: palette.border, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>

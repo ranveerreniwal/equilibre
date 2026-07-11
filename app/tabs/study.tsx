@@ -21,7 +21,7 @@ import { useLocalState } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
 import { PET_SPECIES, PetSpecies } from '../../lib/PetAvatar';
-import { AnimatedPet, PetAnim } from '../../lib/AnimatedPet';
+import { AnimatedPet, AnimatedPetHandle, PetAnim } from '../../lib/AnimatedPet';
 import { PetMood } from '../../lib/pet';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
 
@@ -81,6 +81,7 @@ export default function Study() {
   const species = (study.petSpecies ?? 'fox') as PetSpecies;
   const energy = energyForXp(profile?.xp ?? 0);
   const petName = study.petNames?.[species] ?? PET_SPECIES.find((s) => s.key === species)?.label ?? 'Buddy';
+  const petRef = useRef<AnimatedPetHandle>(null);
 
   // ---- focus timer ----
   const [timerMins, setTimerMins] = useState(25);
@@ -337,13 +338,18 @@ export default function Study() {
 
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Your study pet</Mini>
-        <AnimatedPet anim={ENERGY_ANIM[energy]} mood={ENERGY_MOOD[energy]} accessories={[]} species={species} size={110} />
+        <AnimatedPet ref={petRef} anim={ENERGY_ANIM[energy]} mood={ENERGY_MOOD[energy]} accessories={[]} species={species} size={110} />
         <Pressable onPress={renamePet} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
           <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text }}>{petName}</Text>
           <Icon name="pencil" size={14} color={colors.mauveSoft} />
         </Pressable>
         <Mini style={{ marginTop: 2 }}>Level {petLevel} · {ENERGY_LABEL[energy]} · fed by your XP</Mini>
-        <Button title="Change pet" variant="ghost" size="sm" onPress={() => setPickerOpen((v) => !v)} style={{ marginTop: 10, width: 160 }} />
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          <Button title="Change pet" variant="ghost" size="sm" onPress={() => setPickerOpen((v) => !v)} style={{ width: 160 }} />
+          {(energy === 'energetic' || energy === 'hyper') && (
+            <Button title="Do a trick" variant="ghost" size="sm" onPress={() => petRef.current?.trick()} style={{ width: 130 }} />
+          )}
+        </View>
         {pickerOpen && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 14 }}>
             {PET_SPECIES.map((s) => (
