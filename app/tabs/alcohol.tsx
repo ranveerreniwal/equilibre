@@ -5,7 +5,7 @@
 // ============================================================================
 
 import React from 'react';
-import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Alert, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton } from '../../lib/ui';
@@ -45,6 +45,19 @@ export default function AlcoholScreen() {
     show(outcome === 'free' ? 'Logged drink-free day' : 'Logged — thanks for being honest', 'success');
   }
 
+  // Real stakes at the moment of the decision — matches Tobacco's existing
+  // "Had one?" confirmation pattern, which Log a drink didn't have at all.
+  function confirmLogDrink() {
+    Alert.alert(
+      'Log a drink?',
+      `That's ₹${alcohol.costPerDrink} and ~${alcohol.calsPerDrink} cal, and puts you at ${drinkDaysCount + 1} drink day${drinkDaysCount + 1 === 1 ? '' : 's'} this week (goal: ≤3 to hit 4 free days). Log it anyway?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Log it', style: 'destructive', onPress: () => markToday('drink') },
+      ],
+    );
+  }
+
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
@@ -62,7 +75,9 @@ export default function AlcoholScreen() {
       </View>
 
       <Card>
-        <Mini style={{ marginBottom: 10 }}>This week · goal 4 drink-free days</Mini>
+        <Mini style={{ marginBottom: 10 }}>
+          This week · goal 4 drink-free days{drinkDaysCount > 0 ? ` · ${drinkDaysCount} logged` : ''}
+        </Mini>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 110 }}>
           {week.map((d, i) => {
             const outcome = alcohol.weekLog[d];
@@ -90,7 +105,7 @@ export default function AlcoholScreen() {
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="Drink-free today" icon="check" size="sm" onPress={() => markToday('free')} style={{ flex: 1 }} />
-        <Button title="Log a drink" variant="ghost" size="sm" onPress={() => markToday('drink')} style={{ flex: 1 }} />
+        <Button title="Log a drink" variant="ghost" size="sm" onPress={confirmLogDrink} style={{ flex: 1 }} />
       </View>
 
       <SectionLabel>Coping tools</SectionLabel>
