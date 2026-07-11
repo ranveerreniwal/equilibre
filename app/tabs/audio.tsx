@@ -59,7 +59,7 @@ export default function AudioScreen() {
       if (sound) { await sound.unloadAsync(); setSound(null); setPlaying(null); }
 
       setLoading(track.key);
-      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: false });
+      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: true });
       const { sound: newSound } = await Audio.Sound.createAsync(
         { uri: track.uri },
         { shouldPlay: true, isLooping: true, volume: 0.8 },

@@ -80,7 +80,6 @@ export default function Settings() {
       <Text variant="label" style={{ marginTop: 8, marginBottom: 10 }}>More</Text>
       <Button title="🏅 Badges" variant="ghost" onPress={() => router.push('/tabs/badges')} />
       <Button title="📖 Wisdom & quotes" variant="ghost" onPress={() => router.push('/tabs/quotes')} />
-      <Button title="🎧 Calming sounds" variant="ghost" onPress={() => router.push('/tabs/audio')} />
 
       {/* Logout */}
       <Button title="Sign out" onPress={onLogout} style={{ marginTop: 20 }} />

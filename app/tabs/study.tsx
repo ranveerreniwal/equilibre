@@ -9,6 +9,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, Modal, Alert, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill, CheckItem } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
@@ -64,6 +65,7 @@ function parseCustomDuration(text: string): number | null {
 
 export default function Study() {
   const { palette } = useTheme();
+  const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { profile } = useProfile();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
@@ -274,6 +276,17 @@ export default function Study() {
           <Pill label="Custom" active={!LOCK_PRESETS.includes(lockMins)} onPress={pickCustomLock} />
         </View>
         <Button title="Start Deep Focus Lock" size="sm" onPress={startDeepFocus} />
+      </Card>
+
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Text style={{ fontSize: 22 }}>🎧</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', color: palette.text }}>Calming Sounds</Text>
+            <Mini>Background audio to study to — plays while you focus.</Mini>
+          </View>
+          <Button title="Open" variant="ghost" size="sm" onPress={() => router.push('/tabs/audio')} />
+        </View>
       </Card>
 
       <Card style={{ alignItems: 'center' }}>
