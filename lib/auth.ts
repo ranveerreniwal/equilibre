@@ -93,7 +93,7 @@ export async function minorEmailSignUp(
     return { ok: false, error: 'This path is for under-18 accounts.' };
   }
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -105,6 +105,7 @@ export async function minorEmailSignUp(
       },
     },
   });
+  console.log('[DIAG minorEmailSignUp]', { error: error?.message, hasSession: !!data.session, userId: data.user?.id });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
 }
@@ -127,7 +128,7 @@ export async function minorCodeSignUp(
     return { ok: false, error: 'That guardian code doesn’t look right.' };
   }
 
-  const { error: signUpErr } = await supabase.auth.signUp({
+  const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -139,6 +140,7 @@ export async function minorCodeSignUp(
       },
     },
   });
+  console.log('[DIAG minorCodeSignUp]', { error: signUpErr?.message, hasSession: !!signUpData.session, userId: signUpData.user?.id });
   if (signUpErr) return { ok: false, error: humanize(signUpErr.message) };
 
   // Redeem the code. If email confirmation is on, the session may not exist yet;
