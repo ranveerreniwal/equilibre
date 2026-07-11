@@ -12,8 +12,9 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View, StyleSheet } from 'react-native';
+import { ScrollView, View, Image, Pressable, Alert, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, Input, BackButton } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
@@ -21,6 +22,7 @@ import { colors } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { apiGet, apiPost } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
+import { useProfile } from '../../lib/useProfile';
 
 const SEALED_PLACEHOLDER =
   'Dear future me, by the time you read this, some things will have changed ' +
@@ -28,12 +30,15 @@ const SEALED_PLACEHOLDER =
   'mattered, and what you were working toward when you wrote these words ' +
   'down for someone you have not met yet.';
 
+const PHOTO_LIMIT = 5;
+
 interface Letter {
   id: string;
   created_at: string;
   unlock_at: string;
   unlocked: boolean;
   body: string | null;
+  photo_paths: string[];
 }
 
 function daysLeft(unlockAt: string): number {
@@ -41,12 +46,25 @@ function daysLeft(unlockAt: string): number {
   return Math.max(0, Math.ceil(ms / (24 * 3600 * 1000)));
 }
 
+// Non-cryptographic RFC4122 v4 — fine for a storage path segment, and lets
+// us pick the letter's id client-side so photos can be uploaded to
+// letter-photos/{user}/{letterId}/... before the row itself exists.
+function uuidv4(): string {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
 export default function LetterScreen() {
   const { palette, isDark } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { profile } = useProfile();
   const [body, setBody] = useState('');
   const [letters, setLetters] = useState<Letter[]>([]);
+  const [pendingPhotos, setPendingPhotos] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -56,18 +74,69 @@ export default function LetterScreen() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  function addPhoto() {
+    if (pendingPhotos.length >= PHOTO_LIMIT) return show(`Up to ${PHOTO_LIMIT} photos per letter`, 'error');
+    Alert.alert('Add a photo', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Take photo', onPress: () => pickPhoto('camera') },
+      { text: 'Choose from library', onPress: () => pickPhoto('library') },
+    ]);
+  }
+  async function pickPhoto(source: 'camera' | 'library') {
+    try {
+      const perm = source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) return show('Permission needed to add a photo.', 'error');
+      const result = source === 'camera'
+        ? await ImagePicker.launchCameraAsync({ quality: 0.5 })
+        : await ImagePicker.launchImageLibraryAsync({ quality: 0.5 });
+      if (result.canceled) return;
+      setPendingPhotos((prev) => [...prev, result.assets[0].uri]);
+    } catch {
+      show('Could not add that photo', 'error');
+    }
+  }
+  function removePendingPhoto(uri: string) {
+    setPendingPhotos((prev) => prev.filter((p) => p !== uri));
+  }
+
+  // Uploads straight into the private letter-photos bucket at
+  // {user_id}/{letter_id}/... — storage RLS (migration 0013) is what actually
+  // keeps this unreadable before unlock_at, not anything client-side.
+  async function uploadPhoto(uri: string, userId: string, letterId: string, index: number): Promise<string | null> {
+    try {
+      const fetched = await fetch(uri);
+      const buffer = await fetched.arrayBuffer();
+      const path = `${userId}/${letterId}/${index}-${Date.now()}.jpg`;
+      const { error } = await supabase.storage.from('letter-photos').upload(path, buffer, { contentType: 'image/jpeg' });
+      return error ? null : path;
+    } catch {
+      return null;
+    }
+  }
+
   async function submit() {
     if (!body.trim()) return show('Write your letter first.', 'error');
+    if (!profile) return show('Still loading your profile — try again in a moment.', 'error');
     setBusy(true);
+    const letterId = uuidv4();
+    const photoPaths: string[] = [];
+    for (let i = 0; i < pendingPhotos.length; i++) {
+      const path = await uploadPhoto(pendingPhotos[i], profile.id, letterId, i);
+      if (path) photoPaths.push(path);
+    }
+    const photosFailed = photoPaths.length < pendingPhotos.length;
     // Award XP client-side via RPC (letter content is created by the API route).
-    const res = await apiPost('/api/letters', { body: body.trim() });
+    const res = await apiPost('/api/letters', { id: letterId, body: body.trim(), photoPaths });
     if (res?.ok) {
       await supabase.rpc('award_xp', { p_delta: 25, p_reason: 'letter' });
     }
     setBusy(false);
     if (!res?.ok) return show(res?.error ?? 'Could not seal letter.', 'error');
     setBody('');
-    show('Sealed for 30 days · +25 XP', 'success');
+    setPendingPhotos([]);
+    show(photosFailed ? 'Sealed, but some photos failed to attach' : 'Sealed for 30 days · +25 XP', photosFailed ? 'error' : 'success');
     load();
   }
 
@@ -89,6 +158,26 @@ export default function LetterScreen() {
           onChangeText={setBody}
           multiline
           style={{ height: 140, textAlignVertical: 'top' }}
+        />
+        {pendingPhotos.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            {pendingPhotos.map((uri) => (
+              <View key={uri}>
+                <Image source={{ uri }} style={styles.thumb} />
+                <Pressable onPress={() => removePendingPhoto(uri)} style={styles.thumbRemove} hitSlop={8}>
+                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700', lineHeight: 14 }}>×</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        )}
+        <Button
+          title={`+ Add a photo (${pendingPhotos.length}/${PHOTO_LIMIT})`}
+          variant="ghost"
+          size="sm"
+          onPress={addPhoto}
+          disabled={pendingPhotos.length >= PHOTO_LIMIT}
+          style={{ marginTop: 10 }}
         />
         <Button title="Seal letter" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
       </View>
@@ -137,5 +226,10 @@ const styles = StyleSheet.create({
   sealedVeil: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     alignItems: 'center', justifyContent: 'center',
+  },
+  thumb: { width: 64, height: 64, borderRadius: 10 },
+  thumbRemove: {
+    position: 'absolute', top: -6, right: -6, width: 20, height: 20, borderRadius: 10,
+    backgroundColor: 'rgba(26,14,20,0.75)', alignItems: 'center', justifyContent: 'center',
   },
 });
