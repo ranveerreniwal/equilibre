@@ -13,6 +13,8 @@ import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { logMood, XP } from '../../lib/actions';
+import { useLocalState } from '../../lib/localStore';
+import { MIND_KEY, DEFAULT_MIND } from '../../lib/trackers';
 
 const FACES = [
   { glyph: '😢', label: 'Rough', score: 2 },
@@ -27,13 +29,17 @@ export default function Mood() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const [busy, setBusy] = useState(false);
+  // Shared with mind.tsx's own mood picker — both write here so Home's
+  // Emotional Wellbeing tile reflects whichever surface the user actually used.
+  const [, setMindState] = useLocalState(MIND_KEY, DEFAULT_MIND);
 
-  async function pick(score: number) {
+  async function pick(label: string, score: number) {
     if (busy) return;
     setBusy(true);
     const res = await logMood(score);
     setBusy(false);
     if (!res.ok) return show(res.error, 'error');
+    setMindState((prev) => ({ ...prev, lastMoodLabel: label, lastMoodAt: Date.now(), moodCount: prev.moodCount + 1 }));
     show(`+${XP.mood} XP`, 'success');
     setTimeout(() => router.replace('/tabs'), 700);
   }
@@ -51,7 +57,7 @@ export default function Mood() {
         {FACES.map((f) => (
           <Pressable
             key={f.label}
-            onPress={() => pick(f.score)}
+            onPress={() => pick(f.label, f.score)}
             style={({ pressed }) => [
               styles.face,
               { backgroundColor: pressed ? palette.surfaceAlt : palette.surface, borderColor: palette.border },
