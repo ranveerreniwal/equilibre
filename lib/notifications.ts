@@ -120,3 +120,40 @@ export async function scheduleStreakNudge(streak: number, checkedInToday: boolea
     trigger: fireAt,
   });
 }
+
+// ---------------------------------------------------------------------------
+// "Gone quiet" nudge — a single one-off local notification ~2 days out,
+// rescheduled (cancel + reschedule for another 2 days out) every time the
+// app is opened. If the app is never reopened, the OS still delivers the
+// last-scheduled one-off on its own — that's the point of local
+// notifications over anything requiring the app to be running. Because it's
+// a one-off, not a repeat, it can only ever fire once per idle stretch: the
+// next occurrence only gets scheduled the next time the app opens.
+// ---------------------------------------------------------------------------
+
+const INACTIVITY_NUDGE_ID = 'eq-nudge-inactivity';
+const INACTIVITY_DAYS = 2;
+const INACTIVITY_COPY = "Been a couple days — no pressure, just here when you're ready.";
+
+// Exported for testing/inspection — pure function, no side effects.
+export function clampOutOfQuietHours(d: Date): Date {
+  if (!isQuietHour(d)) return d;
+  const clamped = new Date(d);
+  clamped.setHours(QUIET_HOURS_END, 0, 0, 0);
+  if (clamped.getTime() <= d.getTime()) clamped.setDate(clamped.getDate() + 1);
+  return clamped;
+}
+
+export async function scheduleInactivityNudge(): Promise<void> {
+  await Notifications.cancelScheduledNotificationAsync(INACTIVITY_NUDGE_ID).catch(() => {});
+  if (!(await getNotifsEnabled())) return;
+  if ((await getNotifPermissionStatus()) !== 'granted') return;
+
+  const target = new Date(Date.now() + INACTIVITY_DAYS * 24 * 3600 * 1000);
+  const fireAt = clampOutOfQuietHours(target);
+  await Notifications.scheduleNotificationAsync({
+    identifier: INACTIVITY_NUDGE_ID,
+    content: { title: 'Équilibre', body: INACTIVITY_COPY },
+    trigger: fireAt,
+  });
+}

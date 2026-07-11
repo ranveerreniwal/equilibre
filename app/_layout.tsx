@@ -20,6 +20,7 @@ import { Slot, Redirect, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { ThemeProvider, useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
+import { scheduleInactivityNudge } from '../lib/notifications';
 import type { Session } from '@supabase/supabase-js';
 
 function Gate({ fontsReady }: { fontsReady: boolean }) {
@@ -62,6 +63,13 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         if (!cancelled) setNeedsOnboarding(!data?.focus_areas);
       });
     return () => { cancelled = true; };
+  }, [session]);
+
+  // "App opened" signal for the gone-quiet nudge — reschedules it another
+  // INACTIVITY_DAYS out every time someone signs in / the app cold-starts
+  // signed in, so it only ever fires if they truly don't come back.
+  useEffect(() => {
+    if (session) scheduleInactivityNudge();
   }, [session]);
 
   const inAuth = segments[0] === 'auth';
