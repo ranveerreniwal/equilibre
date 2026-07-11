@@ -18,6 +18,7 @@ import { useLocalState } from '../../lib/localStore';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal } from '../../lib/trackers';
 import { PetAvatar } from '../../lib/PetAvatar';
 import { getPetMood, PetMood } from '../../lib/pet';
+import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
 
 const TIMER_PRESETS = [25, 45, 60, 90];
 const LOCK_PRESETS = [30, 60, 120];
@@ -135,32 +136,14 @@ export default function Study() {
     show('Unlocked — nice work', 'success');
   }
 
-  // ---- subject wheel (slot-cycle spin; no Anthropic/vision key needed) ----
+  // ---- subject wheel: real SVG pie wheel, see lib/SpinWheel.tsx ----
   const [spinning, setSpinning] = useState(false);
-  const [highlightIdx, setHighlightIdx] = useState(0);
   const [wheelResult, setWheelResult] = useState<string | null>(null);
+  const wheelRef = useRef<SpinWheelHandle>(null);
 
   function spinWheel() {
-    if (spinning || study.wheelSubjects.length === 0) return;
-    setSpinning(true);
     setWheelResult(null);
-    const subjects = study.wheelSubjects;
-    const finalIndex = Math.floor(Math.random() * subjects.length);
-    let step = 0;
-    const totalSteps = 18 + finalIndex;
-    function tick() {
-      setHighlightIdx(step % subjects.length);
-      step++;
-      if (step < totalSteps) {
-        const delay = 60 + (step / totalSteps) * 180;
-        setTimeout(tick, delay);
-      } else {
-        setHighlightIdx(finalIndex);
-        setWheelResult(subjects[finalIndex]);
-        setSpinning(false);
-      }
-    }
-    tick();
+    wheelRef.current?.spin();
   }
 
   function editSubjects() {
@@ -247,21 +230,15 @@ export default function Study() {
       </Card>
 
       <Card style={{ alignItems: 'center' }}>
-        <Mini style={{ marginBottom: 6 }}>Can't decide? Spin the study wheel</Mini>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginVertical: 8 }}>
-          {study.wheelSubjects.map((s, i) => (
-            <View
-              key={s}
-              style={{
-                paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
-                backgroundColor: spinning && highlightIdx === i ? colors.rose : colors.blush,
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: '700', color: spinning && highlightIdx === i ? '#fff' : colors.roseDeep }}>{s}</Text>
-            </View>
-          ))}
-        </View>
-        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 18, color: colors.roseDeep, marginBottom: 10, minHeight: 24 }}>
+        <Mini style={{ marginBottom: 10 }}>Can't decide? Spin the study wheel</Mini>
+        <SpinWheel
+          ref={wheelRef}
+          subjects={study.wheelSubjects}
+          spinning={spinning}
+          onSpinStart={() => setSpinning(true)}
+          onResult={(subject) => { setWheelResult(subject); setSpinning(false); }}
+        />
+        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 18, color: colors.roseDeep, marginVertical: 10, minHeight: 24 }}>
           {wheelResult ? wheelResult : spinning ? '…' : 'Give it a spin →'}
         </Text>
         <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
