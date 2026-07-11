@@ -37,6 +37,19 @@ export async function getNotifsEnabled(): Promise<boolean> {
   return pref.enabled;
 }
 
+// The pref can say "enabled" while iOS Settings has since been used to
+// revoke the permission (nothing in this app hears about that automatically)
+// — this reconciles the two and turns the pref back off so the Profile
+// toggle never shows "on" for something that can no longer actually happen.
+export async function reconcileNotifsEnabled(): Promise<boolean> {
+  const enabled = await getNotifsEnabled();
+  if (!enabled) return false;
+  const status = await getNotifPermissionStatus();
+  if (status === 'granted') return true;
+  await setNotifsEnabled(false);
+  return false;
+}
+
 export async function setNotifsEnabled(enabled: boolean): Promise<void> {
   await setJSON(NOTIFS_PREF_KEY, { enabled });
 }
@@ -100,11 +113,24 @@ export function computeStreakNudgeTime(now: Date): Date {
   return tomorrow;
 }
 
+// Rotating pools, picked at random each time a nudge is (re)scheduled — kept
+// encouraging, never guilt-tripping ("you broke your streak," exclamation
+// pressure). No AI generation here on purpose: this is a fixed, reviewed set
+// of copy, not model output a teenager might get an off note from.
+const STREAK_COPY_ACTIVE = (streak: number): string[] => [
+  `Your ${streak}-day streak is still there — a 60-second check-in keeps it going.`,
+  `${streak} days and counting. One quick check-in keeps today on the board.`,
+  `Don't let a good ${streak}-day run slip — a minute is all it takes.`,
+];
+const STREAK_COPY_FRESH = [
+  "A 60-second check-in keeps today on the board — no pressure, just here when you're ready.",
+  "Whenever you have a minute today, your check-in is waiting.",
+  "No streak going yet — today's still a good day to start one.",
+];
+
 function streakNudgeCopy(streak: number): string {
-  if (streak > 0) {
-    return `Your ${streak}-day streak is still there — a 60-second check-in keeps it going.`;
-  }
-  return "A 60-second check-in keeps today on the board — no pressure, just here when you're ready.";
+  const pool = streak > 0 ? STREAK_COPY_ACTIVE(streak) : STREAK_COPY_FRESH;
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 export async function scheduleStreakNudge(streak: number, checkedInToday: boolean): Promise<void> {
@@ -133,7 +159,15 @@ export async function scheduleStreakNudge(streak: number, checkedInToday: boolea
 
 const INACTIVITY_NUDGE_ID = 'eq-nudge-inactivity';
 const INACTIVITY_DAYS = 2;
-const INACTIVITY_COPY = "Been a couple days — no pressure, just here when you're ready.";
+const INACTIVITY_COPY_POOL = [
+  "Been a couple days — no pressure, just here when you're ready.",
+  "Whenever you're ready, Équilibre's still here.",
+  "No rush at all — just a gentle nudge that we're here when you want to check back in.",
+];
+
+function inactivityNudgeCopy(): string {
+  return INACTIVITY_COPY_POOL[Math.floor(Math.random() * INACTIVITY_COPY_POOL.length)];
+}
 
 // Exported for testing/inspection — pure function, no side effects.
 export function clampOutOfQuietHours(d: Date): Date {
@@ -153,7 +187,7 @@ export async function scheduleInactivityNudge(): Promise<void> {
   const fireAt = clampOutOfQuietHours(target);
   await Notifications.scheduleNotificationAsync({
     identifier: INACTIVITY_NUDGE_ID,
-    content: { title: 'Équilibre', body: INACTIVITY_COPY },
+    content: { title: 'Équilibre', body: inactivityNudgeCopy() },
     trigger: fireAt,
   });
 }

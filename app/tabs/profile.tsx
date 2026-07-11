@@ -34,7 +34,7 @@ import {
   TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
 } from '../../lib/trackers';
 import { levelProgress } from '../../lib/xp';
-import { getNotifsEnabled, setNotifsEnabled, requestNotifPermission } from '../../lib/notifications';
+import { setNotifsEnabled, requestNotifPermission, reconcileNotifsEnabled } from '../../lib/notifications';
 
 const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: string; rewardKey?: string }[] = [
   { mode: 'light', label: 'Light' },
@@ -68,7 +68,7 @@ export default function ProfileScreen() {
     setBadgeCount(BADGES.filter((b) => b.earned(stats)).length);
     setCheckinCount(stats.checkins);
     setInventory(await getInventory());
-    setNotifsEnabledState(await getNotifsEnabled());
+    setNotifsEnabledState(await reconcileNotifsEnabled());
   }, []);
   useFocusEffect(useCallback(() => { refresh(); load(); }, [refresh, load]));
 
