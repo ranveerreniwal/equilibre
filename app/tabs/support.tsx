@@ -2,10 +2,11 @@
 // app/tabs/support.tsx — Support (ORIGINAL.html #s-support). Real,
 // user-editable trusted contacts (ORIGINAL.html's "Mom" / "Mr. Rao" were
 // hardcoded fakes with toast-only Call/Message buttons — replaced with a
-// real local contact list + real tel:/sms: links), a static Équilibre
-// contact block (clearly marked as a placeholder), and professional
+// real local contact list + real tel:/sms: links), and professional
 // helplines (India — iCall, Vandrevala Foundation, AASRA, matching
-// ORIGINAL.html's exact copy/numbers).
+// ORIGINAL.html's exact copy/numbers). No Équilibre-branded contact block —
+// there's no real support channel to put there, and a fake-but-real-looking
+// email/phone on a crisis-adjacent screen is worse than not having one.
 // ============================================================================
 
 import React, { useState } from 'react';
@@ -24,11 +25,6 @@ const HELPLINES = [
   { name: 'Vandrevala Foundation', number: '1860 2662 345' },
   { name: 'AASRA', number: '9820466726' },
 ];
-
-const EQUILIBRE_CONTACT = {
-  email: 'support@equilibre.app',
-  phone: '+1 (000) 000-0000',
-};
 
 export default function SupportScreen() {
   const { palette } = useTheme();
@@ -102,15 +98,6 @@ export default function SupportScreen() {
           </View>
         ))}
         <Button title="+ Add a trusted contact" variant="ghost" size="sm" onPress={addContact} style={{ marginTop: contacts.length ? 10 : 0 }} />
-      </Card>
-
-      <SectionLabel>Équilibre</SectionLabel>
-      <Card>
-        <Mini style={{ marginBottom: 8 }}>PLACEHOLDER — replace with real contact details before release</Mini>
-        <Text style={{ fontSize: 13.5, lineHeight: 22, color: palette.text }}>
-          <Text style={{ fontWeight: '700' }}>Email</Text> — {EQUILIBRE_CONTACT.email}{'\n'}
-          <Text style={{ fontWeight: '700' }}>Phone</Text> — {EQUILIBRE_CONTACT.phone}
-        </Text>
       </Card>
 
       <SectionLabel>Professional helplines</SectionLabel>
