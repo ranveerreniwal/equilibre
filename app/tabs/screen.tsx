@@ -113,6 +113,11 @@ export default function ScreenTimeScreen() {
         ) : (
           <Mini style={{ color: colors.good }}>Tap below to log today's screen time</Mini>
         )}
+        {todayMinutes > 0 && (
+          <Mini style={{ marginTop: 2 }}>
+            At this pace, that's ~{Math.round((todayMinutes * 7) / 6) / 10}h this week
+          </Mini>
+        )}
         <Button title="Log screen time" size="sm" onPress={logScreenTime} style={{ marginTop: 12, maxWidth: 220 }} />
       </Card>
       <Mini style={{ textAlign: 'center', marginTop: -8, marginBottom: 12, marginHorizontal: 4 }}>
