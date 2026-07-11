@@ -16,7 +16,7 @@ import { ScrollView, View, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Audio } from 'expo-av';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button } from '../../lib/ui';
+import { Text, Button, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 
 interface Track { key: string; label: string; glyph: string; uri: string; }
@@ -76,7 +76,10 @@ export default function AudioScreen() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 6 }}>Calming Sounds</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">Calming Sounds</Text>
+      </View>
       <Text variant="muted" style={{ marginBottom: 16 }}>Tap to play, tap again to stop. Loops continuously.</Text>
 
       {TRACKS.map((t) => {
@@ -108,7 +111,6 @@ export default function AudioScreen() {
         );
       })}
 
-      <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ marginTop: 16 }} />
     </ScrollView>
   );
 }

@@ -10,7 +10,7 @@ import React, { useState } from 'react';
 import { ScrollView, View, Switch, StyleSheet, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button } from '../../lib/ui';
+import { Text, Button, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
 import { logout } from '../../lib/auth';
@@ -38,7 +38,10 @@ export default function Settings() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 16 }}>Settings</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">Settings</Text>
+      </View>
 
       {/* Profile */}
       <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>

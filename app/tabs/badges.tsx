@@ -10,7 +10,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View, Pressable, Modal, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Card } from '../../lib/ui';
+import { Text, Button, Card, BackButton } from '../../lib/ui';
 import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats } from '../../lib/badges';
 import { loadFullBadgeStats } from '../../lib/badgeStats';
 import { colors } from '../../lib/theme';
@@ -40,7 +40,10 @@ export default function Badges() {
 
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
-      <Text variant="title" style={{ marginBottom: 6 }}>Badges</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">Badges</Text>
+      </View>
       <Text variant="muted" style={{ marginBottom: 16 }}>
         {unlockedCount} of {BADGES.length} earned
       </Text>
@@ -97,8 +100,6 @@ export default function Badges() {
           );
         })}
       </View>
-
-      <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ marginTop: 16 }} />
 
       <Modal visible={!!detail} transparent animationType="fade" onRequestClose={() => setDetail(null)}>
         <Pressable style={styles.modalBg} onPress={() => setDetail(null)}>

@@ -11,7 +11,7 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, View, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input } from '../../lib/ui';
+import { Text, Button, Input, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { apiGet, apiPost } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
@@ -62,7 +62,10 @@ export default function LetterScreen() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 6 }}>Letter to Future Me</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">Letter to Future Me</Text>
+      </View>
       <Text variant="muted" style={{ marginBottom: 16 }}>
         Write to yourself. It stays sealed for 30 days.
       </Text>
@@ -97,7 +100,6 @@ export default function LetterScreen() {
         </View>
       ))}
 
-      <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ marginTop: 8 }} />
     </ScrollView>
   );
 }

@@ -10,7 +10,7 @@ import { View, ScrollView, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input } from '../../lib/ui';
+import { Text, Button, Input, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { addWin, listWins, XP } from '../../lib/actions';
 
@@ -70,7 +70,10 @@ export default function Wins() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 6 }}>Wins Jar</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">Wins Jar</Text>
+      </View>
       <Text variant="muted" style={{ marginBottom: 16 }}>Every small win counts. Drop it in.</Text>
 
       <View style={{ alignItems: 'center', marginBottom: 16 }}>
@@ -92,7 +95,6 @@ export default function Wins() {
         </View>
       ))}
 
-      <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ marginTop: 8 }} />
     </ScrollView>
   );
 }

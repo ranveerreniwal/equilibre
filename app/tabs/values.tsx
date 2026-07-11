@@ -11,7 +11,7 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, View, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input } from '../../lib/ui';
+import { Text, Button, Input, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { saveValues, getValues, XP } from '../../lib/actions';
 
@@ -39,7 +39,10 @@ export default function Values() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 6 }}>My Values & Why</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">My Values & Why</Text>
+      </View>
       <Text variant="muted" style={{ marginBottom: 16 }}>
         What matters to you, and why? We'll gently bring this back when things get hard.
       </Text>
@@ -56,7 +59,6 @@ export default function Values() {
       </View>
 
       <Button title="Save" onPress={submit} loading={busy} />
-      <Button title="Back" variant="ghost" onPress={() => router.back()} />
     </ScrollView>
   );
 }

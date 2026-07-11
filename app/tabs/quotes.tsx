@@ -10,7 +10,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, View, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input } from '../../lib/ui';
+import { Text, Button, Input, BackButton } from '../../lib/ui';
 import { searchQuotes, quoteOfTheDay, quoteAuthors, Quote } from '../../lib/quotes';
 import { useLocalState } from '../../lib/localStore';
 import { MIND_KEY, DEFAULT_MIND } from '../../lib/trackers';
@@ -35,7 +35,10 @@ export default function Quotes() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 6 }}>Wisdom</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">Wisdom</Text>
+      </View>
       <Text variant="muted" style={{ marginBottom: 16 }}>Search by words or by who said them.</Text>
 
       {/* Quote of the day */}
@@ -81,7 +84,6 @@ export default function Quotes() {
         </View>
       ))}
 
-      <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ marginTop: 8 }} />
     </ScrollView>
   );
 }

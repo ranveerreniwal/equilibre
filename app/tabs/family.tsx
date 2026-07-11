@@ -15,10 +15,10 @@
 
 import React, { useCallback, useState } from 'react';
 import { ScrollView, View, StyleSheet, Switch, Pressable, Platform, Alert } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input } from '../../lib/ui';
+import { Text, Button, Input, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
 import {
@@ -39,11 +39,15 @@ function fmtBedtime(t: string | null): string {
 export default function Family() {
   const { palette } = useTheme();
   const { profile } = useProfile();
+  const router = useRouter();
   const isAdult = profile?.accountType === 'adult';
 
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
-      <Text variant="title" style={{ marginBottom: 6 }}>Family</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">Family</Text>
+      </View>
       {isAdult ? <AdultDashboard /> : <ChildView linkMode={profile?.linkMode ?? null} />}
     </ScrollView>
   );

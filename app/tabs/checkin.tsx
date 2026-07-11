@@ -11,7 +11,7 @@ import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input, ErrorText } from '../../lib/ui';
+import { Text, Button, Input, ErrorText, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { saveCheckin, XP } from '../../lib/actions';
 
@@ -43,7 +43,10 @@ export default function Checkin() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 6 }}>60-second check-in</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">60-second check-in</Text>
+      </View>
       <Text variant="muted" style={{ marginBottom: 20 }}>A quick pulse on your day.</Text>
 
       {/* Mood slider */}
@@ -104,7 +107,6 @@ export default function Checkin() {
 
       <ErrorText>{error}</ErrorText>
       <Button title="Save check-in" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
-      <Button title="Back" variant="ghost" onPress={() => router.back()} />
     </ScrollView>
   );
 }

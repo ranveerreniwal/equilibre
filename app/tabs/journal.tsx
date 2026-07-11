@@ -12,7 +12,7 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, View, StyleSheet, Linking, Pressable } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input } from '../../lib/ui';
+import { Text, Button, Input, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { saveJournal, listJournal, XP } from '../../lib/actions';
 import { apiGet } from '../../lib/api';
@@ -62,7 +62,10 @@ export default function Journal() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 6 }}>Journal</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">Journal</Text>
+      </View>
       <Text variant="muted" style={{ marginBottom: 16 }}>Private to you. Always.</Text>
 
       {/* Crisis care card — gentle, dismissible, never blocking */}

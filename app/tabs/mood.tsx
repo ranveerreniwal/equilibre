@@ -10,7 +10,7 @@ import React, { useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button } from '../../lib/ui';
+import { Text, Button, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { logMood, XP } from '../../lib/actions';
 
@@ -41,7 +41,10 @@ export default function Mood() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
-      <Text variant="title" style={{ marginBottom: 6 }}>How are you feeling?</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
+        <BackButton onPress={() => router.back()} />
+        <Text variant="title">How are you feeling?</Text>
+      </View>
       <Text variant="muted" style={{ marginBottom: 24 }}>Tap the face that fits right now.</Text>
 
       <View style={{ gap: 12 }}>
@@ -62,7 +65,6 @@ export default function Mood() {
         ))}
       </View>
 
-      <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ marginTop: 20 }} />
     </ScrollView>
   );
 }

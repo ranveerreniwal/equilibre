@@ -11,7 +11,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button } from '../../lib/ui';
+import { Text, Button, BackButton } from '../../lib/ui';
 import { useFeedback } from '../../lib/useFeedback';
 import { completeBreathing, XP } from '../../lib/actions';
 
@@ -80,6 +80,9 @@ export default function Breathing() {
   return (
     <View style={[styles.wrap, { backgroundColor: palette.bg }]}>
       <Feedback />
+      <View style={{ position: 'absolute', top: 60, left: 20 }}>
+        <BackButton onPress={() => router.back()} />
+      </View>
       <Text variant="title" style={{ textAlign: 'center' }}>4-7-8 Breathing</Text>
       {phase !== 'ready' && phase !== 'done' && (
         <Text variant="muted" style={{ textAlign: 'center', marginTop: 4 }}>
@@ -102,7 +105,6 @@ export default function Breathing() {
         <Button title="Stop" variant="ghost" onPress={() => { running.current = false; setPhase('ready'); scale.setValue(0.5); }} />
       )}
       {phase === 'done' && <Button title="Done" onPress={() => router.replace('/tabs')} />}
-      <Button title="Back" variant="ghost" onPress={() => router.back()} />
     </View>
   );
 }
