@@ -43,6 +43,10 @@ export interface BadgeStats {
   alcoholFreeDays: number;
   petalsEarnedTotal: number;
   photoVerifiedGoals: number;
+  monthCheckins: number;
+  monthJournalEntries: number;
+  monthWins: number;
+  monthBreathingSessions: number;
 }
 
 export const BADGES: BadgeDef[] = [
@@ -80,6 +84,37 @@ export const BADGES: BadgeDef[] = [
 function isNight(): boolean {
   const h = new Date().getHours();
   return h >= 23 || h < 5;
+}
+
+// ----------------------------------------------------------------------------
+// Seasonal badges — unlocked once all 22 core badges are earned (prestige).
+// One is "in season" per calendar month, cycling through this small pool
+// (real month-scoped counts, added to loadBadgeStats in migration-free
+// server queries — see lib/actions.ts) rather than 12 bespoke one-off
+// conditions. The point isn't the exact theme, it's that there's always a
+// live, real, currently-resettable target for someone who's finished the
+// core set — this month's count is 0 again on the 1st, same mechanic every
+// time, new deadline every month.
+// ----------------------------------------------------------------------------
+export interface SeasonalBadgeDef {
+  key: string;
+  name: string;
+  glyph: string;
+  how: string;
+  target: number;
+  progress: (s: BadgeStats) => number;
+  earned: (s: BadgeStats) => boolean;
+}
+
+const SEASONAL_TEMPLATES: SeasonalBadgeDef[] = [
+  { key: 'seasonal_checkin', name: "This Month's Check-Ins", glyph: '🗓️', how: 'Check in 15 times this month.', target: 15, progress: s => s.monthCheckins, earned: s => s.monthCheckins >= 15 },
+  { key: 'seasonal_journal', name: "This Month's Reflections", glyph: '📝', how: 'Write 8 journal entries this month.', target: 8, progress: s => s.monthJournalEntries, earned: s => s.monthJournalEntries >= 8 },
+  { key: 'seasonal_wins', name: "This Month's Wins", glyph: '🏅', how: 'Log 10 wins this month.', target: 10, progress: s => s.monthWins, earned: s => s.monthWins >= 10 },
+  { key: 'seasonal_breathe', name: "This Month's Calm", glyph: '🌬️', how: 'Complete 6 breathing sessions this month.', target: 6, progress: s => s.monthBreathingSessions, earned: s => s.monthBreathingSessions >= 6 },
+];
+
+export function currentSeasonalBadge(): SeasonalBadgeDef {
+  return SEASONAL_TEMPLATES[new Date().getMonth() % SEASONAL_TEMPLATES.length];
 }
 
 export const FOCUS_LABELS: Record<Focus | 'all', string> = {

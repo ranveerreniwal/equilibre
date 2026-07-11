@@ -410,15 +410,25 @@ export async function loadBadgeStats(): Promise<{
   xp: number; streak: number; checkins: number; wins: number;
   journalEntries: number; posts: number; breathingSessions: number;
   valuesSet: boolean; lettersSealed: number; accessoriesOwned: number;
+  monthCheckins: number; monthJournalEntries: number; monthWins: number; monthBreathingSessions: number;
 }> {
   const id = await uid();
   const zero = {
     xp: 0, streak: 0, checkins: 0, wins: 0, journalEntries: 0, posts: 0,
     breathingSessions: 0, valuesSet: false, lettersSealed: 0, accessoriesOwned: 0,
+    monthCheckins: 0, monthJournalEntries: 0, monthWins: 0, monthBreathingSessions: 0,
   };
   if (!id) return zero;
 
-  const [prof, checkins, wins, journal, posts, letters, values, inventory, ledger] = await Promise.all([
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const monthStartIso = monthStart.toISOString();
+
+  const [
+    prof, checkins, wins, journal, posts, letters, values, inventory, ledger,
+    monthCheckins, monthJournal, monthWins, monthLedger,
+  ] = await Promise.all([
     supabase.from('profiles').select('xp, streak').eq('id', id).single(),
     supabase.from('checkins').select('id', { count: 'exact', head: true }),
     supabase.from('wins').select('id', { count: 'exact', head: true }),
@@ -428,6 +438,13 @@ export async function loadBadgeStats(): Promise<{
     supabase.from('values_statements').select('user_id').maybeSingle(),
     supabase.from('inventory').select('item_key, qty'),
     supabase.from('xp_ledger').select('id', { count: 'exact', head: true }).eq('reason', 'breathing'),
+    // Seasonal (this-month) counterparts of the same real tables above —
+    // the rotating monthly badges (lib/badges.ts's SEASONAL_TEMPLATES) key
+    // off these, not off any separate/fabricated tracking.
+    supabase.from('checkins').select('id', { count: 'exact', head: true }).gte('created_at', monthStartIso),
+    supabase.from('journal_entries').select('id', { count: 'exact', head: true }).gte('created_at', monthStartIso),
+    supabase.from('wins').select('id', { count: 'exact', head: true }).gte('created_at', monthStartIso),
+    supabase.from('xp_ledger').select('id', { count: 'exact', head: true }).eq('reason', 'breathing').gte('created_at', monthStartIso),
   ]);
 
   const accessoriesOwned = (inventory.data ?? []).filter((r: any) => r.item_key.startsWith('pet_') && r.qty > 0).length;
@@ -443,5 +460,9 @@ export async function loadBadgeStats(): Promise<{
     valuesSet: !!values.data,
     lettersSealed: letters.count ?? 0,
     accessoriesOwned,
+    monthCheckins: monthCheckins.count ?? 0,
+    monthJournalEntries: monthJournal.count ?? 0,
+    monthWins: monthWins.count ?? 0,
+    monthBreathingSessions: monthLedger.count ?? 0,
   };
 }

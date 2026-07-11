@@ -11,7 +11,7 @@ import { ScrollView, View, Pressable, Modal, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, Card, BackButton } from '../../lib/ui';
-import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats } from '../../lib/badges';
+import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats, SeasonalBadgeDef, currentSeasonalBadge } from '../../lib/badges';
 import { loadFullBadgeStats } from '../../lib/badgeStats';
 import { colors } from '../../lib/theme';
 
@@ -20,7 +20,8 @@ export default function Badges() {
   const router = useRouter();
   const [filter, setFilter] = useState<Focus | 'all'>('all');
   const [stats, setStats] = useState<BadgeStats | null>(null);
-  const [detail, setDetail] = useState<BadgeDef | null>(null);
+  const [detail, setDetail] = useState<BadgeDef | SeasonalBadgeDef | null>(null);
+  const seasonal = useMemo(() => currentSeasonalBadge(), []);
 
   const load = useCallback(async () => {
     setStats(await loadFullBadgeStats());
@@ -115,6 +116,35 @@ export default function Badges() {
         })}
       </View>
 
+      {prestige && stats && (filter === 'all') && (
+        <>
+          <Text variant="muted" style={{ marginTop: 18, marginBottom: 8 }}>This month's seasonal badge</Text>
+          <Pressable
+            onPress={() => setDetail(seasonal)}
+            style={[
+              styles.seasonalBadge,
+              {
+                backgroundColor: seasonal.earned(stats) ? colors.gold : palette.surface,
+                borderColor: colors.gold,
+              },
+            ]}
+          >
+            <Text style={{ fontSize: 26 }}>{seasonal.glyph}</Text>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={{ fontWeight: '700', color: seasonal.earned(stats) ? palette.accentInk : palette.text }}>
+                {seasonal.name}
+              </Text>
+              <Text style={{
+                fontSize: 12, marginTop: 2,
+                color: seasonal.earned(stats) ? 'rgba(0,0,0,0.6)' : palette.textMuted,
+              }}>
+                {Math.min(seasonal.progress(stats), seasonal.target)} / {seasonal.target} — resets next month
+              </Text>
+            </View>
+          </Pressable>
+        </>
+      )}
+
       <Modal visible={!!detail} transparent animationType="fade" onRequestClose={() => setDetail(null)}>
         <Pressable style={styles.modalBg} onPress={() => setDetail(null)}>
           <Pressable onPress={() => {}} style={{ width: '100%', maxWidth: 380 }}>
@@ -150,6 +180,7 @@ export default function Badges() {
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
   prestigeBanner: { alignItems: 'center', borderRadius: 18, borderWidth: 1.5, padding: 16, marginBottom: 16 },
+  seasonalBadge: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: 1.5, padding: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   badge: {
     width: '30%', flexGrow: 1, alignItems: 'center',
