@@ -17,7 +17,7 @@ const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
   const { palette } = useTheme();
 
-  const { monthLabel, weeks } = useMemo(() => {
+  const { monthLabel, weeks, daysLeft, nextMonthLabel } = useMemo(() => {
     const now = new Date();
     const year = now.getFullYear();
     const month = now.getMonth();
@@ -33,7 +33,14 @@ export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
     const weeks: (Date | null)[][] = [];
     for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
 
-    return { monthLabel: now.toLocaleString('en-US', { month: 'long', year: 'numeric' }), weeks };
+    const nextMonth = new Date(year, month + 1, 1);
+
+    return {
+      monthLabel: now.toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+      weeks,
+      daysLeft: daysInMonth - now.getDate(),
+      nextMonthLabel: nextMonth.toLocaleString('en-US', { month: 'long' }),
+    };
   }, []);
 
   const todayStr = dayKey(new Date());
@@ -57,6 +64,8 @@ export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
             const key = dayKey(cell);
             const active = activeDays.has(key);
             const isToday = key === todayStr;
+            const isPast = key < todayStr;
+            const missed = isPast && !active;
             return (
               <View key={di} style={{ flex: 1, aspectRatio: 1, alignItems: 'center', justifyContent: 'center' }}>
                 <View
@@ -71,7 +80,14 @@ export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
                     borderColor: colors.roseDeep,
                   }}
                 >
-                  <Text style={{ fontSize: 12, fontWeight: active ? '700' : '500', color: active ? '#fff' : palette.text }}>
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontWeight: active ? '700' : '500',
+                      color: active ? '#fff' : missed ? colors.mauveSoft : palette.text,
+                      textDecorationLine: missed ? 'line-through' : 'none',
+                    }}
+                  >
                     {cell.getDate()}
                   </Text>
                 </View>
@@ -80,6 +96,11 @@ export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
           })}
         </View>
       ))}
+      <Text style={{ fontSize: 11, fontFamily: typography.mono, color: colors.mauve, marginTop: 6 }}>
+        {daysLeft > 0
+          ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} left until ${nextMonthLabel}`
+          : `${nextMonthLabel} starts tomorrow`}
+      </Text>
     </View>
   );
 }
