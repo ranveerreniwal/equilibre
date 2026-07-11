@@ -15,13 +15,16 @@ import { searchQuotes, quoteOfTheDay, quoteAuthors, Quote } from '../../lib/quot
 import { useLocalState } from '../../lib/localStore';
 import { MIND_KEY, DEFAULT_MIND } from '../../lib/trackers';
 import { useFeedback } from '../../lib/useFeedback';
+import { useProfile } from '../../lib/useProfile';
 
 export default function Quotes() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { profile } = useProfile();
   const [q, setQ] = useState('');
   const [author, setAuthor] = useState<string | null>(null);
+  const [ownText, setOwnText] = useState('');
   const [, setMindState] = useLocalState(MIND_KEY, DEFAULT_MIND);
   const results = useMemo(() => searchQuotes(q, author), [q, author]);
   const daily = useMemo(() => quoteOfTheDay(), []);
@@ -29,6 +32,14 @@ export default function Quotes() {
 
   function setAsAffirmation(quote: Quote) {
     setMindState((prev) => ({ ...prev, todaysAffirmation: { text: quote.text, author: quote.author } }));
+    show('Set as today\'s affirmation', 'success');
+  }
+
+  function saveOwnAffirmation() {
+    const text = ownText.trim();
+    if (!text) return show('Write something first.', 'error');
+    setMindState((prev) => ({ ...prev, todaysAffirmation: { text, author: profile?.displayName || 'You' } }));
+    setOwnText('');
     show('Set as today\'s affirmation', 'success');
   }
 
@@ -47,6 +58,19 @@ export default function Quotes() {
           "{daily.text}"
         </Text>
         <Text style={{ color: palette.accentInk, fontWeight: '700', marginTop: 10 }}>— {daily.author}</Text>
+      </View>
+
+      {/* Write your own affirmation */}
+      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Text variant="label" style={{ marginBottom: 8 }}>Write your own affirmation</Text>
+        <Input
+          placeholder="Something true you need to hear today..."
+          value={ownText}
+          onChangeText={setOwnText}
+          multiline
+          style={{ height: 60, textAlignVertical: 'top' }}
+        />
+        <Button title="Set as today's affirmation" size="sm" onPress={saveOwnAffirmation} style={{ marginTop: 10 }} />
       </View>
 
       <Input placeholder="Search quotes or authors..." value={q} onChangeText={setQ} />
