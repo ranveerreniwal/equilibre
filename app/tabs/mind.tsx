@@ -17,8 +17,8 @@ import { Text, Card, SectionLabel, Mini, Button, Input } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
-import { logMood, completeBreathing, completeGrounding, addWin, listWins, listJournal, sealLetterXp, XP } from '../../lib/actions';
-import { apiGet, apiPost } from '../../lib/api';
+import { logMood, completeBreathing, completeGrounding, addWin, listWins, listJournal, XP } from '../../lib/actions';
+import { apiGet } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { useLocalState } from '../../lib/localStore';
 import { MIND_KEY, DEFAULT_MIND, PREMIUM_KEY, DEFAULT_PREMIUM } from '../../lib/trackers';
@@ -71,12 +71,7 @@ const GROUNDING_STEPS = [
   '1 thing you can taste',
 ];
 
-interface Letter { id: string; created_at: string; unlock_at: string; unlocked: boolean; body: string | null; }
 interface Win { id: string; text: string; created_at: string; }
-
-function daysLeft(unlockAt: string): number {
-  return Math.max(0, Math.ceil((new Date(unlockAt).getTime() - Date.now()) / (24 * 3600 * 1000)));
-}
 
 export default function Mind() {
   const { palette } = useTheme();
@@ -218,20 +213,6 @@ export default function Mind() {
     loadWins();
   }
 
-  // ---- letter to future me ----------------------------------------------------
-  const [letterBody, setLetterBody] = useState('');
-  const [letters, setLetters] = useState<Letter[]>([]);
-  const loadLetters = useCallback(async () => { const r = await apiGet<{ letters: Letter[] }>('/api/letters'); if (r?.letters) setLetters(r.letters); }, []);
-  async function sealLetter() {
-    if (!letterBody.trim()) return show('Write your letter first.', 'error');
-    const res = await apiPost('/api/letters', { body: letterBody.trim() });
-    if (!res?.ok) return show(res?.error ?? 'Could not seal letter.', 'error');
-    const xpRes = await sealLetterXp();
-    setLetterBody('');
-    show(xpRes.ok ? `Sealed for 30 days · +${XP.letter} XP` : 'Sealed for 30 days, but XP could not be awarded', xpRes.ok ? 'success' : 'error');
-    loadLetters();
-  }
-
   // ---- weekly reflection --------------------------------------------------------
   const [reflection, setReflection] = useState<string | null>(null);
   const [reflectionBusy, setReflectionBusy] = useState(false);
@@ -253,7 +234,7 @@ export default function Mind() {
     if (r.ok) setJournalCount(r.data.length);
   }, []);
 
-  useFocusEffect(useCallback(() => { loadWins(); loadLetters(); loadJournal(); }, [loadWins, loadLetters, loadJournal]));
+  useFocusEffect(useCallback(() => { loadWins(); loadJournal(); }, [loadWins, loadJournal]));
 
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
@@ -411,19 +392,12 @@ export default function Mind() {
       </Card>
 
       <SectionLabel>Letter to future me</SectionLabel>
-      <Card>
-        <Mini style={{ marginBottom: 10 }}>Write a note to yourself. It seals for 30 days.</Mini>
-        <Input placeholder="Dear future me…" value={letterBody} onChangeText={setLetterBody} multiline style={{ height: 90, textAlignVertical: 'top' }} />
-        <Button title="Seal for 30 days" size="sm" onPress={sealLetter} style={{ marginTop: 10 }} />
-        {letters.map((l) => (
-          <View key={l.id} style={{ marginTop: 12, backgroundColor: palette.bg, borderRadius: 12, borderWidth: 1, borderColor: palette.border, padding: 12 }}>
-            {l.unlocked ? (
-              <Text style={{ color: palette.text, lineHeight: 20 }}>{l.body}</Text>
-            ) : (
-              <Mini>Sealed — opens in {daysLeft(l.unlock_at)} day{daysLeft(l.unlock_at) === 1 ? '' : 's'}.</Mini>
-            )}
-          </View>
-        ))}
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Write to yourself</Text>
+          <Mini>Sealed for 30 days, with room for photos</Mini>
+        </View>
+        <Button title="Open" variant="ghost" size="sm" onPress={() => router.push('/tabs/letter')} />
       </Card>
 
       <SectionLabel>Weekly reflection</SectionLabel>
