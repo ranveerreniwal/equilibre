@@ -161,10 +161,8 @@ export default function Study() {
     setLockOpen(true);
   }
   const [confirmingEarly, setConfirmingEarly] = useState(false);
+  const [finishingEarly, setFinishingEarly] = useState(false);
   const lockPetRef = useRef<AnimatedPetHandle>(null);
-  useEffect(() => {
-    if (confirmingEarly) lockPetRef.current?.react();
-  }, [confirmingEarly]);
   function requestFinishEarly() {
     setConfirmingEarly(true);
   }
@@ -175,9 +173,18 @@ export default function Study() {
     // Non-AI fallback: no photo verification pipeline configured yet, so we
     // trust the tap and unlock immediately rather than blocking on a feature
     // that doesn't exist.
-    setConfirmingEarly(false);
-    setLockOpen(false);
-    show('Unlocked — nice work', 'success');
+    if (finishingEarly) return;
+    setFinishingEarly(true);
+    // The disappointed reaction plays as the actual consequence of
+    // confirming, not just of opening the dialog — so the modal stays open
+    // for the animation's ~750ms before closing.
+    lockPetRef.current?.react();
+    setTimeout(() => {
+      setFinishingEarly(false);
+      setConfirmingEarly(false);
+      setLockOpen(false);
+      show('Unlocked — nice work', 'success');
+    }, 750);
   }
 
   // ---- subject wheel: real SVG pie wheel, see lib/SpinWheel.tsx ----
@@ -538,8 +545,8 @@ export default function Study() {
               <Text style={{ fontSize: 13, color: 'rgba(255,255,255,.7)', textAlign: 'center', lineHeight: 19, marginTop: 8, maxWidth: 280 }}>
                 {petName} was rooting for you to finish this session.
               </Text>
-              <Button title="Stay focused" size="sm" onPress={cancelFinishEarly} style={{ marginTop: 22, maxWidth: 280 }} />
-              <Button title="Finish anyway" variant="ghost" size="sm" onPress={finishEarly} style={{ marginTop: 10, maxWidth: 280 }} />
+              <Button title="Stay focused" size="sm" onPress={cancelFinishEarly} disabled={finishingEarly} style={{ marginTop: 22, maxWidth: 280 }} />
+              <Button title="Finish anyway" variant="ghost" size="sm" onPress={finishEarly} loading={finishingEarly} style={{ marginTop: 10, maxWidth: 280 }} />
             </>
           ) : (
             <>
