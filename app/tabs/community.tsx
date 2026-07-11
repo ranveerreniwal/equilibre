@@ -19,7 +19,7 @@ import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
-import { listFeed, createPost, createReply, PostRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
+import { listFeed, createPost, createReply, deletePost, deleteReply, PostRow, ReplyRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
 import { useLocalState } from '../../lib/localStore';
 import { moderateText, getModState, recordStrike, modBlockedRemainingMs, modFormatDuration } from '../../lib/moderation';
 
@@ -157,6 +157,39 @@ export default function Community() {
     setLiked((prev) => ({ ...prev, [postId]: !prev[postId] }));
   }
 
+  function confirmDeletePost(post: PostRow) {
+    Alert.alert('Delete this post?', 'This removes your post from the community feed for good.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete', style: 'destructive', onPress: async () => {
+          setFeed((prev) => prev.filter((p) => p.id !== post.id)); // optimistic
+          const res = await deletePost(post.id);
+          if (!res.ok) {
+            setFeed((prev) => [post, ...prev].sort((a, b) => b.created_at.localeCompare(a.created_at))); // roll back
+            return show(res.error, 'error');
+          }
+          show('Post deleted', 'success');
+        },
+      },
+    ]);
+  }
+
+  function confirmDeleteReply(post: PostRow, reply: ReplyRow) {
+    Alert.alert('Delete this reply?', 'This removes your reply for good.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete', style: 'destructive', onPress: async () => {
+          setFeed((prev) => prev.map((p) => (p.id === post.id ? { ...p, replies: (p.replies ?? []).filter((r) => r.id !== reply.id) } : p))); // optimistic
+          const res = await deleteReply(reply.id);
+          if (!res.ok) {
+            setFeed((prev) => prev.map((p) => (p.id === post.id ? { ...p, replies: [...(p.replies ?? []), reply] } : p))); // roll back
+            return show(res.error, 'error');
+          }
+        },
+      },
+    ]);
+  }
+
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
@@ -213,7 +246,7 @@ export default function Community() {
             </View>
             <Text style={{ fontSize: 13.5, lineHeight: 20, color: palette.text }}>{p.body}</Text>
 
-            <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
               <Pressable onPress={() => toggleLike(p.id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <Icon name="heart" size={14} color={isLiked ? colors.roseDeep : colors.mauve} filled={isLiked} />
                 <Mini color={isLiked ? colors.roseDeep : undefined}>{likeCount}</Mini>
@@ -224,6 +257,11 @@ export default function Community() {
                   <Mini>Reply</Mini>
                 </Pressable>
               )}
+              {profile && p.author_id === profile.id && (
+                <Pressable onPress={() => confirmDeletePost(p)} style={{ marginLeft: 'auto' }}>
+                  <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Delete</Mini>
+                </Pressable>
+              )}
             </View>
 
             {p.replies && p.replies.length > 0 && (
@@ -232,7 +270,14 @@ export default function Community() {
                   const ralias = nameFor(r.author_id);
                   return (
                     <View key={r.id} style={{ backgroundColor: colors.blush, borderRadius: 12, padding: 10, marginTop: 6 }}>
-                      <Text style={{ fontSize: 11, fontWeight: '700', color: colors.roseDeep }}>{ralias.name}</Text>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.roseDeep }}>{ralias.name}</Text>
+                        {profile && r.author_id === profile.id && (
+                          <Pressable onPress={() => confirmDeleteReply(p, r)} style={{ marginLeft: 'auto' }}>
+                            <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Delete</Mini>
+                          </Pressable>
+                        )}
+                      </View>
                       <Text style={{ fontSize: 12.5, color: palette.text, marginTop: 2, lineHeight: 18 }}>{r.body}</Text>
                     </View>
                   );

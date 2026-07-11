@@ -254,6 +254,32 @@ export async function createReply(postId: string, body: string): Promise<ActionR
   }
 }
 
+// Own-content only — enforced both by the posts_delete/replies_delete RLS
+// policies (migration 0006) and this explicit author_id check.
+export async function deletePost(postId: string): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    const { error } = await supabase.from('posts').delete().eq('id', postId).eq('author_id', id);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
+  }
+}
+
+export async function deleteReply(replyId: string): Promise<ActionResult> {
+  try {
+    const id = await uid();
+    if (!id) return { ok: false, error: 'Not signed in.' };
+    const { error } = await supabase.from('replies').delete().eq('id', replyId).eq('author_id', id);
+    if (error) return { ok: false, error: error.message };
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Something went wrong.' };
+  }
+}
+
 // ----------------------------------------------------------------------------
 // Community display alias — a real, user-chosen anonymous name (migration
 // 0011). community_alias_for() is a narrow SECURITY DEFINER function that
