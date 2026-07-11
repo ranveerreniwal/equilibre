@@ -6,7 +6,7 @@
 // challenges" checklist (AsyncStorage); three bottom buttons.
 // ============================================================================
 
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet, RefreshControl, Alert } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
@@ -55,6 +55,24 @@ export default function Home() {
   const router = useRouter();
   const { profile, activeDays, loading, refresh } = useProfile();
   const { show, Feedback } = useFeedback();
+
+  // "Done today" comes from a real checkins row, not a local flag — a full
+  // 60-second check-in always sets `goal`, unlike the quick mood-only log
+  // (logMood) which inserts goal: null. Re-checked on every focus so it
+  // clears itself automatically after midnight.
+  const [checkedInToday, setCheckedInToday] = useState(false);
+  const loadCheckinStatus = useCallback(async () => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const { data } = await supabase
+      .from('checkins')
+      .select('id')
+      .not('goal', 'is', null)
+      .gte('created_at', start.toISOString())
+      .limit(1);
+    setCheckedInToday((data?.length ?? 0) > 0);
+  }, []);
+  useFocusEffect(useCallback(() => { loadCheckinStatus(); }, [loadCheckinStatus]));
 
   const [challenges, setChallenges] = useLocalState<Challenge[]>(CHALLENGES_KEY, DEFAULT_CHALLENGES);
   const [myGoals, setMyGoals] = useLocalState<MyGoal[]>(MYGOALS_KEY, DEFAULT_MYGOALS);
@@ -225,7 +243,13 @@ export default function Home() {
         </View>
         <MonthCalendar activeDays={activeDays} />
         <Mini style={{ marginTop: 8 }}>Each ringed day is today. Filled days are your streak. Keep it alive!</Mini>
-        <Button title="Do today's 60-second check-in" size="sm" onPress={() => router.push('/tabs/checkin')} style={{ marginTop: 12 }} />
+        <Button
+          title={checkedInToday ? "Today's check-in done ✓" : "Do today's 60-second check-in"}
+          size="sm"
+          onPress={() => router.push('/tabs/checkin')}
+          disabled={checkedInToday}
+          style={{ marginTop: 12 }}
+        />
       </Card>
 
       <SectionLabel>Your focus areas</SectionLabel>
