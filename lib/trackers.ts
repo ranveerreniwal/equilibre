@@ -94,3 +94,17 @@ export const DEFAULT_PREMIUM: PremiumState = { plan: 'free' };
 export const BADGES_KEY = 'eq_badges_v1';
 export interface BadgesState { nightOwlEarned: boolean }
 export const DEFAULT_BADGES: BadgesState = { nightOwlEarned: false };
+
+// Which sections the weekly PDF export includes — real user control over
+// the PDF's layout, not just a fixed template.
+export const PDF_PREFS_KEY = 'eq_pdf_prefs_v1';
+export interface PdfPrefsState {
+  includeReflection: boolean;
+  includeStats: boolean;
+  includeWins: boolean;
+}
+export const DEFAULT_PDF_PREFS: PdfPrefsState = {
+  includeReflection: true,
+  includeStats: true,
+  includeWins: true,
+};

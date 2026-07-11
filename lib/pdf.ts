@@ -4,11 +4,15 @@
 // Fetches the weekly reflection (Claude-generated when configured, template
 // otherwise) from the API, renders it into simple styled HTML, and uses
 // expo-print to produce a PDF the user can save or share via expo-sharing.
+// Which sections appear (reflection/stats/wins) is user-controlled via
+// PdfPrefsState (lib/trackers.ts), edited on the Report screen.
 // ============================================================================
 
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { apiGet } from './api';
+import { getJSON } from './localStore';
+import { PDF_PREFS_KEY, DEFAULT_PDF_PREFS, PdfPrefsState } from './trackers';
 
 interface WeeklyResponse {
   reflection: string;
@@ -23,11 +27,24 @@ interface WeeklyResponse {
   };
 }
 
-function buildHtml(r: WeeklyResponse): string {
+function buildHtml(r: WeeklyResponse, prefs: PdfPrefsState): string {
   const s = r.summary;
   const wins = s.recent_wins.length
     ? `<ul>${s.recent_wins.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul>`
     : '<p style="color:#9C5C77">No wins logged yet — that\'s okay.</p>';
+
+  const reflectionSection = prefs.includeReflection
+    ? `<div class="reflection">${escapeHtml(r.reflection).replace(/\n/g, '<br/>')}</div>`
+    : '';
+  const statsSection = prefs.includeStats
+    ? `<div class="stats">
+        <div class="stat"><b>${s.check_ins_this_week}</b><span>Check-ins</span></div>
+        <div class="stat"><b>${s.average_mood_1to10 ?? '—'}</b><span>Avg mood</span></div>
+        <div class="stat"><b>${s.journaled_days}</b><span>Journal days</span></div>
+        <div class="stat"><b>${s.current_streak}</b><span>Streak</span></div>
+      </div>`
+    : '';
+  const winsSection = prefs.includeWins ? `<h3>Recent wins</h3>${wins}` : '';
 
   return `
   <html>
@@ -48,15 +65,9 @@ function buildHtml(r: WeeklyResponse): string {
     <body>
       <h1>Your Week — Équilibre</h1>
       <div class="date">${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
-      <div class="reflection">${escapeHtml(r.reflection).replace(/\n/g, '<br/>')}</div>
-      <div class="stats">
-        <div class="stat"><b>${s.check_ins_this_week}</b><span>Check-ins</span></div>
-        <div class="stat"><b>${s.average_mood_1to10 ?? '—'}</b><span>Avg mood</span></div>
-        <div class="stat"><b>${s.journaled_days}</b><span>Journal days</span></div>
-        <div class="stat"><b>${s.current_streak}</b><span>Streak</span></div>
-      </div>
-      <h3>Recent wins</h3>
-      ${wins}
+      ${reflectionSection}
+      ${statsSection}
+      ${winsSection}
       <p style="margin-top:32px;color:#9C5C77;font-size:11px">Generated privately on your device. Your journal entries are never included.</p>
     </body>
   </html>`;
@@ -68,9 +79,12 @@ function escapeHtml(s: string): string {
 
 export async function exportWeeklyPdf(): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const data = await apiGet<WeeklyResponse>('/api/weekly-reflection');
+    const [data, prefs] = await Promise.all([
+      apiGet<WeeklyResponse>('/api/weekly-reflection'),
+      getJSON(PDF_PREFS_KEY, DEFAULT_PDF_PREFS),
+    ]);
     if (!data?.reflection) return { ok: false, error: 'Could not build your reflection.' };
-    const html = buildHtml(data);
+    const html = buildHtml(data, prefs);
     const { uri } = await Print.printToFileAsync({ html });
     if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Your weekly reflection' });

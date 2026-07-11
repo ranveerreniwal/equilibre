@@ -8,7 +8,7 @@ import React, { useCallback, useState } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, Mini, Button, BackButton } from '../../lib/ui';
+import { Text, Card, Mini, Button, BackButton, SectionLabel, CheckItem } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
@@ -17,6 +17,7 @@ import { useLocalState } from '../../lib/localStore';
 import {
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
   STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN,
+  PDF_PREFS_KEY, DEFAULT_PDF_PREFS,
 } from '../../lib/trackers';
 import { exportWeeklyPdf } from '../../lib/pdf';
 import { apiGet } from '../../lib/api';
@@ -51,6 +52,16 @@ export default function ReportScreen() {
   const [screenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfPrefs, setPdfPrefs] = useLocalState(PDF_PREFS_KEY, DEFAULT_PDF_PREFS);
+
+  function togglePdfSection(key: keyof typeof pdfPrefs) {
+    const onCount = Object.values(pdfPrefs).filter(Boolean).length;
+    if (pdfPrefs[key] && onCount <= 1) {
+      show('Keep at least one section in your PDF', 'error');
+      return;
+    }
+    setPdfPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
+  }
 
   const load = useCallback(async () => {
     const res = await apiGet<{ summary: WeeklySummary }>('/api/weekly-reflection');
@@ -142,6 +153,13 @@ export default function ReportScreen() {
       <Card>
         <Mini style={{ marginBottom: 6 }}>Insight</Mini>
         <Text style={{ fontSize: 14, lineHeight: 20, color: palette.text }}>{insight()}</Text>
+      </Card>
+
+      <SectionLabel>Customize your PDF</SectionLabel>
+      <Card style={{ paddingVertical: 4, paddingHorizontal: 20, marginBottom: 14 }}>
+        <CheckItem label="Weekly reflection" done={pdfPrefs.includeReflection} onToggle={() => togglePdfSection('includeReflection')} />
+        <CheckItem label="Stats (check-ins, mood, streak)" done={pdfPrefs.includeStats} onToggle={() => togglePdfSection('includeStats')} />
+        <CheckItem label="Recent wins" done={pdfPrefs.includeWins} onToggle={() => togglePdfSection('includeWins')} />
       </Card>
 
       <Button title="Download this week's report (PDF)" icon="trend" onPress={downloadPdf} loading={pdfBusy} />
