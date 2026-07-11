@@ -14,7 +14,7 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View, StyleSheet, Switch, Pressable, Platform } from 'react-native';
+import { ScrollView, View, StyleSheet, Switch, Pressable, Platform, Alert } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTheme } from '../../lib/ThemeProvider';
@@ -23,9 +23,18 @@ import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
 import {
   generateCode, listDependents, getChildLocation, Dependent,
-  getMyGuardianLink, updateConsent, GuardianLink,
+  getMyGuardianLink, updateConsent, GuardianLink, setParentalSettings,
 } from '../../lib/family';
 import { apiPost } from '../../lib/api';
+
+function fmtBedtime(t: string | null): string {
+  if (!t) return 'Not set';
+  const [h, m] = t.split(':');
+  const hour = parseInt(h, 10);
+  const ampm = hour >= 12 ? 'PM' : 'AM';
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hour12}:${m} ${ampm}`;
+}
 
 export default function Family() {
   const { palette } = useTheme();
@@ -75,6 +84,34 @@ function AdultDashboard() {
     }
   }
 
+  function setScreenGoal(d: Dependent) {
+    Alert.prompt?.('Screen-time goal', `Daily goal for ${d.displayName}, in minutes`, async (text) => {
+      const mins = parseInt(text ?? '', 10);
+      if (!Number.isFinite(mins) || mins <= 0) return;
+      const ok = await setParentalSettings(d.linkId, { screen_goal_minutes: mins });
+      if (!ok) return show('Could not update', 'error');
+      show('Updated', 'success');
+      load();
+    }, 'plain-text', d.screenGoalMinutes ? String(d.screenGoalMinutes) : '');
+  }
+
+  function setBedtime(d: Dependent) {
+    Alert.prompt?.('Bedtime', `24-hour time (e.g. 22:30) for ${d.displayName}`, async (text) => {
+      const t = (text ?? '').trim();
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return show('Use HH:MM, e.g. 22:30', 'error');
+      const ok = await setParentalSettings(d.linkId, { bedtime: `${t}:00` });
+      if (!ok) return show('Could not update', 'error');
+      show('Updated', 'success');
+      load();
+    }, 'plain-text', d.bedtime ? d.bedtime.slice(0, 5) : '');
+  }
+
+  async function toggleDeepFocus(d: Dependent, value: boolean) {
+    const ok = await setParentalSettings(d.linkId, { require_deep_focus_daily: value });
+    if (!ok) return show('Could not update', 'error');
+    setDeps((prev) => prev.map((x) => (x.linkId === d.linkId ? { ...x, requireDeepFocusDaily: value } : x)));
+  }
+
   return (
     <>
       <Feedback />
@@ -121,6 +158,33 @@ function AdultDashboard() {
               This person hasn't shared any data. That's their choice to make.
             </Text>
           )}
+
+          <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.border }}>
+            <Text variant="label" style={{ marginBottom: 8 }}>Healthy limits</Text>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+              <Text style={{ fontSize: 13, color: palette.text }}>Screen-time goal</Text>
+              <Pressable onPress={() => setScreenGoal(d)}>
+                <Text style={{ color: palette.accent, fontWeight: '600', fontSize: 13 }}>
+                  {d.screenGoalMinutes ? `${d.screenGoalMinutes} min` : 'Not set'}
+                </Text>
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+              <Text style={{ fontSize: 13, color: palette.text }}>Bedtime</Text>
+              <Pressable onPress={() => setBedtime(d)}>
+                <Text style={{ color: palette.accent, fontWeight: '600', fontSize: 13 }}>{fmtBedtime(d.bedtime)}</Text>
+              </Pressable>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+              <Text style={{ fontSize: 13, color: palette.text }}>Require Deep Focus daily</Text>
+              <Switch
+                value={d.requireDeepFocusDaily}
+                onValueChange={(v) => toggleDeepFocus(d, v)}
+                trackColor={{ true: palette.accent, false: palette.border }}
+                thumbColor={Platform.OS === 'android' ? palette.surface : undefined}
+              />
+            </View>
+          </View>
         </View>
       ))}
     </>
@@ -200,6 +264,23 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
       <ConsentRow label="Streak" desc="Your day count" value={link.shareStreak} onChange={(v) => toggle('share_streak', v)} />
       <ConsentRow label="Check-ins" desc="Your mood check-ins" value={link.shareCheckins} onChange={(v) => toggle('share_checkins', v)} />
       <ConsentRow label="Location" desc="Your current location" value={link.shareLocation} onChange={(v) => toggle('share_location', v)} />
+
+      {(link.screenGoalMinutes || link.bedtime || link.requireDeepFocusDaily) && (
+        <>
+          <Text variant="label" style={{ marginTop: 16, marginBottom: 10 }}>Set by your guardian</Text>
+          <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            {link.screenGoalMinutes != null && (
+              <Text style={{ fontSize: 13, color: palette.text, marginBottom: 4 }}>Screen-time goal: {link.screenGoalMinutes} min/day</Text>
+            )}
+            {link.bedtime && (
+              <Text style={{ fontSize: 13, color: palette.text, marginBottom: 4 }}>Bedtime: {fmtBedtime(link.bedtime)}</Text>
+            )}
+            {link.requireDeepFocusDaily && (
+              <Text style={{ fontSize: 13, color: palette.text }}>Deep Focus is required once a day</Text>
+            )}
+          </View>
+        </>
+      )}
     </>
   );
 }

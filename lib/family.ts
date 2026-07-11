@@ -18,6 +18,18 @@ export interface Dependent {
   shareCheckins: boolean;
   shareLocation: boolean;
   streak?: number;
+  screenGoalMinutes: number | null;
+  bedtime: string | null; // 'HH:MM:SS'
+  requireDeepFocusDaily: boolean;
+}
+
+// ---- Guardian: set parental settings on a linked child (migration 0009) --
+export async function setParentalSettings(
+  linkId: string,
+  patch: Partial<{ screen_goal_minutes: number | null; bedtime: string | null; require_deep_focus_daily: boolean }>,
+): Promise<boolean> {
+  const { error } = await supabase.from('guardian_links').update(patch).eq('id', linkId);
+  return !error;
 }
 
 // ---- Adult: generate a guardian code -------------------------------------
@@ -52,7 +64,7 @@ export async function listDependents(): Promise<Dependent[]> {
   const [{ data: links }, { data: visible }] = await Promise.all([
     supabase
       .from('guardian_links')
-      .select('id, child_id, share_streak, share_checkins, share_location')
+      .select('id, child_id, share_streak, share_checkins, share_location, screen_goal_minutes, bedtime, require_deep_focus_daily')
       .eq('guardian_id', id),
     supabase.rpc('guardian_visible_children'),
   ]);
@@ -69,6 +81,9 @@ export async function listDependents(): Promise<Dependent[]> {
       shareCheckins: l.share_checkins,
       shareLocation: l.share_location,
       streak: l.share_streak ? v?.streak : undefined,
+      screenGoalMinutes: l.screen_goal_minutes,
+      bedtime: l.bedtime,
+      requireDeepFocusDaily: l.require_deep_focus_daily,
     };
   });
 }
@@ -88,6 +103,9 @@ export interface GuardianLink {
   shareStreak: boolean;
   shareCheckins: boolean;
   shareLocation: boolean;
+  screenGoalMinutes: number | null;
+  bedtime: string | null;
+  requireDeepFocusDaily: boolean;
 }
 
 export async function getMyGuardianLink(): Promise<GuardianLink | null> {
@@ -98,7 +116,7 @@ export async function getMyGuardianLink(): Promise<GuardianLink | null> {
   const [{ data }, { data: guardians }] = await Promise.all([
     supabase
       .from('guardian_links')
-      .select('id, share_streak, share_checkins, share_location')
+      .select('id, share_streak, share_checkins, share_location, screen_goal_minutes, bedtime, require_deep_focus_daily')
       .eq('child_id', id)
       .maybeSingle(),
     supabase.rpc('child_visible_guardian'),
@@ -111,6 +129,9 @@ export async function getMyGuardianLink(): Promise<GuardianLink | null> {
     shareStreak: data.share_streak,
     shareCheckins: data.share_checkins,
     shareLocation: data.share_location,
+    screenGoalMinutes: data.screen_goal_minutes,
+    bedtime: data.bedtime,
+    requireDeepFocusDaily: data.require_deep_focus_daily,
   };
 }
 
