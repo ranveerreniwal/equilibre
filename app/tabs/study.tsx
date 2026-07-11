@@ -339,6 +339,7 @@ export default function Study() {
   }
 
   const petLevel = levelForXp(profile?.xp ?? 0);
+  const overdueGoalCount = study.goals.filter((g) => !g.done && daysRemainingLabel(g.dueDate) === 'Overdue').length;
 
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
@@ -485,6 +486,11 @@ export default function Study() {
       </Card>
 
       <SectionLabel>Today's study goals</SectionLabel>
+      {overdueGoalCount > 0 && (
+        <Mini color={colors.rose} style={{ marginHorizontal: 4, marginBottom: 6 }}>
+          {overdueGoalCount} goal{overdueGoalCount === 1 ? '' : 's'} past their deadline — tackle one today
+        </Mini>
+      )}
       <Card style={{ paddingVertical: 4, paddingHorizontal: 20 }}>
         {study.goals.map((g) => (
           <CheckItem
