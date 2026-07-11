@@ -118,8 +118,23 @@ export default function Mind() {
   }
   useEffect(() => () => { runningRef.current = false; }, []);
 
-  // ---- grounding --------------------------------------------------------------
+  // ---- grounding (interactive 5-4-3-2-1 wizard) --------------------------------
   const [groundOpen, setGroundOpen] = useState(false);
+  const [groundStep, setGroundStep] = useState(0);
+  const [groundAnswers, setGroundAnswers] = useState<string[]>(['', '', '', '', '']);
+
+  function startGrounding() {
+    setGroundStep(0);
+    setGroundAnswers(['', '', '', '', '']);
+    setGroundOpen(true);
+  }
+  function setGroundAnswer(text: string) {
+    setGroundAnswers((prev) => prev.map((a, i) => (i === groundStep ? text : a)));
+  }
+  function groundNext() {
+    if (groundStep < GROUNDING_STEPS.length - 1) setGroundStep((s) => s + 1);
+    else setGroundOpen(false);
+  }
 
   // ---- affirmation --------------------------------------------------------------
   const [affirmation, setAffirmation] = useState(() => quoteOfTheDay());
@@ -240,7 +255,7 @@ export default function Mind() {
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="Breathe (1 min)" icon="breathe" size="sm" onPress={startBreathing} style={{ flex: 1 }} />
-        <Button title="Grounding" icon="globe" variant="ghost" size="sm" onPress={() => setGroundOpen((v) => !v)} style={{ flex: 1 }} />
+        <Button title="Grounding" icon="globe" variant="ghost" size="sm" onPress={startGrounding} style={{ flex: 1 }} />
       </View>
 
       {breatheOpen && (
@@ -261,10 +276,32 @@ export default function Mind() {
 
       {groundOpen && (
         <Card>
-          <Mini style={{ marginBottom: 8 }}>The 5-4-3-2-1 grounding technique</Mini>
-          {GROUNDING_STEPS.map((s) => (
-            <Text key={s} style={{ fontSize: 14, color: palette.text, marginTop: 6 }}>· {s}</Text>
-          ))}
+          <Mini style={{ marginBottom: 4 }}>5-4-3-2-1 grounding · step {groundStep + 1} of {GROUNDING_STEPS.length}</Mini>
+          <Text style={{ fontFamily: typography.serifMedium, fontSize: 18, color: palette.text, marginTop: 8, marginBottom: 10 }}>
+            {GROUNDING_STEPS[groundStep]}
+          </Text>
+          <Input
+            placeholder="Write what comes to mind…"
+            value={groundAnswers[groundStep]}
+            onChangeText={setGroundAnswer}
+            multiline
+            style={{ height: 70, textAlignVertical: 'top' }}
+          />
+          <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 12, marginBottom: 12 }}>
+            {GROUNDING_STEPS.map((_, i) => (
+              <View
+                key={i}
+                style={{
+                  width: i === groundStep ? 18 : 6, height: 6, borderRadius: 3,
+                  backgroundColor: i === groundStep ? colors.rose : colors.blushDeep,
+                }}
+              />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Button title="Close" variant="ghost" size="sm" onPress={() => setGroundOpen(false)} style={{ flex: 1 }} />
+            <Button title={groundStep < GROUNDING_STEPS.length - 1 ? 'Next' : 'Finish'} size="sm" onPress={groundNext} style={{ flex: 1 }} />
+          </View>
         </Card>
       )}
 
