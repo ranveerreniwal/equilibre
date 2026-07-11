@@ -156,12 +156,25 @@ export default function Study() {
 
   function startDeepFocus() {
     setLockSecondsLeft(lockMins * 60);
+    setConfirmingEarly(false);
     setLockOpen(true);
+  }
+  const [confirmingEarly, setConfirmingEarly] = useState(false);
+  const lockPetRef = useRef<AnimatedPetHandle>(null);
+  useEffect(() => {
+    if (confirmingEarly) lockPetRef.current?.react();
+  }, [confirmingEarly]);
+  function requestFinishEarly() {
+    setConfirmingEarly(true);
+  }
+  function cancelFinishEarly() {
+    setConfirmingEarly(false);
   }
   function finishEarly() {
     // Non-AI fallback: no photo verification pipeline configured yet, so we
     // trust the tap and unlock immediately rather than blocking on a feature
     // that doesn't exist.
+    setConfirmingEarly(false);
     setLockOpen(false);
     show('Unlocked — nice work', 'success');
   }
@@ -509,13 +522,29 @@ export default function Study() {
 
       <Modal visible={lockOpen} animationType="fade" statusBarTranslucent>
         <View style={styles.lockOverlay}>
-          <Icon name="lock" size={44} color="#fff" strokeWidth={1.6} />
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 24, color: '#fff', marginTop: 12 }}>Deep Focus</Text>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 64, color: '#fff', marginVertical: 6 }}>{fmtClock(lockSecondsLeft)}</Text>
-          <Text style={{ fontSize: 13, color: 'rgba(255,255,255,.7)', textAlign: 'center', lineHeight: 19, maxWidth: 280 }}>
-            Distractions are locked. Stay with your work.
-          </Text>
-          <Button title="Finish early — I'm done" size="sm" onPress={finishEarly} style={{ marginTop: 24, maxWidth: 280 }} />
+          {confirmingEarly ? (
+            <>
+              <AnimatedPet ref={lockPetRef} anim="none" mood="low" accessories={[]} species={species} size={110} />
+              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 21, color: '#fff', marginTop: 14, textAlign: 'center', maxWidth: 280 }}>
+                Are you sure? You'd disappoint {petName}.
+              </Text>
+              <Text style={{ fontSize: 13, color: 'rgba(255,255,255,.7)', textAlign: 'center', lineHeight: 19, marginTop: 8, maxWidth: 280 }}>
+                {petName} was rooting for you to finish this session.
+              </Text>
+              <Button title="Stay focused" size="sm" onPress={cancelFinishEarly} style={{ marginTop: 22, maxWidth: 280 }} />
+              <Button title="Finish anyway" variant="ghost" size="sm" onPress={finishEarly} style={{ marginTop: 10, maxWidth: 280 }} />
+            </>
+          ) : (
+            <>
+              <Icon name="lock" size={44} color="#fff" strokeWidth={1.6} />
+              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 24, color: '#fff', marginTop: 12 }}>Deep Focus</Text>
+              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 64, color: '#fff', marginVertical: 6 }}>{fmtClock(lockSecondsLeft)}</Text>
+              <Text style={{ fontSize: 13, color: 'rgba(255,255,255,.7)', textAlign: 'center', lineHeight: 19, maxWidth: 280 }}>
+                Distractions are locked. Stay with your work.
+              </Text>
+              <Button title="Finish early — I'm done" size="sm" onPress={requestFinishEarly} style={{ marginTop: 24, maxWidth: 280 }} />
+            </>
+          )}
         </View>
       </Modal>
     </ScrollView>
