@@ -25,7 +25,7 @@ import { useFeedback } from '../../lib/useFeedback';
 import { useProfile } from '../../lib/useProfile';
 import { logout } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
-import { BADGES } from '../../lib/badges';
+import { BADGES, isEarned } from '../../lib/badges';
 import { loadFullBadgeStats } from '../../lib/badgeStats';
 import { ACCESSORIES, getInventory, purchase } from '../../lib/pet';
 import { REWARDS } from '../../lib/rewards';
@@ -65,7 +65,7 @@ export default function ProfileScreen() {
 
   const load = useCallback(async () => {
     const stats = await loadFullBadgeStats();
-    setBadgeCount(BADGES.filter((b) => b.earned(stats)).length);
+    setBadgeCount(BADGES.filter((b) => isEarned(b, stats)).length);
     setCheckinCount(stats.checkins);
     setInventory(await getInventory());
     setNotifsEnabledState(await reconcileNotifsEnabled());

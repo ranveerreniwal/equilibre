@@ -48,6 +48,17 @@ export interface BadgeStats {
   monthWins: number;
   monthBreathingSessions: number;
   nightOwlEarned: boolean;
+  // Badge keys previously recorded server-side (migration 0024) — once a
+  // badge's live condition has been true once, it stays earned even if the
+  // local stat that triggered it is later cleared or edited.
+  earnedBadgeKeys: Set<string>;
+}
+
+// A core badge (NOT the rotating seasonal one, which is intentionally
+// month-scoped and never permanently recorded) is earned if its live
+// condition is true right now, OR it was durably recorded server-side.
+export function isEarned(b: BadgeDef, stats: BadgeStats): boolean {
+  return b.earned(stats) || stats.earnedBadgeKeys.has(b.key);
 }
 
 export const BADGES: BadgeDef[] = [

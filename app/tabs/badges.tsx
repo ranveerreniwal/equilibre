@@ -11,7 +11,7 @@ import { ScrollView, View, Pressable, Modal, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, Card, BackButton } from '../../lib/ui';
-import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats, SeasonalBadgeDef, currentSeasonalBadge } from '../../lib/badges';
+import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats, SeasonalBadgeDef, currentSeasonalBadge, isEarned } from '../../lib/badges';
 import { loadFullBadgeStats } from '../../lib/badgeStats';
 import { colors } from '../../lib/theme';
 
@@ -33,7 +33,7 @@ export default function Badges() {
     [filter],
   );
   const unlockedCount = useMemo(
-    () => (stats ? BADGES.filter((b) => b.earned(stats)).length : 0),
+    () => (stats ? BADGES.filter((b) => isEarned(b, stats)).length : 0),
     [stats],
   );
   // Prestige is measured against the core 22 only — the rotating seasonal
@@ -90,7 +90,7 @@ export default function Badges() {
       {/* Badge grid */}
       <View style={styles.grid}>
         {visible.map((b) => {
-          const earned = stats ? b.earned(stats) : false;
+          const earned = stats ? isEarned(b, stats) : false;
           return (
             <Pressable
               key={b.key}
@@ -155,9 +155,17 @@ export default function Badges() {
                 <Text style={{ fontSize: 13, color: palette.textMuted, textAlign: 'center', marginTop: 8, lineHeight: 19 }}>
                   {detail.how}
                 </Text>
-                <Text style={{ fontSize: 13, fontWeight: '700', color: detail.earned(stats) ? colors.good : palette.text, textAlign: 'center', marginTop: 12 }}>
-                  {detail.earned(stats) ? 'Earned ✅' : 'Not earned yet'}
-                </Text>
+                {(() => {
+                  // Seasonal badges reset monthly and are never permanently
+                  // recorded server-side — only core badges (which have a
+                  // `focus` field) get the earned-once-keep-forever treatment.
+                  const detailEarned = 'focus' in detail ? isEarned(detail, stats) : detail.earned(stats);
+                  return (
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: detailEarned ? colors.good : palette.text, textAlign: 'center', marginTop: 12 }}>
+                      {detailEarned ? 'Earned ✅' : 'Not earned yet'}
+                    </Text>
+                  );
+                })()}
                 <Text variant="muted" style={{ textAlign: 'center', marginTop: 4, fontSize: 12 }}>
                   {Math.min(detail.progress(stats), detail.target)} / {detail.target}
                 </Text>

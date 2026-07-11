@@ -9,8 +9,9 @@
 // ============================================================================
 
 import { loadBadgeStats as loadRemoteStats } from './actions';
-import { BadgeStats, isNight } from './badges';
+import { BadgeStats, BADGES, isNight } from './badges';
 import { getJSON, setJSON, daysBetween } from './localStore';
+import { supabase } from './supabase';
 import {
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
   STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN, MIND_KEY, DEFAULT_MIND,
@@ -18,7 +19,7 @@ import {
 } from './trackers';
 
 export async function loadFullBadgeStats(): Promise<BadgeStats> {
-  const [remote, tobacco, alcohol, study, screenState, mind, badgesState] = await Promise.all([
+  const [remote, tobacco, alcohol, study, screenState, mind, badgesState, earnedRows] = await Promise.all([
     loadRemoteStats(),
     getJSON(TOBACCO_KEY, DEFAULT_TOBACCO),
     getJSON(ALCOHOL_KEY, DEFAULT_ALCOHOL),
@@ -26,7 +27,11 @@ export async function loadFullBadgeStats(): Promise<BadgeStats> {
     getJSON(SCREEN_KEY, DEFAULT_SCREEN),
     getJSON(MIND_KEY, DEFAULT_MIND),
     getJSON(BADGES_KEY, DEFAULT_BADGES),
+    supabase.rpc('my_earned_badges'),
   ]);
+  const earnedBadgeKeys = new Set<string>(
+    ((earnedRows.data ?? []) as { badge_key: string }[]).map((r) => r.badge_key),
+  );
 
   const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const alcoholFreeDays = Object.values(alcohol.weekLog).filter((v) => v === 'free').length;
@@ -42,7 +47,7 @@ export async function loadFullBadgeStats(): Promise<BadgeStats> {
     setJSON(BADGES_KEY, { ...badgesState, nightOwlEarned: true });
   }
 
-  return {
+  const stats: BadgeStats = {
     ...remote,
     moodCount: mind.moodCount,
     focusSessions: study.focusSessionsCount,
@@ -53,5 +58,19 @@ export async function loadFullBadgeStats(): Promise<BadgeStats> {
     petalsEarnedTotal: remote.xp,
     photoVerifiedGoals,
     nightOwlEarned,
+    earnedBadgeKeys,
   };
+
+  // Any core badge whose live condition is true right now but isn't
+  // recorded server-side yet gets recorded — fire-and-forget, idempotent
+  // (the RPC upserts once). Reflected in this call's result immediately so
+  // the UI doesn't have to wait for a refetch.
+  for (const b of BADGES) {
+    if (!earnedBadgeKeys.has(b.key) && b.earned(stats)) {
+      earnedBadgeKeys.add(b.key);
+      supabase.rpc('record_badge_earned', { p_badge_key: b.key }).then(() => {});
+    }
+  }
+
+  return stats;
 }
