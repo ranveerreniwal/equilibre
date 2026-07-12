@@ -143,16 +143,17 @@ export default function Home() {
     tobacco: tobaccoProgress, alcohol: alcoholProgress, study: studyProgress,
     mind: mindProgress, screen: 100 - screenProgress,
   };
-  const activeProgress = selectedAreas.map((a) => progressByArea[a] ?? 0);
+  // Same brand color as each area's Home tile (colors.cat*) — one real ring
+  // per area the user actually selected, not a fixed count.
+  const colorByArea: Record<string, string> = {
+    tobacco: colors.catTobacco, alcohol: colors.catAlcohol, mind: colors.catMind,
+    study: colors.catStudy, screen: colors.catScreen,
+  };
+  const ringAreas = selectedAreas.map((a) => ({ pct: progressByArea[a] ?? 0, color: colorByArea[a] ?? colors.rose }));
+  const activeProgress = ringAreas.map((a) => a.pct);
   const overallPct = activeProgress.length
     ? Math.round(activeProgress.reduce((a, b) => a + b, 0) / activeProgress.length)
     : 0;
-  // Rings are three tiers layered around the same real number (not three
-  // unrelated area metrics) so the visualization actually reflects the %
-  // printed in its center.
-  const ringOuter = overallPct;
-  const ringMid = Math.max(0, Math.min(100, overallPct - 12));
-  const ringInner = Math.max(0, Math.min(100, overallPct - 24));
 
   const MIN_DWELL_MS = 2 * 60 * 1000; // 2 minutes — matches ORIGINAL.html
 
@@ -271,7 +272,7 @@ export default function Home() {
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Today's balance</Mini>
         <View style={{ marginVertical: 4 }}>
-          <BalanceRing pct1={ringOuter} pct2={ringMid} pct3={ringInner} overallPct={overallPct} />
+          <BalanceRing areas={ringAreas} overallPct={overallPct} />
         </View>
         <Mini>Tap a focus area to check in</Mini>
       </Card>

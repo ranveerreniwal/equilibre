@@ -1,26 +1,28 @@
 // ============================================================================
-// lib/BalanceRing.tsx — the "Today's balance" triple progress ring from
-// ORIGINAL.html's #s-home (three concentric rings, one per balance tier,
-// with the overall % and "balanced" label centered).
+// lib/BalanceRing.tsx — the "Today's balance" ring from ORIGINAL.html's
+// #s-home. Originally three fixed concentric rings layered around one
+// overall number; now one real ring per active focus area (3-5, whatever
+// the user actually selected), each in that area's own tile color, with the
+// center % as the honest average of exactly what's drawn.
 // ============================================================================
 
 import React from 'react';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
 import { colors } from './theme';
 
-function Ring({ r, pct, color }: { r: number; pct: number; color: string }) {
+function Ring({ r, pct, color, strokeWidth }: { r: number; pct: number; color: string; strokeWidth: number }) {
   const c = 2 * Math.PI * r;
   const offset = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
   return (
     <>
-      <Circle cx={80} cy={80} r={r} fill="none" stroke="#fff" strokeWidth={9} />
+      <Circle cx={80} cy={80} r={r} fill="none" stroke="#fff" strokeWidth={strokeWidth} />
       <Circle
         cx={80}
         cy={80}
         r={r}
         fill="none"
         stroke={color}
-        strokeWidth={9}
+        strokeWidth={strokeWidth}
         strokeLinecap="round"
         strokeDasharray={`${c} ${c}`}
         strokeDashoffset={offset}
@@ -29,6 +31,17 @@ function Ring({ r, pct, color }: { r: number; pct: number; color: string }) {
       />
     </>
   );
+}
+
+// Outer radius is fixed (matches the original outer tier); the step between
+// rings and the stroke width both shrink a little as more rings need to fit,
+// so 5 rings stay legible instead of crowding the center label.
+function ringLayout(count: number): { radii: number[]; strokeWidth: number } {
+  const outer = 70;
+  if (count <= 1) return { radii: [outer], strokeWidth: 9 };
+  if (count <= 3) return { radii: Array.from({ length: count }, (_, i) => outer - i * 12), strokeWidth: 9 };
+  if (count === 4) return { radii: Array.from({ length: count }, (_, i) => outer - i * 12), strokeWidth: 8 };
+  return { radii: Array.from({ length: count }, (_, i) => outer - i * 10), strokeWidth: 7 }; // 5
 }
 
 // MiniRing — a small single-value ring in a caller-supplied color, used for
@@ -77,22 +90,19 @@ export function MiniRing({
 
 export function BalanceRing({
   size = 210,
-  pct1,
-  pct2,
-  pct3,
+  areas,
   overallPct,
 }: {
   size?: number;
-  pct1: number;
-  pct2: number;
-  pct3: number;
+  areas: { pct: number; color: string }[];
   overallPct: number;
 }) {
+  const { radii, strokeWidth } = ringLayout(areas.length);
   return (
     <Svg width={size} height={size} viewBox="0 0 160 160">
-      <Ring r={70} pct={pct1} color={colors.pink} />
-      <Ring r={58} pct={pct2} color={colors.rose} />
-      <Ring r={46} pct={pct3} color={colors.roseDeep} />
+      {areas.map((a, i) => (
+        <Ring key={i} r={radii[i]} pct={a.pct} color={a.color} strokeWidth={strokeWidth} />
+      ))}
       <SvgText x={80} y={78} textAnchor="middle" fill={colors.ink} fontSize={24} fontWeight="600">
         {`${overallPct}%`}
       </SvgText>
