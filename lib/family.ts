@@ -142,3 +142,16 @@ export async function updateConsent(
   const { error } = await supabase.from('guardian_links').update(patch).eq('id', linkId);
   return !error;
 }
+
+// A minor whose signup code was invalid/expired ends up with link_mode
+// 'linked' but no actual guardian_links row (Phase 1 diagnosis, item 4/8) —
+// this lets them retry entering a code from the Family screen instead of
+// being stuck with no guardian and no way back in.
+export async function redeemGuardianCode(code: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!/^EQ[A-Z0-9]{4,8}$/.test(code.trim().toUpperCase())) {
+    return { ok: false, error: 'That guardian code doesn’t look right.' };
+  }
+  const { error } = await supabase.rpc('redeem_guardian_code', { p_code: code.trim().toUpperCase() });
+  if (error) return { ok: false, error: error.message.replace(/^.*?:\s*/, '') };
+  return { ok: true };
+}

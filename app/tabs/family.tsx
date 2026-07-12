@@ -24,6 +24,7 @@ import { useProfile } from '../../lib/useProfile';
 import {
   generateCode, listDependents, getChildLocation, Dependent,
   getMyGuardianLink, updateConsent, GuardianLink, setParentalSettings,
+  redeemGuardianCode,
 } from '../../lib/family';
 import { apiPost } from '../../lib/api';
 
@@ -203,11 +204,23 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
   const { show, Feedback } = useFeedback();
   const [link, setLink] = useState<GuardianLink | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [retryCode, setRetryCode] = useState('');
+  const [retrying, setRetrying] = useState(false);
 
   const load = useCallback(async () => {
     setLink(await getMyGuardianLink());
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function retryLink() {
+    setRetrying(true);
+    const res = await redeemGuardianCode(retryCode);
+    setRetrying(false);
+    if (!res.ok) return show(res.error, 'error');
+    setRetryCode('');
+    show('Linked!', 'success');
+    load();
+  }
 
   async function toggle(field: 'share_streak' | 'share_checkins' | 'share_location', value: boolean) {
     if (!link) return;
@@ -247,7 +260,17 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
     return (
       <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border, marginTop: 12 }]}>
         <Feedback />
-        <Text variant="muted">No guardian is linked yet.</Text>
+        <Text variant="muted" style={{ marginBottom: 12 }}>
+          No guardian is linked yet — if your code didn't work the first time, try again below.
+        </Text>
+        <Input
+          placeholder="Guardian code (e.g. EQ7X2A)"
+          value={retryCode}
+          onChangeText={(t) => setRetryCode(t.toUpperCase())}
+          autoCapitalize="characters"
+          maxLength={10}
+        />
+        <Button title="Link with this code" onPress={retryLink} loading={retrying} style={{ marginTop: 10 }} />
       </View>
     );
   }
