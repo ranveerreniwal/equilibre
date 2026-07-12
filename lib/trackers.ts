@@ -13,6 +13,12 @@ export const SUPPORT_CONTACTS_KEY = 'eq_support_contacts_v1';
 export interface SupportContact { id: string; name: string; phone: string; }
 export const DEFAULT_SUPPORT_CONTACTS: SupportContact[] = [];
 
+// User-written affirmations (Wisdom/quotes screen) — kept distinct from the
+// built-in quote library, never mixed into it.
+export const MY_AFFIRMATIONS_KEY = 'eq_my_affirmations_v1';
+export interface MyAffirmation { id: string; text: string; author: string; createdAt: number; }
+export const DEFAULT_MY_AFFIRMATIONS: MyAffirmation[] = [];
+
 export const TOBACCO_KEY = 'eq_tobacco_v1';
 export interface TobaccoState {
   quitDate: string | null;   // ISO date the streak started
