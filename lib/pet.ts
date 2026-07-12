@@ -43,8 +43,13 @@ export async function getInventory(): Promise<Record<string, number>> {
 
 // Spends Petals, never XP — buying things never lowers your level. Returns
 // the new Petals balance on success, or throws with 'INSUFFICIENT_PETALS'.
+// `cost` is kept as a parameter only so existing call sites (which show it
+// in confirm text before the balance is even checked) don't need to change
+// — the server no longer trusts it. The real price is looked up server-side
+// from itemKey alone (migration 0026's purchase_item_petals_catalog),
+// closing a hole where a direct RPC call could name its own price.
 export async function purchase(itemKey: string, cost: number): Promise<number> {
-  const { data, error } = await supabase.rpc('purchase_item_petals', { p_item_key: itemKey, p_cost: cost });
+  const { data, error } = await supabase.rpc('purchase_item_petals_catalog', { p_item_key: itemKey });
   if (error) {
     if (error.message.includes('INSUFFICIENT_PETALS')) throw new Error('INSUFFICIENT_PETALS');
     throw new Error(error.message);

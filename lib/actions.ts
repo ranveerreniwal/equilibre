@@ -31,7 +31,11 @@ export type ActionResult<T = void> =
 async function awardXp(delta: number, reason: string): Promise<void> {
   // Fire-and-check: if this fails we surface it, but the content is already
   // saved. XP is server-authoritative via the RPC from migration 0004.
-  const { error } = await supabase.rpc('award_xp', { p_delta: delta, p_reason: reason });
+  // `delta` here is kept only for the caller's own "+N XP" toast text (see
+  // the XP const map above) — the server now determines the real amount
+  // itself from `reason` alone (migration 0026's award_xp_for_reason),
+  // closing a hole where a direct RPC call could request an arbitrary delta.
+  const { error } = await supabase.rpc('award_xp_for_reason', { p_reason: reason });
   if (error) throw new Error(error.message);
 }
 
