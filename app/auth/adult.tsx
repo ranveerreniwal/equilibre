@@ -27,24 +27,26 @@ export default function AdultAuth() {
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // No manual router.replace('/tabs') here — the root Gate (app/_layout.tsx)
+  // reactively redirects once its own session state updates via
+  // onAuthStateChange. Navigating manually raced that update: if Gate's
+  // local session was still null when the forced navigation landed, its own
+  // redirect logic bounced straight back to /auth. Leaving `busy` true on
+  // success (rather than clearing it in a `finally`) keeps the button
+  // showing a spinner right up until the Gate's redirect actually fires,
+  // instead of flashing back to interactive for a moment first.
   async function submit() {
     setError(''); setInfo(''); setBusy(true);
-    try {
-      if (mode === 'login') {
-        const r = await login(email.trim(), password);
-        if (!r.ok) return setError(r.error);
-        router.replace('/tabs');
-      } else if (mode === 'signup') {
-        const r = await adultSignUp(email.trim(), password, name.trim());
-        if (!r.ok) return setError(r.error);
-        router.replace('/tabs');
-      } else {
-        const r = await forgotPassword(email.trim());
-        if (!r.ok) return setError(r.error);
-        setInfo('Check your email for a reset link.');
-      }
-    } finally {
+    if (mode === 'login') {
+      const r = await login(email.trim(), password);
+      if (!r.ok) { setBusy(false); setError(r.error); }
+    } else if (mode === 'signup') {
+      const r = await adultSignUp(email.trim(), password, name.trim());
+      if (!r.ok) { setBusy(false); setError(r.error); }
+    } else {
+      const r = await forgotPassword(email.trim());
       setBusy(false);
+      if (!r.ok) { setError(r.error); } else { setInfo('Check your email for a reset link.'); }
     }
   }
 

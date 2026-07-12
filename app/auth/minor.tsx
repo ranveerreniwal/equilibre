@@ -42,15 +42,19 @@ export default function MinorAuth() {
     return null;
   }
 
+  // No manual router.replace('/tabs') on success — the root Gate
+  // (app/_layout.tsx) reactively redirects once its own session state
+  // updates via onAuthStateChange. Navigating manually here raced that
+  // update and could bounce straight back to /auth (see lib/auth.ts's
+  // header comment). `busy` stays true on success so the button keeps
+  // spinning until the Gate's own redirect actually fires.
   async function submitEmail() {
     setError('');
     const v = validateShared();
     if (v) return setError(v);
     setBusy(true);
     const res = await minorEmailSignUp(email.trim(), password, name.trim(), parseInt(year, 10));
-    setBusy(false);
-    if (!res.ok) return setError(res.error);
-    router.replace('/tabs'); // into the app
+    if (!res.ok) { setBusy(false); setError(res.error); }
   }
 
   async function submitCode() {
@@ -61,9 +65,7 @@ export default function MinorAuth() {
     const res = await minorCodeSignUp(
       email.trim(), password, name.trim(), parseInt(year, 10), code.trim(),
     );
-    setBusy(false);
-    if (!res.ok) return setError(res.error);
-    router.replace('/tabs');
+    if (!res.ok) { setBusy(false); setError(res.error); }
   }
 
   return (
