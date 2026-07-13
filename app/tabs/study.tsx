@@ -20,38 +20,14 @@ import { useFeedback } from '../../lib/useFeedback';
 import { useLocalState } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
-import { PET_SPECIES, PetSpecies } from '../../lib/PetAvatar';
-import { AnimatedPet, AnimatedPetHandle, PetAnim } from '../../lib/AnimatedPet';
-import { PetMood } from '../../lib/pet';
+import { Fox, FoxHandle, FoxTrick, FOX_TRICKS } from '../../lib/petSystem/Fox';
+import { moodForActivity, MOOD_LABEL } from '../../lib/petSystem/moodEngine';
 import { levelForXp } from '../../lib/xp';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
 
 const TIMER_PRESETS = [25, 45, 60, 90];
 const BREAK_PRESETS = [5, 10, 15];
 const LOCK_PRESETS = [30, 60, 120];
-
-// XP-tier energy (ORIGINAL.html): the Study pet's energy comes from total XP,
-// not recent mood — a different axis than the Pet screen's companion, which
-// still mirrors check-in mood.
-type Energy = 'lazy' | 'sleepy' | 'content' | 'energetic' | 'hyper';
-function energyForXp(xp: number): Energy {
-  if (xp < 300) return 'lazy';
-  if (xp < 1000) return 'sleepy';
-  if (xp < 2500) return 'content';
-  if (xp < 5000) return 'energetic';
-  return 'hyper';
-}
-const ENERGY_LABEL: Record<Energy, string> = {
-  lazy: 'very lazy 😴', sleepy: 'sleepy', content: 'content', energetic: 'energetic ⚡', hyper: 'EXTREMELY hyper ⚡⚡⚡',
-};
-// Reuse PetAvatar's 4 mouth shapes for the 5 energy tiers.
-const ENERGY_MOOD: Record<Energy, PetMood> = {
-  lazy: 'low', sleepy: 'low', content: 'content', energetic: 'happy', hyper: 'happy',
-};
-// ORIGINAL.html's petLazy/(none)/pet-happy/pet-hyper idle-animation mapping.
-const ENERGY_ANIM: Record<Energy, PetAnim> = {
-  lazy: 'lazy', sleepy: 'lazy', content: 'none', energetic: 'bob', hyper: 'hyper',
-};
 
 function fmtClock(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
@@ -78,12 +54,21 @@ export default function Study() {
   const { show, Feedback } = useFeedback();
   const { profile } = useProfile();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
-  const [pickerOpen, setPickerOpen] = useState(false);
 
-  const species = (study.petSpecies ?? 'fox') as PetSpecies;
-  const energy = energyForXp(profile?.xp ?? 0);
-  const petName = study.petNames?.[species] ?? PET_SPECIES.find((s) => s.key === species)?.label ?? 'Buddy';
-  const petRef = useRef<AnimatedPetHandle>(null);
+  // Rebuilt pet system, step 2: Fox only — species picker and rename come
+  // back in step 6 once the multi-animal architecture is proven.
+  const petName = 'Fox';
+  // Real activity, not lifetime XP: a real completed session today + the
+  // real server streak, nothing invented.
+  const mood = moodForActivity(study.focusMinutesToday, profile?.streak ?? 0);
+  const petRef = useRef<FoxHandle>(null);
+  const lastTrickRef = useRef<FoxTrick | null>(null);
+  function doTrick() {
+    const choices = FOX_TRICKS.filter((t) => t !== lastTrickRef.current);
+    const trick = choices[Math.floor(Math.random() * choices.length)];
+    lastTrickRef.current = trick;
+    petRef.current?.playTrick(trick);
+  }
 
   // ---- study method 1: Pomodoro timer (work/break auto-cycling) ----
   const [timerMins, setTimerMins] = useState(25);
@@ -188,7 +173,7 @@ export default function Study() {
   }
   const [confirmingEarly, setConfirmingEarly] = useState(false);
   const [finishingEarly, setFinishingEarly] = useState(false);
-  const lockPetRef = useRef<AnimatedPetHandle>(null);
+  const lockPetRef = useRef<FoxHandle>(null);
   function requestFinishEarly() {
     setConfirmingEarly(true);
   }
@@ -204,7 +189,7 @@ export default function Study() {
     // The disappointed reaction plays as the actual consequence of
     // confirming, not just of opening the dialog — so the modal stays open
     // for the animation's ~750ms before closing.
-    lockPetRef.current?.react();
+    lockPetRef.current?.sadReact();
     setTimeout(() => {
       setFinishingEarly(false);
       setConfirmingEarly(false);
@@ -360,17 +345,6 @@ export default function Study() {
     if (diff === 0) return 'Due today';
     return `${diff} day${diff === 1 ? '' : 's'} left`;
   }
-  function renamePet() {
-    Alert.prompt?.('Name your pet', undefined, (text) => {
-      if (!text?.trim()) return;
-      setStudy((prev) => ({ ...prev, petNames: { ...prev.petNames, [species]: text.trim() } }));
-    }, 'plain-text', petName);
-  }
-  function choosePet(next: PetSpecies) {
-    setStudy((prev) => ({ ...prev, petSpecies: next }));
-    setPickerOpen(false);
-  }
-
   const petLevel = levelForXp(profile?.xp ?? 0);
   const overdueGoalCount = study.goals.filter((g) => !g.done && daysRemainingLabel(g.dueDate) === 'Overdue').length;
 
@@ -386,35 +360,11 @@ export default function Study() {
 
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Your study pet</Mini>
-        <AnimatedPet ref={petRef} anim={ENERGY_ANIM[energy]} mood={ENERGY_MOOD[energy]} accessories={[]} species={species} size={110} />
-        <Pressable onPress={renamePet} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text }}>{petName}</Text>
-          <Icon name="pencil" size={14} color={palette.textMuted} />
-        </Pressable>
-        <Mini style={{ marginTop: 2 }}>Level {petLevel} · {ENERGY_LABEL[energy]} · fed by your XP</Mini>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-          <Button title="Change pet" variant="ghost" size="sm" onPress={() => setPickerOpen((v) => !v)} style={{ width: 160 }} />
-          {(energy === 'energetic' || energy === 'hyper') && (
-            <Button title="Do a trick" variant="ghost" size="sm" onPress={() => petRef.current?.trick()} style={{ width: 130 }} />
-          )}
-        </View>
-        {pickerOpen && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 14 }}>
-            {PET_SPECIES.map((s) => (
-              <Pressable
-                key={s.key}
-                onPress={() => choosePet(s.key)}
-                style={{
-                  alignItems: 'center', padding: 8, borderRadius: 14, width: 68,
-                  backgroundColor: species === s.key ? colors.blush : 'transparent',
-                  borderWidth: species === s.key ? 1.5 : 0, borderColor: colors.rose,
-                }}
-              >
-                <Text style={{ fontSize: 26 }}>{s.glyph}</Text>
-                <Mini style={{ marginTop: 2 }}>{s.label}</Mini>
-              </Pressable>
-            ))}
-          </View>
+        <Fox ref={petRef} mood={mood} size={130} />
+        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>{petName}</Text>
+        <Mini style={{ marginTop: 2 }}>Level {petLevel} · {MOOD_LABEL[mood]}</Mini>
+        {mood === 'happy' && (
+          <Button title="Do a trick" variant="ghost" size="sm" onPress={doTrick} style={{ width: 140, marginTop: 10 }} />
         )}
       </Card>
 
@@ -579,7 +529,7 @@ export default function Study() {
         <View style={styles.lockOverlay}>
           {confirmingEarly ? (
             <>
-              <AnimatedPet ref={lockPetRef} anim="none" mood="low" accessories={[]} species={species} size={110} />
+              <Fox ref={lockPetRef} mood="sleepy" sad size={110} />
               <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 21, color: '#fff', marginTop: 14, textAlign: 'center', maxWidth: 280 }}>
                 Are you sure? You'd disappoint {petName}.
               </Text>

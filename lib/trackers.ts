@@ -45,7 +45,9 @@ export interface StudyGoal { id: string; text: string; done: boolean; photoUri?:
 export interface Flashcard { id: string; front: string; back: string; }
 export interface StudyState {
   goals: StudyGoal[];
-  petSpecies: string; // PetSpecies from lib/PetAvatar, kept as string to avoid a circular import
+  // Unused as of the pet rebuild (build step 2) — species picker + rename
+  // come back in build step 6, once the multi-animal architecture exists.
+  petSpecies: string;
   petNames: Record<string, string>; // per-species custom name
   focusMinutesToday: number;
   focusSessionsCount: number; // lifetime count, for badges (deepworker/focusfinisher)

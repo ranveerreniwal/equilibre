@@ -1,15 +1,13 @@
 // ============================================================================
-// lib/pet.ts — pet mood + inventory logic.
+// lib/pet.ts — accessory catalogue + inventory/purchase, shared across
+// Profile's rewards shop and (from build step 5 on) the Study pet's closet.
 // ----------------------------------------------------------------------------
-// The pet's mood mirrors the user: we average their recent check-in moods (last
-// 72h) and map that to an expression. Accessories are bought via purchase_item
-// (server-authoritative XP spend), and the owned set comes from the inventory
-// table.
+// The pet's own mood/expression logic lives in lib/petSystem/moodEngine.ts
+// now — this file is just the currency/ownership plumbing, server-side and
+// overdraft-proof (purchase_item_petals_catalog, migration 0026).
 // ============================================================================
 
 import { supabase } from './supabase';
-
-export type PetMood = 'happy' | 'content' | 'low' | 'neutral';
 
 export interface Accessory { key: string; label: string; glyph: string; cost: number; }
 
@@ -19,20 +17,6 @@ export const ACCESSORIES: Accessory[] = [
   { key: 'pet_hat',    label: 'Top Hat',glyph: '🎩', cost: 50 },
   { key: 'pet_crown',  label: 'Crown',  glyph: '👑', cost: 100 },
 ];
-
-export async function getPetMood(): Promise<PetMood> {
-  const since = new Date(Date.now() - 72 * 3600 * 1000).toISOString();
-  const { data } = await supabase
-    .from('checkins')
-    .select('mood')
-    .gte('created_at', since);
-  const moods = (data ?? []).map((r: { mood: number }) => r.mood);
-  if (moods.length === 0) return 'neutral';
-  const avg = moods.reduce((a: number, b: number) => a + b, 0) / moods.length;
-  if (avg >= 7) return 'happy';
-  if (avg >= 5) return 'content';
-  return 'low';
-}
 
 export async function getInventory(): Promise<Record<string, number>> {
   const { data } = await supabase.from('inventory').select('item_key, qty');

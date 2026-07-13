@@ -266,10 +266,8 @@ export default function ProfileScreen() {
 
       <SectionLabel>More</SectionLabel>
       <Button title="Journal" variant="ghost" size="sm" onPress={() => router.push('/journal')} style={{ marginBottom: 8 }} />
-      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
-        <Button title="Pet" variant="ghost" size="sm" onPress={() => router.push('/pet')} style={{ flex: 1 }} />
-        <Button title="Family" variant="ghost" size="sm" onPress={() => router.push('/family')} style={{ flex: 1 }} />
-      </View>
+      {/* "Pet" entry removed — the pet now lives only in Study, not its own screen. */}
+      <Button title="Family" variant="ghost" size="sm" onPress={() => router.push('/family')} style={{ marginBottom: 8 }} />
       <Button title="Wisdom" variant="ghost" size="sm" onPress={() => router.push('/quotes')} style={{ marginBottom: 8 }} />
       <Button title="Support" icon="lifering" variant="ghost" size="sm" onPress={() => router.push('/support')} />
 
