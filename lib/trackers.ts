@@ -25,6 +25,9 @@ export const TOBACCO_KEY = 'eq_tobacco_v1';
 // in AsyncStorage from before the map picker existed; normalizeLocations()
 // in app/tobacco.tsx upgrades those to this shape on read.
 export interface TriggerLocation { name: string; lat?: number; lng?: number }
+// Shared between app/tobacco.tsx (manual add) and app/tobacco-location-picker.tsx
+// (map add) so both enforce the exact same cap.
+export const TOBACCO_LOCATION_LIMIT = 6;
 export interface TobaccoState {
   quitDate: string | null;   // ISO date the streak started
   costPerDay: number;        // ₹/day, for money-saved

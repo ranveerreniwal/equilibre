@@ -14,7 +14,7 @@ import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useLocalState, getJSON, daysBetween } from '../lib/localStore';
-import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation } from '../lib/trackers';
+import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation, TOBACCO_LOCATION_LIMIT } from '../lib/trackers';
 import { moderateText } from '../lib/moderation';
 
 const MILESTONES = [1, 7, 30, 90, 180, 365];
@@ -90,6 +90,9 @@ export default function TobaccoScreen() {
   }
 
   function addLocation() {
+    if (locations.length >= TOBACCO_LOCATION_LIMIT) {
+      return show(`You've reached the ${TOBACCO_LOCATION_LIMIT}-spot limit — remove one first`, 'error');
+    }
     Alert.alert('Add a trigger location', undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Pick on map', onPress: () => router.push('/tobacco-location-picker') },
@@ -102,7 +105,14 @@ export default function TobaccoScreen() {
       const name = text?.trim();
       if (!name) return;
       if (moderateText(name).blocked) return show("That name doesn't fit here — try something else.", 'error');
-      setTobacco((prev) => ({ ...prev, locations: [...normalizeLocations(prev.locations), { name }] }));
+      setTobacco((prev) => {
+        const current = normalizeLocations(prev.locations);
+        if (current.length >= TOBACCO_LOCATION_LIMIT) {
+          show(`You've reached the ${TOBACCO_LOCATION_LIMIT}-spot limit — remove one first`, 'error');
+          return prev;
+        }
+        return { ...prev, locations: [...current, { name }] };
+      });
     });
   }
 
@@ -218,7 +228,11 @@ export default function TobaccoScreen() {
           {locations.map((loc) => (
             <Pill key={loc.name} label={loc.name} icon="pin" onPress={() => tapLocation(loc)} />
           ))}
-          <Pill label="+ Add" onPress={addLocation} />
+          <Pill
+            label={locations.length >= TOBACCO_LOCATION_LIMIT ? `Limit reached (${TOBACCO_LOCATION_LIMIT})` : '+ Add'}
+            disabled={locations.length >= TOBACCO_LOCATION_LIMIT}
+            onPress={addLocation}
+          />
         </View>
       </Card>
       <Mini style={{ marginHorizontal: 4, marginBottom: 8 }}>Tip: tap a spot to edit or remove it.</Mini>

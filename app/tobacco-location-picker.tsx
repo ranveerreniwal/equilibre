@@ -23,19 +23,26 @@ import { Text, Button, BackButton } from '../lib/ui';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useLocalState } from '../lib/localStore';
-import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation } from '../lib/trackers';
+import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation, TOBACCO_LOCATION_LIMIT } from '../lib/trackers';
 import { moderateText } from '../lib/moderation';
 
 // Roughly central India — just a reasonable default frame if location
 // permission is denied; the user can still pan/zoom to anywhere.
 const FALLBACK_REGION: Region = { latitude: 22.3511, longitude: 78.6677, latitudeDelta: 12, longitudeDelta: 12 };
 
+// Same upgrade as app/tobacco.tsx's normalizeLocations — an older install
+// may still have plain string[] here.
+function normalizeLocations(locs: unknown[]): TriggerLocation[] {
+  return locs.map((l) => (typeof l === 'string' ? { name: l } : (l as TriggerLocation)));
+}
+
 export default function TobaccoLocationPicker() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
-  const [, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
+  const [tobacco, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
+  const atLimit = normalizeLocations(tobacco.locations).length >= TOBACCO_LOCATION_LIMIT;
   const [initialRegion, setInitialRegion] = useState<Region>(FALLBACK_REGION);
   const [marker, setMarker] = useState<{ latitude: number; longitude: number } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -69,18 +76,24 @@ export default function TobaccoLocationPicker() {
 
   function saveMarker() {
     if (!marker) return show('Tap the map to drop a pin first.', 'error');
+    if (atLimit) return show(`You've reached the ${TOBACCO_LOCATION_LIMIT}-spot limit — remove one first`, 'error');
     prompt('Name this spot', 'e.g. "Outside school"', (text) => {
       const name = text?.trim();
       if (!name) return;
       if (moderateText(name).blocked) return show("That name doesn't fit here — try something else.", 'error');
       setSaving(true);
-      setTobacco((prev) => ({
-        ...prev,
-        locations: [
-          ...prev.locations,
-          { name, lat: marker.latitude, lng: marker.longitude } as TriggerLocation,
-        ],
-      }));
+      let saved = false;
+      setTobacco((prev) => {
+        const current = normalizeLocations(prev.locations);
+        if (current.length >= TOBACCO_LOCATION_LIMIT) return prev;
+        saved = true;
+        return {
+          ...prev,
+          locations: [...current, { name, lat: marker.latitude, lng: marker.longitude } as TriggerLocation],
+        };
+      });
+      setSaving(false);
+      if (!saved) return show(`You've reached the ${TOBACCO_LOCATION_LIMIT}-spot limit — remove one first`, 'error');
       show('Location saved', 'success');
       router.back();
     });
@@ -105,10 +118,17 @@ export default function TobaccoLocationPicker() {
       <View style={styles.bottomWrap}>
         <View style={[styles.hint, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Text style={{ fontSize: 12.5, color: palette.textMuted, textAlign: 'center' }}>
-            {marker ? 'Drag the pin to fine-tune, or tap elsewhere on the map.' : 'Tap anywhere on the map to drop a pin.'}
+            {atLimit
+              ? `You've reached the ${TOBACCO_LOCATION_LIMIT}-spot limit — remove one on the Tobacco screen first.`
+              : marker ? 'Drag the pin to fine-tune, or tap elsewhere on the map.' : 'Tap anywhere on the map to drop a pin.'}
           </Text>
         </View>
-        <Button title="Save this spot" onPress={saveMarker} loading={saving} disabled={!marker} />
+        <Button
+          title={atLimit ? `Limit reached (${TOBACCO_LOCATION_LIMIT})` : 'Save this spot'}
+          onPress={saveMarker}
+          loading={saving}
+          disabled={!marker || atLimit}
+        />
       </View>
     </View>
   );
