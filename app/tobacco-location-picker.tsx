@@ -8,18 +8,23 @@
 // expo-location (already used elsewhere for Family/Touch Grass) if granted,
 // falling back to a wide default region otherwise.
 //
+// Search box uses expo-location's geocodeAsync — same reasoning as the map
+// tiles themselves: it resolves through the OS's own geocoder (Apple's, on
+// iOS) rather than a paid Google Places/Geocoding API we have no key for.
+//
 // Saves straight into TOBACCO_KEY itself (shared AsyncStorage, same key
 // app/tobacco.tsx reads) and navigates back, rather than passing data through
 // router params — tobacco.tsx re-reads on focus to pick up the change.
 // ============================================================================
 
-import React, { useEffect, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import MapView, { Marker, Region, MapPressEvent, MarkerDragStartEndEvent } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, BackButton } from '../lib/ui';
+import { Text, Input, Button, BackButton } from '../lib/ui';
+import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useLocalState } from '../lib/localStore';
@@ -46,6 +51,9 @@ export default function TobaccoLocationPicker() {
   const [initialRegion, setInitialRegion] = useState<Region>(FALLBACK_REGION);
   const [marker, setMarker] = useState<{ latitude: number; longitude: number } | null>(null);
   const [saving, setSaving] = useState(false);
+  const mapRef = useRef<MapView>(null);
+  const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -72,6 +80,37 @@ export default function TobaccoLocationPicker() {
 
   function onMarkerDragEnd(e: MarkerDragStartEndEvent) {
     setMarker(e.nativeEvent.coordinate);
+  }
+
+  async function runSearch() {
+    const text = query.trim();
+    if (!text) return;
+    setSearching(true);
+    try {
+      // Apple's on-device geocoder leans on the device's own region to break
+      // ties on an ambiguous query — confirmed while testing this feature:
+      // "Eiffel Tower, Paris" alone resolved to Paris, Tennessee on a
+      // US-region simulator instead of France. This app is built for an
+      // Indian audience (₹ throughout, Indian helplines in Support), so a
+      // query that doesn't already name a country gets ", India" appended
+      // to bias ambiguous matches correctly — a search that already names
+      // its own country/region is left exactly as typed.
+      const namesARegion = /india|usa|u\.s\.a?\.?|\bunited states\b|\buk\b|united kingdom|canada|australia|pakistan|bangladesh|nepal|sri lanka/i.test(text);
+      const geocodeQuery = namesARegion ? text : `${text}, India`;
+      const results = await Location.geocodeAsync(geocodeQuery);
+      if (results.length === 0) {
+        show('Could not find that place — try being more specific.', 'error');
+        return;
+      }
+      const { latitude, longitude } = results[0];
+      const region: Region = { latitude, longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 };
+      setMarker({ latitude, longitude });
+      mapRef.current?.animateToRegion(region, 400);
+    } catch {
+      show('Search failed — check your connection and try again.', 'error');
+    } finally {
+      setSearching(false);
+    }
   }
 
   function saveMarker() {
@@ -104,6 +143,7 @@ export default function TobaccoLocationPicker() {
       <Feedback />
       <Prompt />
       <MapView
+        ref={mapRef}
         style={StyleSheet.absoluteFillObject}
         initialRegion={initialRegion}
         onPress={onMapPress}
@@ -111,8 +151,24 @@ export default function TobaccoLocationPicker() {
         {marker && <Marker coordinate={marker} draggable onDragEnd={onMarkerDragEnd} pinColor="#FF5C93" />}
       </MapView>
 
-      <View style={styles.backWrap}>
+      <View style={styles.topWrap}>
         <BackButton onPress={() => router.back()} />
+        <Input
+          placeholder="Search for a place..."
+          value={query}
+          onChangeText={setQuery}
+          onSubmitEditing={runSearch}
+          returnKeyType="search"
+          style={{ marginVertical: 0, flex: 1 }}
+        />
+        <Pressable
+          onPress={runSearch}
+          disabled={searching}
+          hitSlop={4}
+          style={[styles.searchBtn, { backgroundColor: palette.surface, borderColor: palette.border, opacity: searching ? 0.5 : 1 }]}
+        >
+          <Icon name="search" size={18} color={palette.accent} />
+        </Pressable>
       </View>
 
       <View style={styles.bottomWrap}>
@@ -135,7 +191,14 @@ export default function TobaccoLocationPicker() {
 }
 
 const styles = StyleSheet.create({
-  backWrap: { position: 'absolute', top: 60, left: 20 },
+  topWrap: {
+    position: 'absolute', top: 60, left: 20, right: 20,
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+  },
+  searchBtn: {
+    width: 38, height: 38, borderRadius: 19, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center',
+  },
   bottomWrap: { position: 'absolute', bottom: 30, left: 20, right: 20 },
   hint: { borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 10 },
 });
