@@ -14,12 +14,13 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View, StyleSheet, Switch, Pressable, Platform, Alert } from 'react-native';
+import { ScrollView, View, StyleSheet, Switch, Pressable, Platform } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Button, Input, BackButton } from '../lib/ui';
 import { useFeedback } from '../lib/useFeedback';
+import { usePrompt } from '../lib/usePrompt';
 import { useProfile } from '../lib/useProfile';
 import {
   generateCode, listDependents, getChildLocation, Dependent,
@@ -60,6 +61,7 @@ export default function Family() {
 function AdultDashboard() {
   const { palette } = useTheme();
   const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
   const [label, setLabel] = useState('');
   const [code, setCode] = useState<string | null>(null);
   const [deps, setDeps] = useState<Dependent[]>([]);
@@ -90,7 +92,7 @@ function AdultDashboard() {
   }
 
   function setScreenGoal(d: Dependent) {
-    Alert.prompt?.('Screen-time goal', `Daily goal for ${d.displayName}, in minutes`, async (text) => {
+    prompt('Screen-time goal', `Daily goal for ${d.displayName}, in minutes`, async (text) => {
       const mins = parseInt(text ?? '', 10);
       if (!Number.isFinite(mins) || mins <= 0) return;
       const ok = await setParentalSettings(d.linkId, { screen_goal_minutes: mins });
@@ -101,7 +103,7 @@ function AdultDashboard() {
   }
 
   function setBedtime(d: Dependent) {
-    Alert.prompt?.('Bedtime', `24-hour time (e.g. 22:30) for ${d.displayName}`, async (text) => {
+    prompt('Bedtime', `24-hour time (e.g. 22:30) for ${d.displayName}`, async (text) => {
       const t = (text ?? '').trim();
       if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t)) return show('Use HH:MM, e.g. 22:30', 'error');
       const ok = await setParentalSettings(d.linkId, { bedtime: `${t}:00` });
@@ -120,6 +122,7 @@ function AdultDashboard() {
   return (
     <>
       <Feedback />
+      <Prompt />
       <Text variant="muted" style={{ marginBottom: 16 }}>
         Connect with a young person and see only what they choose to share.
       </Text>

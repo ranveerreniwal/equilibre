@@ -17,6 +17,7 @@ import { Text, Card, SectionLabel, Mini, Button, Pill, CheckItem } from '../../l
 import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
+import { usePrompt } from '../../lib/usePrompt';
 import { useLocalState, todayKey } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
@@ -52,6 +53,7 @@ export default function Study() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
   const { profile } = useProfile();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
 
@@ -129,14 +131,14 @@ export default function Study() {
     setSecondsLeft(timerMins * 60);
   }
   function pickCustomTimer() {
-    Alert.prompt?.('Custom work length', 'e.g. "1h 30m", "90", or "2:15"', (text) => {
+    prompt('Custom work length', 'e.g. "1h 30m", "90", or "2:15"', (text) => {
       const mins = parseCustomDuration(text ?? '');
       if (!mins || mins <= 0) return show('Could not read that duration', 'error');
       pickTimer(mins);
     });
   }
   function pickCustomBreak() {
-    Alert.prompt?.('Custom break length', 'e.g. "10", or "2:15"', (text) => {
+    prompt('Custom break length', 'e.g. "10", or "2:15"', (text) => {
       const mins = parseCustomDuration(text ?? '');
       if (!mins || mins <= 0) return show('Could not read that duration', 'error');
       pickBreak(mins);
@@ -146,7 +148,7 @@ export default function Study() {
   // ---- deep focus lock ----
   const [lockMins, setLockMins] = useState(30);
   function pickCustomLock() {
-    Alert.prompt?.('Custom lock length', 'e.g. "1h 30m", "90", or "2:15"', (text) => {
+    prompt('Custom lock length', 'e.g. "1h 30m", "90", or "2:15"', (text) => {
       const mins = parseCustomDuration(text ?? '');
       if (!mins || mins <= 0) return show('Could not read that duration', 'error');
       setLockMins(mins);
@@ -217,7 +219,7 @@ export default function Study() {
   }
 
   function editSubjects() {
-    Alert.prompt?.(
+    prompt(
       'Edit study wheel',
       'Subjects separated by commas (up to 8).',
       (text) => {
@@ -253,9 +255,9 @@ export default function Study() {
     stepCard(1);
   }
   function addFlashcard() {
-    Alert.prompt?.('Add a flashcard', 'Front — the question or term', (front) => {
+    prompt('Add a flashcard', 'Front — the question or term', (front) => {
       if (!front?.trim()) return;
-      Alert.prompt?.('Add a flashcard', 'Back — the answer', (back) => {
+      prompt('Add a flashcard', 'Back — the answer', (back) => {
         if (!back?.trim()) return;
         const card: Flashcard = { id: `fc-${Date.now()}`, front: front.trim(), back: back.trim() };
         setStudy((prev) => ({ ...prev, flashcards: [...prev.flashcards, card] }));
@@ -323,10 +325,10 @@ export default function Study() {
     if (study.goals.length >= GOAL_LIMIT) {
       return show(`You've reached the ${GOAL_LIMIT}-goal limit — clear one out first`, 'error');
     }
-    Alert.prompt?.('Add a study goal', undefined, (text) => {
+    prompt('Add a study goal', undefined, (text) => {
       if (!text?.trim()) return;
       const goalText = text.trim();
-      Alert.prompt?.(
+      prompt(
         'Time limit? (optional)',
         'Days until due — e.g. "7". Leave blank for no deadline.',
         (daysText) => {
@@ -359,6 +361,7 @@ export default function Study() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Prompt />
       <View style={styles.header}>
         <View style={[styles.catLogo, { backgroundColor: colors.catStudy }]}>
           <Icon name="academics" size={19} color="#fff" />

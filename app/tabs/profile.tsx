@@ -22,6 +22,7 @@ import { Text, Card, SectionLabel, Mini, Button, StatBox, Avatar } from '../../l
 import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
+import { usePrompt } from '../../lib/usePrompt';
 import { useProfile } from '../../lib/useProfile';
 import { logout } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -56,6 +57,7 @@ export default function ProfileScreen() {
   const { palette, isDark, mode, setMode, toggle } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
   const { profile, refresh } = useProfile();
   const [badgeCount, setBadgeCount] = useState(0);
   const [checkinCount, setCheckinCount] = useState(0);
@@ -124,7 +126,7 @@ export default function ProfileScreen() {
   }
 
   function editName() {
-    Alert.prompt?.('Edit your name', 'Shown across the app — this is just for you.', async (text) => {
+    prompt('Edit your name', 'Shown across the app — this is just for you.', async (text) => {
       const next = (text ?? '').trim().slice(0, 24);
       if (!next) return show('Name cannot be empty', 'error');
       const { data: auth } = await supabase.auth.getUser();
@@ -140,6 +142,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Prompt />
       <View style={styles.header}>
         <Avatar initial={name.charAt(0).toUpperCase()} emoji={avatarEmoji} goldFrame={hasGoldFrame} />
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 22, color: palette.text, flex: 1 }}>{name}</Text>

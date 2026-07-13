@@ -12,6 +12,7 @@ import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButt
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
+import { usePrompt } from '../lib/usePrompt';
 import { useLocalState, daysBetween } from '../lib/localStore';
 import { TOBACCO_KEY, DEFAULT_TOBACCO } from '../lib/trackers';
 
@@ -21,6 +22,7 @@ export default function TobaccoScreen() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
   const [tobacco, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
   const locations = tobacco.locations;
 
@@ -71,7 +73,7 @@ export default function TobaccoScreen() {
   }
 
   function addLocation() {
-    Alert.prompt?.('Add a trigger location', undefined, (text) => {
+    prompt('Add a trigger location', undefined, (text) => {
       if (!text?.trim()) return;
       setTobacco((prev) => ({ ...prev, locations: [...prev.locations, text.trim()] }));
     });
@@ -101,6 +103,7 @@ export default function TobaccoScreen() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Prompt />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <View style={[styles.catLogo, { backgroundColor: colors.catTobacco }]}>

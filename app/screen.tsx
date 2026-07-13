@@ -5,7 +5,7 @@
 // ============================================================================
 
 import React, { useState } from 'react';
-import { View, ScrollView, Modal, Alert, StyleSheet } from 'react-native';
+import { View, ScrollView, Modal, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTheme } from '../lib/ThemeProvider';
@@ -13,6 +13,7 @@ import { Text, Card, SectionLabel, Mini, Button, CheckItem, BackButton } from '.
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
+import { usePrompt } from '../lib/usePrompt';
 import { useLocalState, todayKey } from '../lib/localStore';
 import { SCREEN_KEY, DEFAULT_SCREEN } from '../lib/trackers';
 
@@ -36,6 +37,7 @@ export default function ScreenTimeScreen() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
   const [screenState, setScreenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
   const [mission, setMission] = useState(MISSIONS[new Date().getDate() % MISSIONS.length]);
   const [gpsStatus, setGpsStatus] = useState('');
@@ -57,7 +59,7 @@ export default function ScreenTimeScreen() {
   const delta = rollingAvg != null && todayMinutes > 0 ? todayMinutes - rollingAvg : null;
 
   function logScreenTime() {
-    Alert.prompt?.('Log screen time', 'Minutes spent on your phone today', (text) => {
+    prompt('Log screen time', 'Minutes spent on your phone today', (text) => {
       const mins = parseInt(text ?? '', 10);
       if (!Number.isFinite(mins) || mins < 0) return;
       setScreenState((prev) => ({ ...prev, logs: { ...prev.logs, [today]: mins } }));
@@ -93,6 +95,7 @@ export default function ScreenTimeScreen() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Prompt />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <View style={[styles.catLogo, { backgroundColor: colors.catScreen }]}>

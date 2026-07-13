@@ -20,6 +20,7 @@ import { Text, Card, Button, Input, Mini } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
+import { usePrompt } from '../../lib/usePrompt';
 import { useProfile } from '../../lib/useProfile';
 import { listFeed, createPost, createReply, deletePost, deleteReply, toggleLike, PostRow, ReplyRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
 import { moderateText, getModState, recordStrike, modBlockedRemainingMs, modFormatDuration } from '../../lib/moderation';
@@ -55,6 +56,7 @@ export default function Community() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
   const { profile, refresh } = useProfile();
 
   const [feed, setFeed] = useState<PostRow[]>([]);
@@ -92,7 +94,7 @@ export default function Community() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   function changeDisplayName() {
-    Alert.prompt?.('Change display name', 'Anonymous, but yours — 2–24 characters', async (text) => {
+    prompt('Change display name', 'Anonymous, but yours — 2–24 characters', async (text) => {
       const name = (text ?? '').trim();
       if (name.length < 2 || name.length > 24) return show('2–24 characters', 'error');
       if (!(await passesModeration(name))) return;
@@ -202,6 +204,7 @@ export default function Community() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Prompt />
       <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Community</Text>
       <Mini style={{ marginTop: 2, marginBottom: 16 }}>Anonymous · kind · here for you</Mini>
 

@@ -7,7 +7,7 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Pressable, Modal, StyleSheet, RefreshControl, Alert } from 'react-native';
+import { View, ScrollView, Pressable, Modal, StyleSheet, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, Tile, SectionLabel, Mini, Avatar, CheckItem, Button, Pill } from '../../lib/ui';
@@ -17,6 +17,7 @@ import { MonthCalendar } from '../../lib/MonthCalendar';
 import { BalanceRing } from '../../lib/BalanceRing';
 import { useProfile } from '../../lib/useProfile';
 import { useFeedback } from '../../lib/useFeedback';
+import { usePrompt } from '../../lib/usePrompt';
 import { supabase } from '../../lib/supabase';
 import { useLocalState, todayKey, daysBetween } from '../../lib/localStore';
 import {
@@ -64,11 +65,22 @@ function formatWeekday(): string {
   return new Date().toLocaleDateString('en-US', { weekday: 'long' });
 }
 
+function last7Days(): string[] {
+  const out: string[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
+  }
+  return out;
+}
+
 export default function Home() {
   const { palette } = useTheme();
   const router = useRouter();
   const { profile, activeDays, loading, refresh } = useProfile();
   const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
 
   // "Done today" comes from a real checkins row, not a local flag — a full
   // 60-second check-in always sets `goal`, unlike the quick mood-only log
@@ -127,7 +139,7 @@ export default function Home() {
   const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const tobaccoProgress = Math.min(100, (tobaccoDays / 30) * 100);
 
-  const weekFreeDays = Object.values(alcohol.weekLog).filter((v) => v === 'free').length;
+  const weekFreeDays = last7Days().filter((d) => alcohol.weekLog[d] === 'free').length;
   const alcoholProgress = Math.min(100, (weekFreeDays / 7) * 100);
 
   const studyDone = study.goals.filter((g) => g.done).length;
@@ -209,7 +221,7 @@ export default function Home() {
     loadChallenges();
   }
   function addChallengeManually() {
-    Alert.prompt?.(
+    prompt(
       'Add a challenge',
       'What do you want to add to today\'s list?',
       async (text) => {
@@ -224,7 +236,7 @@ export default function Home() {
   function addMyGoal() {
     // No Anthropic key configured yet, so "AI-tracked" is honest-but-manual
     // for now: you write the goal, there's no automatic progress detection.
-    Alert.prompt?.('Add a goal', 'What are you working toward?', (text) => {
+    prompt('Add a goal', 'What are you working toward?', (text) => {
       if (!text?.trim()) return;
       setMyGoals((prev) => [...prev, { id: `goal-${Date.now()}`, text: text.trim() }]);
     });
@@ -249,6 +261,7 @@ export default function Home() {
       refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={palette.accent} />}
     >
       <Feedback />
+      <Prompt />
       {/* Top bar */}
       <View style={styles.top}>
         <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>

@@ -17,6 +17,7 @@ import { Text, Card, SectionLabel, Mini, Button, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
+import { usePrompt } from '../lib/usePrompt';
 import { useLocalState } from '../lib/localStore';
 import { SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS, SupportContact } from '../lib/trackers';
 
@@ -30,6 +31,7 @@ export default function SupportScreen() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
   const [contacts, setContacts] = useLocalState<SupportContact[]>(SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS);
 
   function reachOut() {
@@ -44,10 +46,10 @@ export default function SupportScreen() {
   }
 
   function addContact() {
-    Alert.prompt?.('Add a trusted contact', "Their name", (name) => {
+    prompt('Add a trusted contact', "Their name", (name) => {
       const n = (name ?? '').trim();
       if (!n) return;
-      Alert.prompt?.('Add a trusted contact', `${n}'s phone number`, (phone) => {
+      prompt('Add a trusted contact', `${n}'s phone number`, (phone) => {
         const p = (phone ?? '').trim();
         if (!p) return;
         setContacts((prev) => [...prev, { id: `c-${Date.now()}`, name: n, phone: p }]);
@@ -65,6 +67,7 @@ export default function SupportScreen() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Prompt />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <Icon name="lifering" size={22} color={palette.text} />
