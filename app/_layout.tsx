@@ -80,6 +80,11 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
 
   const inAuth = segments[0] === 'auth';
   const inOnboarding = segments[0] === 'onboarding';
+  // Establishing a password-recovery session on this screen makes `session`
+  // real (same auth state the rest of the app watches) — without this
+  // exception, the very next redirect check below would yank the user to
+  // /tabs before they ever saw the "set new password" form.
+  const inPasswordReset = segments[0] === 'auth' && segments[1] === 'reset-password';
   const canRedirect =
     fontsReady && !checking && paintedOnce && (!session || needsOnboarding !== null);
   const showOverlay = !canRedirect;
@@ -94,7 +99,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       )}
       {canRedirect && !session && !inAuth && <Redirect href="/auth" />}
       {canRedirect && session && needsOnboarding && !inOnboarding && <Redirect href="/onboarding" />}
-      {canRedirect && session && needsOnboarding === false && (inAuth || inOnboarding) && <Redirect href="/tabs" />}
+      {canRedirect && session && needsOnboarding === false && (inAuth || inOnboarding) && !inPasswordReset && <Redirect href="/tabs" />}
     </View>
   );
 }

@@ -71,7 +71,45 @@ export async function login(email: string, password: string): Promise<AuthResult
 // ----------------------------------------------------------------------------
 export async function forgotPassword(email: string): Promise<AuthResult> {
   if (!EMAIL_RE.test(email)) return { ok: false, error: 'Enter a valid email.' };
-  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: 'equilibre://auth/reset-password',
+  });
+  if (error) return { ok: false, error: humanize(error.message) };
+  return { ok: true };
+}
+
+// ----------------------------------------------------------------------------
+// ADULT (18+) — complete a password reset, from the link forgotPassword()
+// emailed. Handles both flows Supabase can send a recovery link in: PKCE
+// (a `?code=` query param, exchanged for a session) and implicit
+// (`#access_token=...&refresh_token=...` in the URL fragment, set directly)
+// — the project's Supabase client doesn't pin flowType, so either can occur
+// depending on dashboard config, and this is not something testable without
+// a real inbox + a real tap on a real link.
+// ----------------------------------------------------------------------------
+export async function establishRecoverySession(url: string): Promise<AuthResult> {
+  const codeMatch = url.match(/[?&]code=([^&]+)/);
+  if (codeMatch) {
+    const { error } = await supabase.auth.exchangeCodeForSession(decodeURIComponent(codeMatch[1]));
+    if (error) return { ok: false, error: humanize(error.message) };
+    return { ok: true };
+  }
+  const accessMatch = url.match(/[?&#]access_token=([^&]+)/);
+  const refreshMatch = url.match(/[?&#]refresh_token=([^&]+)/);
+  if (accessMatch && refreshMatch) {
+    const { error } = await supabase.auth.setSession({
+      access_token: decodeURIComponent(accessMatch[1]),
+      refresh_token: decodeURIComponent(refreshMatch[1]),
+    });
+    if (error) return { ok: false, error: humanize(error.message) };
+    return { ok: true };
+  }
+  return { ok: false, error: 'This reset link is invalid or has expired. Request a new one.' };
+}
+
+export async function completePasswordReset(newPassword: string): Promise<AuthResult> {
+  if (newPassword.length < 6) return { ok: false, error: 'Password must be at least 6 characters.' };
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
 }
