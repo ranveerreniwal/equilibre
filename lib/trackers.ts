@@ -20,12 +20,17 @@ export interface MyAffirmation { id: string; text: string; author: string; creat
 export const DEFAULT_MY_AFFIRMATIONS: MyAffirmation[] = [];
 
 export const TOBACCO_KEY = 'eq_tobacco_v1';
+// lat/lng are optional — a spot typed by hand (rather than dropped on the
+// map picker) has a name only. Older installs may still have plain strings
+// in AsyncStorage from before the map picker existed; normalizeLocations()
+// in app/tobacco.tsx upgrades those to this shape on read.
+export interface TriggerLocation { name: string; lat?: number; lng?: number }
 export interface TobaccoState {
   quitDate: string | null;   // ISO date the streak started
   costPerDay: number;        // ₹/day, for money-saved
   bestStreakDays: number;
   relapses: number;
-  locations: string[];       // trigger locations, user-editable
+  locations: TriggerLocation[]; // trigger locations, user-editable
 }
 export const DEFAULT_TOBACCO: TobaccoState = {
   quitDate: null, costPerDay: 150, bestStreakDays: 0, relapses: 0,

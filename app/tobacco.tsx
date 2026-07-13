@@ -4,19 +4,28 @@
 // tracker only (no backing table yet) via lib/trackers.
 // ============================================================================
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, Alert, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
-import { useLocalState, daysBetween } from '../lib/localStore';
-import { TOBACCO_KEY, DEFAULT_TOBACCO } from '../lib/trackers';
+import { useLocalState, getJSON, daysBetween } from '../lib/localStore';
+import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation } from '../lib/trackers';
+import { moderateText } from '../lib/moderation';
 
 const MILESTONES = [1, 7, 30, 90, 180, 365];
+
+// Upgrades an older install's plain string[] (from before the map picker
+// existed) into the current { name, lat?, lng? } shape. locations replaces
+// wholesale on write (lib/localStore's getJSON only merges plain objects,
+// not arrays), so old string entries can still show up here unconverted.
+function normalizeLocations(locs: unknown[]): TriggerLocation[] {
+  return locs.map((l) => (typeof l === 'string' ? { name: l } : (l as TriggerLocation)));
+}
 
 export default function TobaccoScreen() {
   const { palette } = useTheme();
@@ -24,7 +33,15 @@ export default function TobaccoScreen() {
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
   const [tobacco, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
-  const locations = tobacco.locations;
+  const locations = normalizeLocations(tobacco.locations);
+
+  // The map picker (app/tobacco-location-picker.tsx) writes straight into
+  // TOBACCO_KEY itself and navigates back — this screen's own useLocalState
+  // instance only loaded once on mount, so re-read on every focus to pick up
+  // whatever the picker just saved.
+  useFocusEffect(useCallback(() => {
+    getJSON(TOBACCO_KEY, DEFAULT_TOBACCO).then(setTobacco);
+  }, [setTobacco]));
 
   const days = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const money = days * tobacco.costPerDay;
@@ -73,30 +90,47 @@ export default function TobaccoScreen() {
   }
 
   function addLocation() {
+    Alert.alert('Add a trigger location', undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Pick on map', onPress: () => router.push('/tobacco-location-picker') },
+      { text: 'Type a name', onPress: addLocationManually },
+    ]);
+  }
+
+  function addLocationManually() {
     prompt('Add a trigger location', undefined, (text) => {
-      if (!text?.trim()) return;
-      setTobacco((prev) => ({ ...prev, locations: [...prev.locations, text.trim()] }));
+      const name = text?.trim();
+      if (!name) return;
+      if (moderateText(name).blocked) return show("That name doesn't fit here — try something else.", 'error');
+      setTobacco((prev) => ({ ...prev, locations: [...normalizeLocations(prev.locations), { name }] }));
     });
   }
 
-  function tapLocation(loc: string) {
-    Alert.alert(loc, undefined, [
+  function tapLocation(loc: TriggerLocation) {
+    Alert.alert(loc.name, undefined, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Edit', onPress: () => editLocation(loc) },
+      { text: 'Rename', onPress: () => editLocation(loc) },
       { text: 'Remove', style: 'destructive', onPress: () => removeLocation(loc) },
     ]);
   }
 
-  function editLocation(loc: string) {
+  function editLocation(loc: TriggerLocation) {
     prompt('Edit trigger location', undefined, (text) => {
-      const next = text?.trim();
-      if (!next) return;
-      setTobacco((prev) => ({ ...prev, locations: prev.locations.map((l) => (l === loc ? next : l)) }));
-    }, 'plain-text', loc);
+      const name = text?.trim();
+      if (!name) return;
+      if (moderateText(name).blocked) return show("That name doesn't fit here — try something else.", 'error');
+      setTobacco((prev) => ({
+        ...prev,
+        locations: normalizeLocations(prev.locations).map((l) => (l.name === loc.name ? { ...l, name } : l)),
+      }));
+    }, 'plain-text', loc.name);
   }
 
-  function removeLocation(loc: string) {
-    setTobacco((prev) => ({ ...prev, locations: prev.locations.filter((l) => l !== loc) }));
+  function removeLocation(loc: TriggerLocation) {
+    setTobacco((prev) => ({
+      ...prev,
+      locations: normalizeLocations(prev.locations).filter((l) => l.name !== loc.name),
+    }));
   }
 
   function editCostPerDay() {
@@ -182,7 +216,7 @@ export default function TobaccoScreen() {
         <Mini style={{ marginBottom: 8 }}>You'll get a gentle nudge near these spots</Mini>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {locations.map((loc) => (
-            <Pill key={loc} label={loc} icon="pin" onPress={() => tapLocation(loc)} />
+            <Pill key={loc.name} label={loc.name} icon="pin" onPress={() => tapLocation(loc)} />
           ))}
           <Pill label="+ Add" onPress={addLocation} />
         </View>

@@ -1,0 +1,121 @@
+// ============================================================================
+// app/tobacco-location-picker.tsx — drop a real pin for a Tobacco trigger
+// location, on an actual map.
+// ----------------------------------------------------------------------------
+// Uses react-native-maps' default iOS provider (Apple's own MapKit) — no
+// Google Maps API key is configured anywhere in this project, so this never
+// requests Google's paid tiles. Centers on the device's current location via
+// expo-location (already used elsewhere for Family/Touch Grass) if granted,
+// falling back to a wide default region otherwise.
+//
+// Saves straight into TOBACCO_KEY itself (shared AsyncStorage, same key
+// app/tobacco.tsx reads) and navigates back, rather than passing data through
+// router params — tobacco.tsx re-reads on focus to pick up the change.
+// ============================================================================
+
+import React, { useEffect, useState } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import MapView, { Marker, Region, MapPressEvent, MarkerDragStartEndEvent } from 'react-native-maps';
+import * as Location from 'expo-location';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, BackButton } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { usePrompt } from '../lib/usePrompt';
+import { useLocalState } from '../lib/localStore';
+import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation } from '../lib/trackers';
+import { moderateText } from '../lib/moderation';
+
+// Roughly central India — just a reasonable default frame if location
+// permission is denied; the user can still pan/zoom to anywhere.
+const FALLBACK_REGION: Region = { latitude: 22.3511, longitude: 78.6677, latitudeDelta: 12, longitudeDelta: 12 };
+
+export default function TobaccoLocationPicker() {
+  const { palette } = useTheme();
+  const router = useRouter();
+  const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
+  const [, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
+  const [initialRegion, setInitialRegion] = useState<Region>(FALLBACK_REGION);
+  const [marker, setMarker] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const perm = await Location.requestForegroundPermissionsAsync();
+        if (perm.status !== 'granted') return;
+        const pos = await Location.getCurrentPositionAsync({});
+        const region: Region = {
+          latitude: pos.coords.latitude, longitude: pos.coords.longitude,
+          latitudeDelta: 0.01, longitudeDelta: 0.01,
+        };
+        setInitialRegion(region);
+        setMarker({ latitude: region.latitude, longitude: region.longitude });
+      } catch {
+        // No fix available — the fallback region still lets someone pan to
+        // find their spot manually.
+      }
+    })();
+  }, []);
+
+  function onMapPress(e: MapPressEvent) {
+    setMarker(e.nativeEvent.coordinate);
+  }
+
+  function onMarkerDragEnd(e: MarkerDragStartEndEvent) {
+    setMarker(e.nativeEvent.coordinate);
+  }
+
+  function saveMarker() {
+    if (!marker) return show('Tap the map to drop a pin first.', 'error');
+    prompt('Name this spot', 'e.g. "Outside school"', (text) => {
+      const name = text?.trim();
+      if (!name) return;
+      if (moderateText(name).blocked) return show("That name doesn't fit here — try something else.", 'error');
+      setSaving(true);
+      setTobacco((prev) => ({
+        ...prev,
+        locations: [
+          ...prev.locations,
+          { name, lat: marker.latitude, lng: marker.longitude } as TriggerLocation,
+        ],
+      }));
+      show('Location saved', 'success');
+      router.back();
+    });
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <Feedback />
+      <Prompt />
+      <MapView
+        style={StyleSheet.absoluteFillObject}
+        initialRegion={initialRegion}
+        onPress={onMapPress}
+      >
+        {marker && <Marker coordinate={marker} draggable onDragEnd={onMarkerDragEnd} pinColor="#FF5C93" />}
+      </MapView>
+
+      <View style={styles.backWrap}>
+        <BackButton onPress={() => router.back()} />
+      </View>
+
+      <View style={styles.bottomWrap}>
+        <View style={[styles.hint, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Text style={{ fontSize: 12.5, color: palette.textMuted, textAlign: 'center' }}>
+            {marker ? 'Drag the pin to fine-tune, or tap elsewhere on the map.' : 'Tap anywhere on the map to drop a pin.'}
+          </Text>
+        </View>
+        <Button title="Save this spot" onPress={saveMarker} loading={saving} disabled={!marker} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  backWrap: { position: 'absolute', top: 60, left: 20 },
+  bottomWrap: { position: 'absolute', bottom: 30, left: 20, right: 20 },
+  hint: { borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 10 },
+});
