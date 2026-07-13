@@ -294,7 +294,7 @@ export function Tile({
       <RNText style={{ fontSize: 14, fontWeight: '700', color: palette.text, marginTop: 8 }}>{name}</RNText>
       <Mini style={{ marginTop: 2 }}>{sub}</Mini>
       <View style={[styles.tbar, { backgroundColor: palette.surfaceAlt }]}>
-        <View style={[styles.tbarFill, { width: `${Math.max(0, Math.min(100, progress))}%` }]} />
+        <View style={[styles.tbarFill, { width: `${Math.max(0, Math.min(100, progress))}%`, backgroundColor: color }]} />
       </View>
     </Pressable>
   );
