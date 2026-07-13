@@ -5,7 +5,9 @@
 // of XP months ago stayed "hyper" forever, even having not studied in
 // weeks). Mood now comes from two real, already-tracked signals:
 //   - studyMinutesToday: a real completed Pomodoro/focus session today
-//     (study.focusMinutesToday, incremented only when a session finishes)
+//     (study.focusMinutesByDay[todayKey()], a date-keyed record — a plain
+//     incrementing counter would have the exact same "stale forever" bug
+//     this file was written to fix, just moved to a new field)
 //   - streak: the server-tracked daily streak (profiles.streak)
 // No randomness, no placeholders — both inputs are real user activity.
 // ============================================================================

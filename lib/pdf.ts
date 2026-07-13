@@ -92,10 +92,10 @@ async function gatherAreas(selectedAreas: string[], summary: WeeklyResponse['sum
   ]);
 
   const tobaccoDays = tobacco.quitDate ? Math.max(0, Math.floor((Date.now() - new Date(tobacco.quitDate).getTime()) / 86400000)) : 0;
-  const weekFreeDays = Object.values(alcohol.weekLog).filter((v) => v === 'free').length;
+  const days = last7Days();
+  const weekFreeDays = days.filter((d) => alcohol.weekLog[d] === 'free').length;
   const studyDone = study.goals.filter((g) => g.done).length;
   const studyTotal = study.goals.length;
-  const days = last7Days();
   const screenThisWeek = days.reduce((sum, d) => sum + (screenState.logs[d] ?? 0), 0);
   const priorDays = Object.keys(screenState.logs).filter((d) => !days.includes(d));
   const priorAvgWeek = priorDays.length

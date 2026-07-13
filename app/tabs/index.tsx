@@ -137,7 +137,11 @@ export default function Home() {
   const screenMinutesToday = screenState.logs[todayKey()] ?? 0;
   const screenProgress = Math.min(100, (screenMinutesToday / 240) * 100);
 
-  const mindProgress = mind.lastMoodLabel ? 100 : 0;
+  // "Today's balance" means today — a mood logged yesterday (or last month)
+  // shouldn't keep reading as a real check-in forever.
+  const moodLoggedToday = mind.lastMoodLabel != null && mind.lastMoodAt != null
+    && daysBetween(new Date(mind.lastMoodAt), new Date()) === 0;
+  const mindProgress = moodLoggedToday ? 100 : 0;
 
   const progressByArea: Record<string, number> = {
     tobacco: tobaccoProgress, alcohol: alcoholProgress, study: studyProgress,
@@ -232,7 +236,7 @@ export default function Home() {
   const allTiles = [
     { key: 'tobacco', icon: 'tobacco' as const, color: colors.catTobacco, name: 'Tobacco', sub: `${tobaccoDays} days free`, progress: tobaccoProgress, onPress: () => router.push('/tobacco') },
     { key: 'alcohol', icon: 'alcohol' as const, color: colors.catAlcohol, name: 'Alcohol', sub: `${weekFreeDays} free days`, progress: alcoholProgress, onPress: () => router.push('/alcohol') },
-    { key: 'mind', icon: 'mind' as const, color: colors.catMind, name: 'Emotional wellbeing', sub: mind.lastMoodLabel ? `Feeling ${mind.lastMoodLabel}` : 'No mood logged yet', progress: mindProgress, onPress: () => router.push('/tabs/mind') },
+    { key: 'mind', icon: 'mind' as const, color: colors.catMind, name: 'Emotional wellbeing', sub: moodLoggedToday ? `Feeling ${mind.lastMoodLabel}` : 'No mood logged yet', progress: mindProgress, onPress: () => router.push('/tabs/mind') },
     { key: 'study', icon: 'academics' as const, color: colors.catStudy, name: 'Academics', sub: `${studyDone}/${studyTotal} goals`, progress: studyProgress, onPress: () => router.push('/tabs/study') },
     { key: 'screen', icon: 'screen' as const, color: colors.catScreen, name: 'Technology', sub: `${screenMinutesToday} min today`, progress: screenProgress, onPress: () => router.push('/screen') },
   ];

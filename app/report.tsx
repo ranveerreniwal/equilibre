@@ -75,7 +75,7 @@ export default function ReportScreen() {
 
   const tobaccoDays = tobacco.quitDate ? Math.max(0, Math.floor((Date.now() - new Date(tobacco.quitDate).getTime()) / 86400000)) : 0;
   const tobaccoPct = Math.min(100, Math.round((tobaccoDays / 30) * 100));
-  const weekFreeDays = Object.values(alcohol.weekLog).filter((v) => v === 'free').length;
+  const weekFreeDays = last7Days().filter((d) => alcohol.weekLog[d] === 'free').length;
   const alcoholPct = Math.min(100, Math.round((weekFreeDays / 7) * 100));
   const studyPct = Math.round((study.goals.filter((g) => g.done).length / (study.goals.length || 1)) * 100);
   const screenMinutesThisWeek = last7Days().reduce((sum, d) => sum + (screenState.logs[d] ?? 0), 0);

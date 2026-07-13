@@ -119,7 +119,7 @@ export default function TobaccoScreen() {
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
         <StatBox label="Next milestone" value={milestoneLabel(nextMilestone)} sub={`${daysToGo} day${daysToGo === 1 ? '' : 's'} to go`} />
-        <StatBox label="Best streak" value={`${tobacco.bestStreakDays}d`} sub="keep going" />
+        <StatBox label="Best streak" value={`${Math.max(tobacco.bestStreakDays, days)}d`} sub="keep going" />
       </View>
 
       {!cravingOpen ? (

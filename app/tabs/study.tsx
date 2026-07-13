@@ -17,7 +17,7 @@ import { Text, Card, SectionLabel, Mini, Button, Pill, CheckItem } from '../../l
 import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
-import { useLocalState } from '../../lib/localStore';
+import { useLocalState, todayKey } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
 import { Fox, FoxHandle, FoxTrick, FOX_TRICKS } from '../../lib/petSystem/Fox';
@@ -60,7 +60,8 @@ export default function Study() {
   const petName = 'Fox';
   // Real activity, not lifetime XP: a real completed session today + the
   // real server streak, nothing invented.
-  const mood = moodForActivity(study.focusMinutesToday, profile?.streak ?? 0);
+  const studyMinutesToday = study.focusMinutesByDay[todayKey()] ?? 0;
+  const mood = moodForActivity(studyMinutesToday, profile?.streak ?? 0);
   const petRef = useRef<FoxHandle>(null);
   const lastTrickRef = useRef<FoxTrick | null>(null);
   function doTrick() {
@@ -86,7 +87,14 @@ export default function Study() {
           if (s <= 1) {
             if (tickRef.current) clearInterval(tickRef.current);
             if (pomodoroPhase === 'work') {
-              setStudy((prev) => ({ ...prev, focusMinutesToday: prev.focusMinutesToday + timerMins, focusSessionsCount: prev.focusSessionsCount + 1 }));
+              setStudy((prev) => {
+                const key = todayKey();
+                return {
+                  ...prev,
+                  focusMinutesByDay: { ...prev.focusMinutesByDay, [key]: (prev.focusMinutesByDay[key] ?? 0) + timerMins },
+                  focusSessionsCount: prev.focusSessionsCount + 1,
+                };
+              });
               setCyclesCompleted((c) => c + 1);
               setPomodoroPhase('break');
               show('Work session done — break time', 'success');

@@ -49,7 +49,10 @@ export interface StudyState {
   // come back in build step 6, once the multi-animal architecture exists.
   petSpecies: string;
   petNames: Record<string, string>; // per-species custom name
-  focusMinutesToday: number;
+  // Keyed by 'YYYY-MM-DD' (todayKey()), same pattern as ScreenState.logs —
+  // was a plain incrementing number that never reset, so the Fox's mood
+  // read "studied today" as permanently true after the very first session.
+  focusMinutesByDay: Record<string, number>;
   focusSessionsCount: number; // lifetime count, for badges (deepworker/focusfinisher)
   wheelSpinsCount: number;    // lifetime count, for the wheelspinner badge
   wheelSubjects: string[];
@@ -64,7 +67,7 @@ export const DEFAULT_STUDY: StudyState = {
   ],
   petSpecies: 'fox',
   petNames: {},
-  focusMinutesToday: 0,
+  focusMinutesByDay: {},
   focusSessionsCount: 0,
   wheelSpinsCount: 0,
   wheelSubjects: ['Math', 'Science', 'History', 'Language', 'Reading', 'Revision'],
