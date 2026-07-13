@@ -15,7 +15,9 @@ export async function GET(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
-  const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString();
+  const now = new Date();
+  const weekAgoDate = new Date(Date.now() - 7 * 24 * 3600 * 1000);
+  const weekAgo = weekAgoDate.toISOString();
 
   // Pull the week's shareable-with-self data (RLS: owner-only reads here).
   const [checkins, wins, journalCount, profile] = await Promise.all([
@@ -25,13 +27,28 @@ export async function GET(req: Request): Promise<Response> {
     authed.db.from('profiles').select('display_name, streak, xp').eq('id', authed.userId).single(),
   ]);
 
-  const moods = (checkins.data ?? []).map((c: { mood: number }) => c.mood);
+  const checkinRows = (checkins.data ?? []) as { mood: number; created_at: string }[];
+  const moods = checkinRows.map((c) => c.mood);
   const avgMood = moods.length
     ? (moods.reduce((a: number, b: number) => a + b, 0) / moods.length).toFixed(1)
     : null;
-  const winTexts = (wins.data ?? []).map((w: { text: string }) => w.text).slice(0, 5);
+  const winRows = (wins.data ?? []) as { text: string; created_at: string }[];
+  const winTexts = winRows.map((w) => w.text).slice(0, 5);
   const name = profile.data?.display_name ?? 'friend';
   const streak = profile.data?.streak ?? 0;
+
+  // Real per-day mood averages this week, for the PDF's "peaked on X" read —
+  // grouped from the same checkins rows already fetched above, not a second
+  // query or an invented pattern.
+  const byDay = new Map<string, number[]>();
+  for (const c of checkinRows) {
+    const day = c.created_at.slice(0, 10); // YYYY-MM-DD, UTC calendar day
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day)!.push(c.mood);
+  }
+  const moodsByDay = [...byDay.entries()]
+    .map(([date, vals]) => ({ date, avg_mood: Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 
   // Build a compact, privacy-conscious summary object for the model.
   const summary = {
@@ -41,6 +58,10 @@ export async function GET(req: Request): Promise<Response> {
     journaled_days: journalCount.count ?? 0,
     current_streak: streak,
     recent_wins: winTexts,
+    recent_wins_detailed: winRows.slice(0, 5).map((w) => ({ text: w.text, created_at: w.created_at })),
+    moods_by_day: moodsByDay,
+    week_start: weekAgoDate.toISOString(),
+    week_end: now.toISOString(),
   };
 
   const ai = await callAnthropic(

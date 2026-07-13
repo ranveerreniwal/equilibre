@@ -19,8 +19,10 @@ import {
   STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN,
   PDF_PREFS_KEY, DEFAULT_PDF_PREFS,
 } from '../../lib/trackers';
-import { exportWeeklyPdf } from '../../lib/pdf';
+import { exportWeeklyPdf, getPdfLockRemainingMs, formatLockRemaining } from '../../lib/pdf';
 import { apiGet } from '../../lib/api';
+
+const ALL_AREA_KEYS = ['tobacco', 'alcohol', 'mind', 'study', 'screen'];
 
 function last7Days(): string[] {
   const out: string[] = [];
@@ -53,6 +55,7 @@ export default function ReportScreen() {
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfPrefs, setPdfPrefs] = useLocalState(PDF_PREFS_KEY, DEFAULT_PDF_PREFS);
+  const [pdfLockMs, setPdfLockMs] = useState(0);
 
   function togglePdfSection(key: keyof typeof pdfPrefs) {
     const onCount = Object.values(pdfPrefs).filter(Boolean).length;
@@ -66,6 +69,7 @@ export default function ReportScreen() {
   const load = useCallback(async () => {
     const res = await apiGet<{ summary: WeeklySummary }>('/api/weekly-reflection');
     if (res?.summary) setSummary(res.summary);
+    setPdfLockMs(await getPdfLockRemainingMs());
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -80,14 +84,18 @@ export default function ReportScreen() {
   // week), not just "did you tap a mood face once, ever" — was a flat 0/100.
   const mindPct = summary ? Math.min(100, Math.round((summary.check_ins_this_week / 7) * 100)) : 0;
 
-  const areas = [
-    { name: 'Tobacco', pct: tobaccoPct, icon: 'tobacco' as const, color: colors.catTobacco },
-    { name: 'Alcohol', pct: alcoholPct, icon: 'alcohol' as const, color: colors.catAlcohol },
-    { name: 'Emotional wellbeing', pct: mindPct, icon: 'mind' as const, color: colors.catMind },
-    { name: 'Academics', pct: studyPct, icon: 'academics' as const, color: colors.catStudy },
-    { name: 'Technology', pct: screenPct, icon: 'screen' as const, color: colors.catScreen },
-  ];
-  const overallPct = Math.round(areas.reduce((a, b) => a + b.pct, 0) / areas.length);
+  const areasByKey: Record<string, { name: string; pct: number; icon: 'tobacco' | 'alcohol' | 'mind' | 'academics' | 'screen'; color: string }> = {
+    tobacco: { name: 'Tobacco', pct: tobaccoPct, icon: 'tobacco', color: colors.catTobacco },
+    alcohol: { name: 'Alcohol', pct: alcoholPct, icon: 'alcohol', color: colors.catAlcohol },
+    mind: { name: 'Emotional wellbeing', pct: mindPct, icon: 'mind', color: colors.catMind },
+    study: { name: 'Academics', pct: studyPct, icon: 'academics', color: colors.catStudy },
+    screen: { name: 'Technology', pct: screenPct, icon: 'screen', color: colors.catScreen },
+  };
+  // Only the focus areas the user actually selected in onboarding — matches
+  // Home's tiles and the PDF export, instead of always showing all 5.
+  const selectedAreaKeys = profile?.focusAreas?.length ? profile.focusAreas : ALL_AREA_KEYS;
+  const areas = selectedAreaKeys.map((k) => areasByKey[k]).filter((a): a is typeof areasByKey[string] => !!a);
+  const overallPct = areas.length ? Math.round(areas.reduce((a, b) => a + b.pct, 0) / areas.length) : 0;
 
   function insight(): string {
     const best = [...areas].sort((a, b) => b.pct - a.pct)[0];
@@ -100,7 +108,8 @@ export default function ReportScreen() {
     setPdfBusy(true);
     const res = await exportWeeklyPdf();
     setPdfBusy(false);
-    if (!res.ok) show(res.error, 'error');
+    if (!res.ok) return show(res.error, 'error');
+    setPdfLockMs(await getPdfLockRemainingMs());
   }
 
   return (
@@ -162,8 +171,18 @@ export default function ReportScreen() {
         <CheckItem label="Recent wins" done={pdfPrefs.includeWins} onToggle={() => togglePdfSection('includeWins')} />
       </Card>
 
-      <Button title="Download this week's report (PDF)" icon="trend" onPress={downloadPdf} loading={pdfBusy} />
-      <Mini style={{ textAlign: 'center', marginTop: 8 }}>Your report resets every Monday and rebuilds from what you actually do in the app.</Mini>
+      <Button
+        title={pdfLockMs > 0 ? `Available again in ${formatLockRemaining(pdfLockMs)}` : "Download this week's report (PDF)"}
+        icon="trend"
+        onPress={downloadPdf}
+        loading={pdfBusy}
+        disabled={pdfLockMs > 0}
+      />
+      <Mini style={{ textAlign: 'center', marginTop: 8 }}>
+        {pdfLockMs > 0
+          ? "You can download a new report once every 3 days."
+          : "Your report resets every Monday and rebuilds from what you actually do in the app."}
+      </Mini>
     </ScrollView>
   );
 }

@@ -114,3 +114,9 @@ export const DEFAULT_PDF_PREFS: PdfPrefsState = {
   includeStats: true,
   includeWins: true,
 };
+
+// Last successful PDF export, in epoch ms — gates re-downloading to once
+// every 3 days (lib/pdf.ts).
+export const PDF_LOCK_KEY = 'eq_pdf_lastdownload_v1';
+export interface PdfLockState { lastDownloadAt: number | null }
+export const DEFAULT_PDF_LOCK: PdfLockState = { lastDownloadAt: null };
