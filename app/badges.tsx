@@ -169,10 +169,10 @@ export default function Badges() {
                 <Text variant="muted" style={{ textAlign: 'center', marginTop: 4, fontSize: 12 }}>
                   {Math.min(detail.progress(stats), detail.target)} / {detail.target}
                 </Text>
-                <View style={{ height: 8, backgroundColor: colors.blush, borderRadius: 8, marginTop: 10, overflow: 'hidden' }}>
+                <View style={{ height: 8, backgroundColor: palette.surfaceAlt, borderRadius: 8, marginTop: 10, overflow: 'hidden' }}>
                   <View style={{
                     width: `${Math.min(100, Math.round((detail.progress(stats) / detail.target) * 100))}%`,
-                    height: '100%', backgroundColor: colors.rose, borderRadius: 8,
+                    height: '100%', backgroundColor: palette.accent, borderRadius: 8,
                   }} />
                 </View>
                 <Button title="Close" variant="ghost" size="sm" onPress={() => setDetail(null)} style={{ marginTop: 16 }} />

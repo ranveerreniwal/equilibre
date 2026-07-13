@@ -33,7 +33,7 @@ export default function Values() {
     const res = await saveValues(body.trim());
     setBusy(false);
     if (!res.ok) return show(res.error, 'error');
-    show('Saved', 'success');
+    show(res.data.xpAwarded ? `Saved — +${XP.values} XP` : 'Saved', 'success');
   }
 
   return (

@@ -29,7 +29,7 @@ export interface TobaccoState {
 }
 export const DEFAULT_TOBACCO: TobaccoState = {
   quitDate: null, costPerDay: 150, bestStreakDays: 0, relapses: 0,
-  locations: ['Outside school', 'The café', 'Bus stop'],
+  locations: [],
 };
 
 export const ALCOHOL_KEY = 'eq_alcohol_v1';

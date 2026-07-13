@@ -437,10 +437,10 @@ export default function Mind() {
 
       <Pressable
         onPress={() => router.push('/support')}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFF0F4', borderWidth: 1, borderColor: colors.blushDeep, borderRadius: 16, padding: 14, marginTop: 14 }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 14, marginTop: 14 }}
       >
-        <Icon name="lifering" size={22} color={colors.roseDeep} strokeWidth={1.7} />
-        <Text style={{ flex: 1, fontSize: 12.5, color: colors.roseDeep, fontWeight: '600', lineHeight: 18 }}>
+        <Icon name="lifering" size={22} color={palette.danger} strokeWidth={1.7} />
+        <Text style={{ flex: 1, fontSize: 12.5, color: palette.danger, fontWeight: '600', lineHeight: 18 }}>
           Feeling overwhelmed? You're not alone — tap for helplines and trusted adults.
         </Text>
       </Pressable>

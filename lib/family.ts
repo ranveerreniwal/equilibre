@@ -32,6 +32,15 @@ export async function setParentalSettings(
   return !error;
 }
 
+// Excludes look-alike characters (0/O, 1/I/L) so a code read aloud or
+// copied by hand isn't ambiguous.
+const UNAMBIGUOUS_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function randomUnambiguousChars(len: number): string {
+  let out = '';
+  for (let i = 0; i < len; i++) out += UNAMBIGUOUS_CHARS[Math.floor(Math.random() * UNAMBIGUOUS_CHARS.length)];
+  return out;
+}
+
 // ---- Adult: generate a guardian code -------------------------------------
 export async function generateCode(childLabel: string): Promise<{ ok: true; code: string } | { ok: false; error: string }> {
   const { data: auth } = await supabase.auth.getUser();
@@ -40,7 +49,7 @@ export async function generateCode(childLabel: string): Promise<{ ok: true; code
 
   // Generate an EQ + 4-char code. Retry a couple of times on collision.
   for (let attempt = 0; attempt < 3; attempt++) {
-    const code = 'EQ' + Math.random().toString(36).slice(2, 6).toUpperCase();
+    const code = 'EQ' + randomUnambiguousChars(4);
     if (!/^EQ[A-Z0-9]{4,8}$/.test(code)) continue;
     const { error } = await supabase.from('guardian_codes').insert({
       code, guardian_id: id, child_label: childLabel || null,

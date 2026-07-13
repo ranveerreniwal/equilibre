@@ -213,7 +213,7 @@ export async function listJournal(): Promise<ActionResult<{ id: string; body: st
 // ----------------------------------------------------------------------------
 // Values / Why (single row upsert)
 // ----------------------------------------------------------------------------
-export async function saveValues(body: string): Promise<ActionResult> {
+export async function saveValues(body: string): Promise<ActionResult<{ xpAwarded: boolean }>> {
   try {
     const id = await uid();
     if (!id) return { ok: false, error: 'Not signed in.' };
@@ -223,8 +223,9 @@ export async function saveValues(body: string): Promise<ActionResult> {
       .from('values_statements')
       .upsert({ user_id: id, body, updated_at: new Date().toISOString() });
     if (error) return { ok: false, error: error.message };
-    if (!existing) await awardXp(XP.values, 'values'); // award once, on first save
-    return { ok: true, data: undefined };
+    const xpAwarded = !existing;
+    if (xpAwarded) await awardXp(XP.values, 'values'); // award once, on first save
+    return { ok: true, data: { xpAwarded } };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
   }

@@ -250,11 +250,11 @@ export default function Community() {
         return (
           <Card key={p.id}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
                 <Icon name={alias.icon} size={14} color={colors.roseDeep} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.roseDeep }}>{alias.name}</Text>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.roseDeep, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{alias.name}</Text>
               </View>
-              <Mini>{relativeTime(p.created_at)}</Mini>
+              <Mini style={{ flexShrink: 0, marginLeft: 8 }}>{relativeTime(p.created_at)}</Mini>
             </View>
             <Text style={{ fontSize: 13.5, lineHeight: 20, color: palette.text }}>{p.body}</Text>
 
@@ -283,9 +283,9 @@ export default function Community() {
                   return (
                     <View key={r.id} style={{ backgroundColor: colors.blush, borderRadius: 12, padding: 10, marginTop: 6 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.roseDeep }}>{ralias.name}</Text>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.roseDeep, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{ralias.name}</Text>
                         {profile && r.author_id === profile.id && (
-                          <Pressable onPress={() => confirmDeleteReply(p, r)} style={{ marginLeft: 'auto' }}>
+                          <Pressable onPress={() => confirmDeleteReply(p, r)} style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
                             <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Delete</Mini>
                           </Pressable>
                         )}

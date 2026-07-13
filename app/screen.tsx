@@ -85,10 +85,10 @@ export default function ScreenTimeScreen() {
     }
     try {
       await Location.getCurrentPositionAsync({});
-      setGpsStatus('Verified — nice, you went outside.');
+      setGpsStatus('Location captured — nice work on the mission.');
       doMission();
     } catch {
-      setGpsStatus('Could not get a location fix — try again outdoors.');
+      setGpsStatus('Could not get a location fix — check location services and try again.');
     }
   }
 
@@ -151,7 +151,7 @@ export default function ScreenTimeScreen() {
       <SectionLabel>Today's "Touch Grass" mission</SectionLabel>
       <Card>
         <CheckItem label={mission} done={missionDone} onToggle={doMission} />
-        <Button title="Verify with GPS (I went outside)" size="sm" onPress={gpsCheckIn} style={{ marginTop: 12 }} />
+        <Button title="Log a location check-in" size="sm" onPress={gpsCheckIn} style={{ marginTop: 12 }} />
         {!!gpsStatus && <Mini style={{ marginTop: 8 }}>{gpsStatus}</Mini>}
         <Button title="New mission" variant="ghost" size="sm" icon="dice" onPress={newMission} style={{ marginTop: 12 }} />
       </Card>

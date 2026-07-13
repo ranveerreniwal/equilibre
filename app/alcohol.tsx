@@ -126,10 +126,10 @@ export default function AlcoholScreen() {
 
       <Pressable
         onPress={() => router.push('/support')}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFF0F4', borderWidth: 1, borderColor: colors.blushDeep, borderRadius: 16, padding: 14 }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 14 }}
       >
-        <Icon name="chat" size={20} color={colors.roseDeep} strokeWidth={1.7} />
-        <Text style={{ flex: 1, fontSize: 12.5, color: colors.roseDeep, fontWeight: '600', lineHeight: 18 }}>
+        <Icon name="chat" size={20} color={palette.danger} strokeWidth={1.7} />
+        <Text style={{ flex: 1, fontSize: 12.5, color: palette.danger, fontWeight: '600', lineHeight: 18 }}>
           Struggling right now? Tap to reach a trusted contact or support line.
         </Text>
       </Pressable>
