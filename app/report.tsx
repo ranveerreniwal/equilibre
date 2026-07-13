@@ -139,7 +139,7 @@ export default function ReportScreen() {
               </View>
               <Mini>{a.pct}%</Mini>
             </View>
-            <View style={{ height: 6, backgroundColor: colors.blush, borderRadius: 6, overflow: 'hidden' }}>
+            <View style={{ height: 6, backgroundColor: palette.surfaceAlt, borderRadius: 6, overflow: 'hidden' }}>
               <View style={{ width: `${a.pct}%`, height: '100%', backgroundColor: a.color, borderRadius: 6 }} />
             </View>
           </View>

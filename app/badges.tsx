@@ -54,6 +54,9 @@ export default function Badges() {
       </Text>
 
       {prestige && (
+        // Deliberately always ink/gold, not palette-driven — a fixed
+        // "trophy case" moment, same "stays constant regardless of the
+        // toggle" intent as Card's dark variant.
         <View style={[styles.prestigeBanner, { backgroundColor: colors.ink, borderColor: colors.gold }]}>
           <Text style={{ fontSize: 26 }}>🌟</Text>
           <Text style={{ fontWeight: '800', fontSize: 16, color: colors.gold, marginTop: 4 }}>Mastery achieved</Text>

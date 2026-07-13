@@ -16,7 +16,7 @@ import { ScrollView, View, Image, Pressable, Alert, StyleSheet } from 'react-nat
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, Input, BackButton } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { colors } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
@@ -174,7 +174,7 @@ export default function LetterScreen() {
         Write to yourself. It stays sealed for 30 days.
       </Text>
 
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Card>
         <Input
           placeholder="Dear future me..."
           value={body}
@@ -203,10 +203,10 @@ export default function LetterScreen() {
           style={{ marginTop: 10 }}
         />
         <Button title="Seal letter" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
-      </View>
+      </Card>
 
       {letters.map((l) => (
-        <View key={l.id} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Card key={l.id}>
           {l.unlocked ? (
             <>
               <Text variant="label" style={{ color: palette.good, marginBottom: 6 }}>Unlocked</Text>
@@ -242,7 +242,7 @@ export default function LetterScreen() {
           <Text variant="muted" style={{ fontSize: 11, marginTop: 8 }}>
             Written {new Date(l.created_at).toLocaleDateString()}
           </Text>
-        </View>
+        </Card>
       ))}
 
     </ScrollView>
@@ -251,7 +251,6 @@ export default function LetterScreen() {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
   sealedWrap: { borderRadius: 10, overflow: 'hidden' },
   sealedVeil: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,

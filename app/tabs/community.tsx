@@ -240,7 +240,7 @@ export default function Community() {
           </Text>
         </View>
       ) : modBlocked ? (
-        <View style={[styles.banBanner, { backgroundColor: colors.roseDeep }]}>
+        <View style={[styles.banBanner, { backgroundColor: palette.danger }]}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>Posting paused</Text>
           <Text style={{ color: '#fff', fontSize: 12, marginTop: 4 }}>
             You can post again in {modFormatDuration(modBlockMs)}.

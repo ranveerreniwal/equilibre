@@ -181,11 +181,11 @@ export default function ProfileScreen() {
               onPress={() => setMode(t.mode)}
               style={{
                 paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
-                backgroundColor: active ? colors.rose : colors.blush,
+                backgroundColor: active ? palette.accent : palette.surfaceAlt,
                 opacity: owned ? 1 : 0.4,
               }}
             >
-              <Text style={{ fontSize: 12, fontWeight: '700', color: active ? '#fff' : colors.roseDeep }}>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: active ? palette.accentInk : palette.accent }}>
                 {t.label}{!owned ? ' 🔒' : ''}
               </Text>
             </Pressable>
@@ -203,7 +203,7 @@ export default function ProfileScreen() {
           <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 28, color: '#fff' }}>{xp.toLocaleString()}</Text>
           <Mini style={{ color: 'rgba(255,255,255,.6)' }}>XP · {toNext.toLocaleString()} to level {level + 1}</Mini>
         </View>
-        <View style={{ height: 8, backgroundColor: colors.blush, borderRadius: 8, width: '100%', marginTop: 8, overflow: 'hidden' }}>
+        <View style={{ height: 8, backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 8, width: '100%', marginTop: 8, overflow: 'hidden' }}>
           <View style={{ width: `${pct}%`, height: '100%', backgroundColor: colors.rose, borderRadius: 8 }} />
         </View>
       </Card>

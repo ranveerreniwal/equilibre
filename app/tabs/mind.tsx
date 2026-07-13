@@ -262,15 +262,15 @@ export default function Mind() {
             // filled hue instead of one flat outline color, matching
             // ORIGINAL.html's .moods.mood-custom palette.
             const customColor = MOOD_CUSTOM_COLORS[i];
-            const iconColor = sel ? '#fff' : customMoodIcons ? customColor : palette.textMuted;
+            const iconColor = sel ? palette.accentInk : customMoodIcons ? customColor : palette.textMuted;
             return (
               <Pressable
                 key={m.label}
                 onPress={() => pickMood(i)}
                 style={{
                   width: 52, height: 52, borderRadius: 26,
-                  backgroundColor: sel ? colors.rose : palette.surface,
-                  borderWidth: 1.5, borderColor: sel ? colors.rose : palette.border,
+                  backgroundColor: sel ? palette.accent : palette.surface,
+                  borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
                   alignItems: 'center', justifyContent: 'center',
                 }}
               >
@@ -321,7 +321,7 @@ export default function Mind() {
                 key={i}
                 style={{
                   width: i === groundStep ? 18 : 6, height: 6, borderRadius: 3,
-                  backgroundColor: i === groundStep ? colors.rose : colors.blushDeep,
+                  backgroundColor: i === groundStep ? palette.accent : palette.border,
                 }}
               />
             ))}
@@ -364,12 +364,12 @@ export default function Mind() {
                 style={{
                   flexDirection: 'row', alignItems: 'center', gap: 6,
                   paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
-                  backgroundColor: active ? colors.rose : colors.blush,
+                  backgroundColor: active ? palette.accent : palette.surfaceAlt,
                   opacity: locked ? 0.6 : 1,
                 }}
               >
-                <Icon name={locked ? 'lock' : active ? 'pause' : 'play'} size={13} color={active ? '#fff' : colors.roseDeep} />
-                <Text style={{ color: active ? '#fff' : colors.roseDeep, fontWeight: '700', fontSize: 12 }}>{t.label}</Text>
+                <Icon name={locked ? 'lock' : active ? 'pause' : 'play'} size={13} color={active ? palette.accentInk : palette.accent} />
+                <Text style={{ color: active ? palette.accentInk : palette.accent, fontWeight: '700', fontSize: 12 }}>{t.label}</Text>
               </Pressable>
             );
           })}

@@ -15,7 +15,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, View, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, Input, BackButton, Mini } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
 import { colors, typography } from '../lib/theme';
 import { searchQuotes, quoteOfTheDay, QUOTE_CATEGORIES, Quote } from '../lib/quotes';
 import { useLocalState } from '../lib/localStore';
@@ -65,15 +65,15 @@ export default function Quotes() {
       <Text variant="muted" style={{ marginBottom: 16 }}>Search by words or by who said them.</Text>
 
       {/* Quote of the day */}
-      <View style={[styles.card, { backgroundColor: palette.accent }]}>
+      <Card style={{ backgroundColor: palette.accent, borderWidth: 0 }}>
         <Text style={{ color: palette.accentInk, fontFamily: typography.serif, fontStyle: 'italic', fontSize: 18, lineHeight: 25 }}>
           "{daily.text}"
         </Text>
         <Text style={{ color: palette.accentInk, fontFamily: typography.mono, fontWeight: '700', marginTop: 10 }}>— {daily.author}</Text>
-      </View>
+      </Card>
 
       {/* Write your own affirmation */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Card>
         <Text variant="label" style={{ marginBottom: 8 }}>Write your own affirmation</Text>
         <Input
           placeholder="Something true you need to hear today..."
@@ -83,14 +83,14 @@ export default function Quotes() {
           style={{ height: 60, textAlignVertical: 'top' }}
         />
         <Button title="Set as today's affirmation" size="sm" onPress={saveOwnAffirmation} style={{ marginTop: 10 }} />
-      </View>
+      </Card>
 
       {/* Your own saved affirmations — distinct from the built-in library below */}
       {myAffirmations.length > 0 && (
         <>
           <Text variant="label" style={{ marginTop: 4, marginBottom: 10 }}>Your affirmations</Text>
           {myAffirmations.map((a) => (
-            <View key={a.id} style={[styles.card, { backgroundColor: palette.surfaceAlt, borderColor: palette.accent }]}>
+            <Card key={a.id} variant="tint" style={{ borderColor: palette.accent }}>
               <Text style={{ color: palette.text, fontFamily: typography.serif, fontStyle: 'italic', fontSize: 15, lineHeight: 21 }}>
                 "{a.text}"
               </Text>
@@ -101,7 +101,7 @@ export default function Quotes() {
                 </Pressable>
               </View>
               <Button title="Set as today's affirmation" variant="ghost" size="sm" onPress={() => setAsAffirmation(a.text, a.author)} style={{ marginTop: 10 }} />
-            </View>
+            </Card>
           ))}
         </>
       )}
@@ -135,13 +135,13 @@ export default function Quotes() {
       </Text>
 
       {results.map((quote: Quote) => (
-        <View key={quote.id} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Card key={quote.id}>
           <Text style={{ color: palette.text, fontFamily: typography.serif, fontStyle: 'italic', fontSize: 15, lineHeight: 21 }}>
             "{quote.text}"
           </Text>
           <Mini style={{ marginTop: 8, color: colors.roseDeep, fontWeight: '700' }}>— {quote.author}</Mini>
           <Button title="Set as today's affirmation" variant="ghost" size="sm" onPress={() => setAsAffirmation(quote.text, quote.author)} style={{ marginTop: 10 }} />
-        </View>
+        </Card>
       ))}
 
     </ScrollView>
@@ -150,5 +150,4 @@ export default function Quotes() {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
 });

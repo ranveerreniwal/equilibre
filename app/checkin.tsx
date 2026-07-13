@@ -11,7 +11,7 @@ import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, Input, ErrorText, BackButton } from '../lib/ui';
+import { Text, Card, Button, Input, ErrorText, BackButton } from '../lib/ui';
 import { useFeedback } from '../lib/useFeedback';
 import { saveCheckin, XP } from '../lib/actions';
 
@@ -50,7 +50,7 @@ export default function Checkin() {
       <Text variant="muted" style={{ marginBottom: 20 }}>A quick pulse on your day.</Text>
 
       {/* Mood slider */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Card>
         <Text variant="label">How's your mood right now?</Text>
         <Text style={{ fontSize: 32, fontWeight: '800', color: palette.accent, textAlign: 'center', marginVertical: 8 }}>
           {mood}<Text style={{ fontSize: 16, color: palette.textMuted }}> / 10</Text>
@@ -65,10 +65,10 @@ export default function Checkin() {
           maximumTrackTintColor={palette.border}
           thumbTintColor={palette.accent}
         />
-      </View>
+      </Card>
 
       {/* Goal picker */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Card>
         <Text variant="label" style={{ marginBottom: 10 }}>One goal for today</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {GOALS.map((g) => {
@@ -91,10 +91,10 @@ export default function Checkin() {
             );
           })}
         </View>
-      </View>
+      </Card>
 
       {/* Reflection */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Card>
         <Text variant="label" style={{ marginBottom: 8 }}>One sentence</Text>
         <Input
           placeholder="Today I feel..."
@@ -103,7 +103,7 @@ export default function Checkin() {
           multiline
           style={{ height: 70, textAlignVertical: 'top' }}
         />
-      </View>
+      </Card>
 
       <ErrorText>{error}</ErrorText>
       <Button title="Save check-in" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
@@ -113,5 +113,4 @@ export default function Checkin() {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
 });

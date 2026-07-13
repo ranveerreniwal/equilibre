@@ -278,6 +278,9 @@ export default function Home() {
           <Mini style={{ marginTop: 2 }}>{formatWeekday()}</Mini>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+          {/* Deliberately always blush/roseDeep, not palette-driven — a fixed
+              brand-pink streak mark (like a flame), same "stays constant
+              regardless of the toggle" intent as Card's dark variant. */}
           <Pressable
             onPress={() => router.push('/report')}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.blush, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}

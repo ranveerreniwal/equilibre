@@ -18,7 +18,7 @@ import { ScrollView, View, StyleSheet, Switch, Pressable, Platform } from 'react
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, Input, BackButton } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton } from '../lib/ui';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useProfile } from '../lib/useProfile';
@@ -128,7 +128,7 @@ function AdultDashboard() {
       </Text>
 
       {/* Generate code */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Card>
         <Text variant="label" style={{ marginBottom: 8 }}>Generate a guardian code</Text>
         <Input placeholder="Nickname (e.g. Sam)" value={label} onChangeText={setLabel} />
         <Button title="Generate code" onPress={gen} style={{ marginTop: 8 }} />
@@ -140,14 +140,14 @@ function AdultDashboard() {
             </Text>
           </View>
         )}
-      </View>
+      </Card>
 
       {/* Connected accounts */}
       <Text variant="label" style={{ marginTop: 8, marginBottom: 10 }}>Connected accounts</Text>
       {deps.length === 0 ? (
         <Text variant="muted">No one is linked yet. Generate a code to invite someone.</Text>
       ) : deps.map((d) => (
-        <View key={d.linkId} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Card key={d.linkId}>
           <Text style={{ fontWeight: '700', color: palette.text }}>{d.displayName}</Text>
           <Text variant="muted" style={{ fontSize: 12, marginTop: 4 }}>
             {d.shareStreak ? `Streak: ${d.streak ?? '—'} · ` : ''}
@@ -193,7 +193,7 @@ function AdultDashboard() {
               />
             </View>
           </View>
-        </View>
+        </Card>
       ))}
     </>
   );
@@ -250,18 +250,18 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
 
   if (linkMode === 'independent') {
     return (
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border, marginTop: 12 }]}>
+      <Card style={{ marginTop: 12 }}>
         <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 6 }}>Private account</Text>
         <Text variant="muted">
           Your account is completely private. No guardian is linked, and no one can see your data.
         </Text>
-      </View>
+      </Card>
     );
   }
 
   if (!link) {
     return (
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border, marginTop: 12 }]}>
+      <Card style={{ marginTop: 12 }}>
         <Feedback />
         <Text variant="muted" style={{ marginBottom: 12 }}>
           No guardian is linked yet — if your code didn't work the first time, try again below.
@@ -274,17 +274,17 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
           maxLength={10}
         />
         <Button title="Link with this code" onPress={retryLink} loading={retrying} style={{ marginTop: 10 }} />
-      </View>
+      </Card>
     );
   }
 
   return (
     <>
       <Feedback />
-      <View style={[styles.card, { backgroundColor: palette.surfaceAlt, borderColor: palette.accent, marginTop: 12 }]}>
+      <Card variant="tint" style={{ borderColor: palette.accent, marginTop: 12 }}>
         <Text variant="label">Your guardian</Text>
         <Text style={{ fontSize: 18, fontWeight: '700', color: palette.text, marginTop: 4 }}>{link.guardianName}</Text>
-      </View>
+      </Card>
 
       <Text variant="label" style={{ marginTop: 8, marginBottom: 10 }}>What you share</Text>
       <Text variant="muted" style={{ marginBottom: 12, fontSize: 12 }}>
@@ -298,7 +298,7 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
       {(link.screenGoalMinutes || link.bedtime || link.requireDeepFocusDaily) && (
         <>
           <Text variant="label" style={{ marginTop: 16, marginBottom: 10 }}>Set by your guardian</Text>
-          <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          <Card>
             {link.screenGoalMinutes != null && (
               <Text style={{ fontSize: 13, color: palette.text, marginBottom: 4 }}>Screen-time goal: {link.screenGoalMinutes} min/day</Text>
             )}
@@ -308,7 +308,7 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
             {link.requireDeepFocusDaily && (
               <Text style={{ fontSize: 13, color: palette.text }}>Deep Focus is required once a day</Text>
             )}
-          </View>
+          </Card>
         </>
       )}
     </>
@@ -320,7 +320,7 @@ function ConsentRow({ label, desc, value, onChange }: {
 }) {
   const { palette } = useTheme();
   return (
-    <View style={[styles.row, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+    <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '700', color: palette.text }}>{label}</Text>
         <Text variant="muted" style={{ fontSize: 12 }}>{desc}</Text>
@@ -331,12 +331,10 @@ function ConsentRow({ label, desc, value, onChange }: {
         trackColor={{ true: palette.accent, false: palette.border }}
         thumbColor={Platform.OS === 'android' ? palette.surface : undefined}
       />
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 10 },
 });

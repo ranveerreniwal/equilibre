@@ -293,7 +293,7 @@ export function Tile({
       </View>
       <RNText style={{ fontSize: 14, fontWeight: '700', color: palette.text, marginTop: 8 }}>{name}</RNText>
       <Mini style={{ marginTop: 2 }}>{sub}</Mini>
-      <View style={styles.tbar}>
+      <View style={[styles.tbar, { backgroundColor: palette.surfaceAlt }]}>
         <View style={[styles.tbarFill, { width: `${Math.max(0, Math.min(100, progress))}%` }]} />
       </View>
     </Pressable>
@@ -319,13 +319,14 @@ export function Pill({
   disabled?: boolean;
   onPress?: () => void;
 }) {
-  const fg = active ? '#fff' : colors.roseDeep;
+  const { palette } = useTheme();
+  const fg = active ? palette.accentInk : palette.accent;
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
       style={({ pressed }) => [
         styles.pill,
-        { backgroundColor: active ? colors.rose : colors.blush },
+        { backgroundColor: active ? palette.accent : palette.surfaceAlt },
         (locked || disabled) && { opacity: locked ? 0.55 : 0.4 },
         pressed && !disabled && { transform: [{ scale: 0.94 }] },
       ]}
@@ -360,6 +361,7 @@ export function CheckItem({
     <View style={[styles.checkItem, { borderBottomColor: palette.border }]}>
       <Pressable
         onPress={onToggle}
+        hitSlop={9}
         style={[
           styles.checkBox,
           { borderColor: colors.pink },

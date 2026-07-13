@@ -12,7 +12,7 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, View, StyleSheet, Linking, Pressable } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, Input, BackButton } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton } from '../lib/ui';
 import { useFeedback } from '../lib/useFeedback';
 import { saveJournal, listJournal, XP } from '../lib/actions';
 import { apiGet } from '../lib/api';
@@ -70,7 +70,7 @@ export default function Journal() {
 
       {/* Crisis care card — gentle, dismissible, never blocking */}
       {showCrisis && (
-        <View style={[styles.card, { backgroundColor: palette.surfaceAlt, borderColor: palette.accent }]}>
+        <Card variant="tint" style={{ borderColor: palette.accent }}>
           <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 8 }}>
             You deserve support right now 💗
           </Text>
@@ -92,11 +92,11 @@ export default function Journal() {
             </Pressable>
           ))}
           <Button title="Dismiss" variant="ghost" onPress={() => setShowCrisis(false)} style={{ marginTop: 8 }} />
-        </View>
+        </Card>
       )}
 
       {/* Today's adaptive prompt */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Card>
         <Text variant="label" style={{ marginBottom: 6 }}>Today's prompt</Text>
         <Text style={{ color: palette.text, fontStyle: 'italic', marginBottom: 12 }}>{prompt}</Text>
         <Input
@@ -107,15 +107,15 @@ export default function Journal() {
           style={{ height: 140, textAlignVertical: 'top' }}
         />
         <Button title="Save entry" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
-      </View>
+      </Card>
 
       {entries.map((e) => (
-        <View key={e.id} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <Card key={e.id}>
           <Text style={{ color: palette.text, lineHeight: 20 }} numberOfLines={4}>{e.body}</Text>
           <Text variant="muted" style={{ fontSize: 11, marginTop: 6 }}>
             {new Date(e.created_at).toLocaleDateString()}
           </Text>
-        </View>
+        </Card>
       ))}
     </ScrollView>
   );
@@ -123,5 +123,4 @@ export default function Journal() {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
 });

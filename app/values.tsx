@@ -11,7 +11,7 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, View, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, Input, BackButton } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton } from '../lib/ui';
 import { useFeedback } from '../lib/useFeedback';
 import { saveValues, getValues, XP } from '../lib/actions';
 
@@ -47,7 +47,7 @@ export default function Values() {
         What matters to you, and why? We'll gently bring this back when things get hard.
       </Text>
 
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Card>
         <Input
           placeholder="I want to feel calmer and more present because..."
           value={body}
@@ -56,7 +56,7 @@ export default function Values() {
           style={{ height: 160, textAlignVertical: 'top' }}
           editable={loaded}
         />
-      </View>
+      </Card>
 
       <Button title="Save" onPress={submit} loading={busy} />
     </ScrollView>
@@ -65,5 +65,4 @@ export default function Values() {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
 });
