@@ -12,6 +12,7 @@ import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton } fro
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
+import { usePrompt } from '../lib/usePrompt';
 import { useLocalState, todayKey } from '../lib/localStore';
 import { ALCOHOL_KEY, DEFAULT_ALCOHOL } from '../lib/trackers';
 
@@ -31,6 +32,7 @@ export default function AlcoholScreen() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
   const [alcohol, setAlcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
 
   const week = last7Days();
@@ -43,6 +45,19 @@ export default function AlcoholScreen() {
     const key = todayKey();
     setAlcohol((prev) => ({ ...prev, weekLog: { ...prev.weekLog, [key]: outcome } }));
     show(outcome === 'free' ? 'Logged drink-free day' : 'Logged — thanks for being honest', 'success');
+  }
+
+  function editAssumptions() {
+    prompt('Cost per drink (₹)', 'What "saved" is based on.', (text) => {
+      const value = parseFloat(text ?? '');
+      if (!Number.isFinite(value) || value < 0) return show('Enter a valid amount', 'error');
+      setAlcohol((prev) => ({ ...prev, costPerDrink: value }));
+      prompt('Calories per drink', 'What "cals avoided" is based on.', (calsText) => {
+        const cals = parseFloat(calsText ?? '');
+        if (!Number.isFinite(cals) || cals < 0) return show('Enter a valid amount', 'error');
+        setAlcohol((prev) => ({ ...prev, calsPerDrink: cals }));
+      }, 'plain-text', String(alcohol.calsPerDrink), 'number-pad');
+    }, 'plain-text', String(alcohol.costPerDrink), 'number-pad');
   }
 
   // Real stakes at the moment of the decision — matches Tobacco's existing
@@ -61,6 +76,7 @@ export default function AlcoholScreen() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Prompt />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <View style={[styles.catLogo, { backgroundColor: colors.catAlcohol }]}>
@@ -69,10 +85,15 @@ export default function AlcoholScreen() {
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Alcohol</Text>
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
         <StatBox label="Saved" value={`₹${moneySaved.toLocaleString()}`} />
         <StatBox label="Cals avoided" value={calsAvoided.toLocaleString()} />
       </View>
+      <Pressable onPress={editAssumptions}>
+        <Mini style={{ textAlign: 'center', marginBottom: 14 }}>
+          Based on ₹{alcohol.costPerDrink}/drink, {alcohol.calsPerDrink} cal/drink — tap to edit
+        </Mini>
+      </Pressable>
 
       <Card>
         <Mini style={{ marginBottom: 10 }}>

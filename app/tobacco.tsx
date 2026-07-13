@@ -5,7 +5,7 @@
 // ============================================================================
 
 import React, { useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Alert, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Alert, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButton } from '../lib/ui';
@@ -79,6 +79,14 @@ export default function TobaccoScreen() {
     });
   }
 
+  function editCostPerDay() {
+    prompt('Cost per day', 'What you used to spend per day, in ₹ — this is what "money saved" is based on.', (text) => {
+      const value = parseFloat(text ?? '');
+      if (!Number.isFinite(value) || value < 0) return show('Enter a valid amount', 'error');
+      setTobacco((prev) => ({ ...prev, costPerDay: value }));
+    }, 'plain-text', String(tobacco.costPerDay), 'number-pad');
+  }
+
   // ---- Beat the craving: 5-minute supportive countdown ----
   const [cravingOpen, setCravingOpen] = useState(false);
   const [cravingSeconds, setCravingSeconds] = useState(300);
@@ -117,7 +125,11 @@ export default function TobaccoScreen() {
         <View style={{ marginTop: 4 }}>
           <BigNum value={days} unit="days" color="#fff" />
         </View>
-        <Mini style={{ color: 'rgba(255,255,255,.6)', marginTop: 4 }}>₹{money.toLocaleString()} saved · lungs recovering</Mini>
+        <Pressable onPress={editCostPerDay}>
+          <Mini style={{ color: 'rgba(255,255,255,.6)', marginTop: 4 }}>
+            ₹{money.toLocaleString()} saved · lungs recovering · edit ₹{tobacco.costPerDay}/day
+          </Mini>
+        </Pressable>
       </Card>
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
