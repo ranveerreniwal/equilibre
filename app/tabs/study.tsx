@@ -21,6 +21,7 @@ import { usePrompt } from '../../lib/usePrompt';
 import { useLocalState, todayKey } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
+import { awardStudyXp, XP } from '../../lib/actions';
 import { Fox, FoxHandle, FoxTrick, FOX_TRICKS } from '../../lib/petSystem/Fox';
 import { moodForActivity, MOOD_LABEL } from '../../lib/petSystem/moodEngine';
 import { levelForXp } from '../../lib/xp';
@@ -104,7 +105,11 @@ export default function Study() {
               setCyclesCompleted(round);
               const isLongBreak = round % ROUNDS_PER_LONG_BREAK === 0;
               setPomodoroPhase(isLongBreak ? 'longBreak' : 'break');
-              show(isLongBreak ? "Work session done — long break time" : 'Work session done — break time', 'success');
+              awardStudyXp('study_pomodoro').then((res) => {
+                show(res.ok
+                  ? (isLongBreak ? `Work session done — +${XP.study_pomodoro} XP, long break time` : `Work session done — +${XP.study_pomodoro} XP, break time`)
+                  : (isLongBreak ? 'Work session done — long break time' : 'Work session done — break time'), 'success');
+              });
               return (isLongBreak ? longBreakMins : breakMins) * 60;
             }
             setPomodoroPhase('work');
@@ -182,7 +187,9 @@ export default function Study() {
             if (lockTickRef.current) clearInterval(lockTickRef.current);
             setLockOpen(false);
             setStudy((prev) => ({ ...prev, focusSessionsCount: prev.focusSessionsCount + 1 }));
-            show('Deep Focus complete', 'success');
+            awardStudyXp('study_deep_focus').then((res) => {
+              show(res.ok ? `Deep Focus complete — +${XP.study_deep_focus} XP` : 'Deep Focus complete', 'success');
+            });
             return 0;
           }
           return s - 1;
@@ -330,8 +337,20 @@ export default function Study() {
   }
 
   function completeGoal(id: string, photoUri: string | undefined) {
-    setStudy((prev) => ({ ...prev, goals: prev.goals.map((g) => (g.id === id ? { ...g, done: true, photoUri } : g)) }));
-    show(photoUri ? 'Photo attached — not AI-verified, just for you' : 'Marked done', 'success');
+    const goal = study.goals.find((g) => g.id === id);
+    const firstTime = !!goal && !goal.xpAwarded;
+    setStudy((prev) => ({
+      ...prev,
+      goals: prev.goals.map((g) => (g.id === id ? { ...g, done: true, photoUri, xpAwarded: g.xpAwarded || firstTime } : g)),
+    }));
+    const base = photoUri ? 'Photo attached — not AI-verified, just for you' : 'Marked done';
+    if (firstTime) {
+      awardStudyXp('study_goal').then((res) => {
+        show(res.ok ? `${base} — +${XP.study_goal} XP` : base, 'success');
+      });
+    } else {
+      show(base, 'success');
+    }
   }
   function deleteGoal(id: string) {
     setStudy((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }));

@@ -22,6 +22,9 @@ export const XP = {
   values: 15,
   letter: 25,
   community_post: 20,
+  study_pomodoro: 15,
+  study_deep_focus: 25,
+  study_goal: 10,
 } as const;
 
 export type ActionResult<T = void> =
@@ -50,6 +53,18 @@ export async function sealLetterXp(): Promise<ActionResult> {
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Could not award XP for this letter.' };
+  }
+}
+
+// Study's three real-activity moments (Pomodoro round, Deep Focus session,
+// goal completion) are local-tracker state, not server rows — so unlike
+// every other action here there's nothing else to insert, just the XP grant.
+export async function awardStudyXp(reason: 'study_pomodoro' | 'study_deep_focus' | 'study_goal'): Promise<ActionResult> {
+  try {
+    await awardXp(XP[reason], reason);
+    return { ok: true, data: undefined };
+  } catch (e: any) {
+    return { ok: false, error: e?.message ?? 'Could not award XP.' };
   }
 }
 
