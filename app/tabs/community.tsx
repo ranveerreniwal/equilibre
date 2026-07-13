@@ -22,7 +22,7 @@ import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { usePrompt } from '../../lib/usePrompt';
 import { useProfile } from '../../lib/useProfile';
-import { listFeed, createPost, createReply, deletePost, deleteReply, toggleLike, PostRow, ReplyRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
+import { listFeed, createPost, createReply, deletePost, deleteReply, reportContent, toggleLike, PostRow, ReplyRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
 import { moderateText, getModState, recordStrike, modBlockedRemainingMs, modFormatDuration } from '../../lib/moderation';
 
 const PSEUDONYMS: { name: string; icon: IconName }[] = [
@@ -201,6 +201,30 @@ export default function Community() {
     ]);
   }
 
+  function reportPost(post: PostRow) {
+    Alert.alert('Report this post?', 'Flags it for review — nothing happens to it immediately, and the poster isn\'t notified.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Report', style: 'destructive', onPress: async () => {
+          const res = await reportContent('post', post.id);
+          show(res.ok ? 'Reported — thanks for flagging it' : res.error, res.ok ? 'success' : 'error');
+        },
+      },
+    ]);
+  }
+
+  function reportReply(reply: ReplyRow) {
+    Alert.alert('Report this reply?', 'Flags it for review — nothing happens to it immediately, and the poster isn\'t notified.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Report', style: 'destructive', onPress: async () => {
+          const res = await reportContent('reply', reply.id);
+          show(res.ok ? 'Reported — thanks for flagging it' : res.error, res.ok ? 'success' : 'error');
+        },
+      },
+    ]);
+  }
+
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
@@ -269,9 +293,13 @@ export default function Community() {
                   <Mini>Reply</Mini>
                 </Pressable>
               )}
-              {profile && p.author_id === profile.id && (
+              {profile && p.author_id === profile.id ? (
                 <Pressable onPress={() => confirmDeletePost(p)} style={{ marginLeft: 'auto' }}>
                   <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Delete</Mini>
+                </Pressable>
+              ) : (
+                <Pressable onPress={() => reportPost(p)} style={{ marginLeft: 'auto' }}>
+                  <Mini>Report</Mini>
                 </Pressable>
               )}
             </View>
@@ -284,9 +312,13 @@ export default function Community() {
                     <View key={r.id} style={{ backgroundColor: colors.blush, borderRadius: 12, padding: 10, marginTop: 6 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                         <Text style={{ fontSize: 11, fontWeight: '700', color: colors.roseDeep, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{ralias.name}</Text>
-                        {profile && r.author_id === profile.id && (
+                        {profile && r.author_id === profile.id ? (
                           <Pressable onPress={() => confirmDeleteReply(p, r)} style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
                             <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Delete</Mini>
+                          </Pressable>
+                        ) : (
+                          <Pressable onPress={() => reportReply(r)} style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
+                            <Mini>Report</Mini>
                           </Pressable>
                         )}
                       </View>

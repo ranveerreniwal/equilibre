@@ -393,6 +393,21 @@ export async function deleteReply(replyId: string): Promise<ActionResult> {
   }
 }
 
+// Writes a real, human-reviewable report row (migration 0029) — server
+// checks the target actually exists and dedupes per reporter/target, so
+// this can't be spammed against the same post/reply.
+export async function reportContent(
+  targetType: 'post' | 'reply',
+  targetId: string,
+  reason?: string,
+): Promise<ActionResult> {
+  const { error } = await supabase.rpc('report_content', {
+    p_target_type: targetType, p_target_id: targetId, p_reason: reason ?? null,
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: undefined };
+}
+
 // ----------------------------------------------------------------------------
 // Community display alias — a real, user-chosen anonymous name (migration
 // 0011). community_alias_for() is a narrow SECURITY DEFINER function that
