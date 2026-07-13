@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/report.tsx — Weekly report (ORIGINAL.html #s-report). Overall
+// app/report.tsx — Weekly report (ORIGINAL.html #s-report). Overall
 // balance %, progress by area, this week's activity, an insight, PDF export
 // (lib/pdf.ts). Rebuilds from real data every Monday — no manual reset.
 // ============================================================================
@@ -7,20 +7,20 @@
 import React, { useCallback, useState } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, Mini, Button, BackButton, SectionLabel, CheckItem } from '../../lib/ui';
-import { Icon } from '../../lib/icons';
-import { colors, typography } from '../../lib/theme';
-import { useFeedback } from '../../lib/useFeedback';
-import { useProfile } from '../../lib/useProfile';
-import { useLocalState } from '../../lib/localStore';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Card, Mini, Button, BackButton, SectionLabel, CheckItem } from '../lib/ui';
+import { Icon } from '../lib/icons';
+import { colors, typography } from '../lib/theme';
+import { useFeedback } from '../lib/useFeedback';
+import { useProfile } from '../lib/useProfile';
+import { useLocalState } from '../lib/localStore';
 import {
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
   STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN,
   PDF_PREFS_KEY, DEFAULT_PDF_PREFS,
-} from '../../lib/trackers';
-import { exportWeeklyPdf, getPdfLockRemainingMs, formatLockRemaining } from '../../lib/pdf';
-import { apiGet } from '../../lib/api';
+} from '../lib/trackers';
+import { exportWeeklyPdf, getPdfLockRemainingMs, formatLockRemaining } from '../lib/pdf';
+import { apiGet } from '../lib/api';
 
 const ALL_AREA_KEYS = ['tobacco', 'alcohol', 'mind', 'study', 'screen'];
 

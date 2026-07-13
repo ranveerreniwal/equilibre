@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/wins.tsx — the Wins Jar.
+// app/wins.tsx — the Wins Jar.
 // ----------------------------------------------------------------------------
 // Log small wins; each drops a token into a visual jar that fills as wins
 // accumulate. Below the jar, a list of recent wins. Adding a win awards XP.
@@ -9,10 +9,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input, BackButton } from '../../lib/ui';
-import { useFeedback } from '../../lib/useFeedback';
-import { addWin, listWins, XP } from '../../lib/actions';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, Input, BackButton } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { addWin, listWins, XP } from '../lib/actions';
 
 interface Win { id: string; text: string; created_at: string; }
 

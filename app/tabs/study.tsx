@@ -27,6 +27,7 @@ import { levelForXp } from '../../lib/xp';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
 
 const TIMER_PRESETS = [25, 45, 60, 90];
+const BREAK_PRESETS = [5, 10, 15];
 const LOCK_PRESETS = [30, 60, 120];
 
 // XP-tier energy (ORIGINAL.html): the Study pet's energy comes from total XP,
@@ -84,8 +85,11 @@ export default function Study() {
   const petName = study.petNames?.[species] ?? PET_SPECIES.find((s) => s.key === species)?.label ?? 'Buddy';
   const petRef = useRef<AnimatedPetHandle>(null);
 
-  // ---- focus timer ----
+  // ---- study method 1: Pomodoro timer (work/break auto-cycling) ----
   const [timerMins, setTimerMins] = useState(25);
+  const [breakMins, setBreakMins] = useState(5);
+  const [pomodoroPhase, setPomodoroPhase] = useState<'work' | 'break'>('work');
+  const [cyclesCompleted, setCyclesCompleted] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -96,31 +100,53 @@ export default function Study() {
         setSecondsLeft((s) => {
           if (s <= 1) {
             if (tickRef.current) clearInterval(tickRef.current);
-            setRunning(false);
-            setStudy((prev) => ({ ...prev, focusMinutesToday: prev.focusMinutesToday + timerMins, focusSessionsCount: prev.focusSessionsCount + 1 }));
-            show('Focus session complete', 'success');
-            return 0;
+            if (pomodoroPhase === 'work') {
+              setStudy((prev) => ({ ...prev, focusMinutesToday: prev.focusMinutesToday + timerMins, focusSessionsCount: prev.focusSessionsCount + 1 }));
+              setCyclesCompleted((c) => c + 1);
+              setPomodoroPhase('break');
+              show('Work session done — break time', 'success');
+              return breakMins * 60;
+            }
+            setPomodoroPhase('work');
+            show('Break over — back to focus', 'success');
+            return timerMins * 60;
           }
           return s - 1;
         });
       }, 1000);
     }
     return () => { if (tickRef.current) clearInterval(tickRef.current); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [running]);
+  }, [running, pomodoroPhase, timerMins, breakMins]);
 
   function pickTimer(mins: number) {
     setTimerMins(mins);
+    setPomodoroPhase('work');
     setSecondsLeft(mins * 60);
     setRunning(false);
   }
+  function pickBreak(mins: number) {
+    setBreakMins(mins);
+    if (pomodoroPhase === 'break') setSecondsLeft(mins * 60);
+  }
   function toggleTimer() { setRunning((r) => !r); }
-  function resetTimer() { setRunning(false); setSecondsLeft(timerMins * 60); }
+  function resetTimer() {
+    setRunning(false);
+    setPomodoroPhase('work');
+    setCyclesCompleted(0);
+    setSecondsLeft(timerMins * 60);
+  }
   function pickCustomTimer() {
-    Alert.prompt?.('Custom length', 'e.g. "1h 30m", "90", or "2:15"', (text) => {
+    Alert.prompt?.('Custom work length', 'e.g. "1h 30m", "90", or "2:15"', (text) => {
       const mins = parseCustomDuration(text ?? '');
       if (!mins || mins <= 0) return show('Could not read that duration', 'error');
       pickTimer(mins);
+    });
+  }
+  function pickCustomBreak() {
+    Alert.prompt?.('Custom break length', 'e.g. "10", or "2:15"', (text) => {
+      const mins = parseCustomDuration(text ?? '');
+      if (!mins || mins <= 0) return show('Could not read that duration', 'error');
+      pickBreak(mins);
     });
   }
 
@@ -363,7 +389,7 @@ export default function Study() {
         <AnimatedPet ref={petRef} anim={ENERGY_ANIM[energy]} mood={ENERGY_MOOD[energy]} accessories={[]} species={species} size={110} />
         <Pressable onPress={renamePet} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
           <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text }}>{petName}</Text>
-          <Icon name="pencil" size={14} color={colors.mauveSoft} />
+          <Icon name="pencil" size={14} color={palette.textMuted} />
         </Pressable>
         <Mini style={{ marginTop: 2 }}>Level {petLevel} · {ENERGY_LABEL[energy]} · fed by your XP</Mini>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
@@ -393,19 +419,34 @@ export default function Study() {
       </Card>
 
       <Card>
-        <Mini style={{ textAlign: 'center' }}>Focus timer</Mini>
+        <Mini style={{ textAlign: 'center' }}>Study method 1 · Pomodoro timer</Mini>
         <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: palette.text }}>{fmtClock(secondsLeft)}</Text>
-          <Mini style={{ marginTop: 2, textTransform: 'uppercase', letterSpacing: 1 }}>{running ? 'Focusing…' : 'Pick a length below'}</Mini>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: pomodoroPhase === 'break' ? colors.good : palette.text }}>
+            {fmtClock(secondsLeft)}
+          </Text>
+          <Mini style={{ marginTop: 2, textTransform: 'uppercase', letterSpacing: 1 }}>
+            {pomodoroPhase === 'break'
+              ? (running ? 'Break — relax' : 'Break paused')
+              : (running ? 'Focusing…' : 'Pick a length below')}
+            {cyclesCompleted > 0 ? ` · Round ${cyclesCompleted + 1}` : ''}
+          </Mini>
         </View>
+        <Mini style={{ marginBottom: 4 }}>Work length</Mini>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
           {TIMER_PRESETS.map((m) => (
             <Pill key={m} label={`${m} min`} active={timerMins === m} onPress={() => pickTimer(m)} />
           ))}
           <Pill label="Custom" active={!TIMER_PRESETS.includes(timerMins)} onPress={pickCustomTimer} />
         </View>
-        <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
-          <Button title={running ? 'Pause' : 'Start focus'} size="sm" onPress={toggleTimer} style={{ flex: 1 }} />
+        <Mini style={{ marginTop: 10, marginBottom: 4 }}>Break length</Mini>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+          {BREAK_PRESETS.map((m) => (
+            <Pill key={m} label={`${m} min`} active={breakMins === m} onPress={() => pickBreak(m)} />
+          ))}
+          <Pill label="Custom" active={!BREAK_PRESETS.includes(breakMins)} onPress={pickCustomBreak} />
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+          <Button title={running ? 'Pause' : 'Start'} size="sm" onPress={toggleTimer} style={{ flex: 1 }} />
           <Button title="Reset" variant="ghost" size="sm" onPress={resetTimer} style={{ flex: 1 }} />
         </View>
       </Card>
@@ -421,11 +462,11 @@ export default function Study() {
                 backgroundColor: colors.blush, borderRadius: 16, marginVertical: 10, padding: 16,
               }}
             >
-              <Mini>{cardFlipped ? 'Answer' : 'Question'} · {safeCardIdx + 1}/{study.flashcards.length}</Mini>
-              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 19, color: palette.text, textAlign: 'center', marginTop: 8 }}>
+              <Mini color={colors.mauve}>{cardFlipped ? 'Answer' : 'Question'} · {safeCardIdx + 1}/{study.flashcards.length}</Mini>
+              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 19, color: colors.ink, textAlign: 'center', marginTop: 8 }}>
                 {cardFlipped ? currentCard.back : currentCard.front}
               </Text>
-              <Mini style={{ marginTop: 10 }}>Tap to flip</Mini>
+              <Mini color={colors.mauve} style={{ marginTop: 10 }}>Tap to flip</Mini>
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="‹" variant="ghost" size="sm" onPress={() => stepCard(-1)} style={{ width: 44 }} />
@@ -466,7 +507,7 @@ export default function Study() {
             <Text style={{ fontWeight: '700', color: palette.text }}>Calming Sounds</Text>
             <Mini>Background audio to study to — plays while you focus.</Mini>
           </View>
-          <Button title="Open" variant="ghost" size="sm" onPress={() => router.push('/tabs/audio')} />
+          <Button title="Open" variant="ghost" size="sm" onPress={() => router.push('/audio')} style={{ width: 90 }} />
         </View>
       </Card>
 
@@ -505,7 +546,7 @@ export default function Study() {
             label={g.text}
             subLabel={
               !g.done && daysRemainingLabel(g.dueDate) ? (
-                <Mini color={daysRemainingLabel(g.dueDate) === 'Overdue' ? colors.rose : colors.mauve}>
+                <Mini color={daysRemainingLabel(g.dueDate) === 'Overdue' ? colors.rose : palette.textMuted}>
                   {daysRemainingLabel(g.dueDate)}
                 </Mini>
               ) : undefined
@@ -517,7 +558,7 @@ export default function Study() {
               g.photoUri ? (
                 <Image source={{ uri: g.photoUri }} style={{ width: 26, height: 26, borderRadius: 6 }} />
               ) : (
-                <Icon name="camera" size={17} color={colors.mauveSoft} />
+                <Icon name="camera" size={17} color={palette.textMuted} />
               )
             }
           />

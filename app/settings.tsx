@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/settings.tsx — profile, theme, weekly PDF, more, logout.
+// app/settings.tsx — profile, theme, weekly PDF, more, logout.
 // ----------------------------------------------------------------------------
 // Dark mode toggle (persisted via ThemeProvider), the weekly reflection PDF
 // export, entry points to the extra screens (Badges, Quotes, Sounds), and sign
@@ -9,12 +9,12 @@
 import React, { useState } from 'react';
 import { ScrollView, View, Switch, StyleSheet, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, BackButton } from '../../lib/ui';
-import { useFeedback } from '../../lib/useFeedback';
-import { useProfile } from '../../lib/useProfile';
-import { logout } from '../../lib/auth';
-import { exportWeeklyPdf } from '../../lib/pdf';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, BackButton } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { useProfile } from '../lib/useProfile';
+import { logout } from '../lib/auth';
+import { exportWeeklyPdf } from '../lib/pdf';
 
 export default function Settings() {
   const { palette, isDark, toggle } = useTheme();
@@ -78,8 +78,8 @@ export default function Settings() {
 
       {/* More screens */}
       <Text variant="label" style={{ marginTop: 8, marginBottom: 10 }}>More</Text>
-      <Button title="🏅 Badges" variant="ghost" onPress={() => router.push('/tabs/badges')} />
-      <Button title="📖 Wisdom & quotes" variant="ghost" onPress={() => router.push('/tabs/quotes')} />
+      <Button title="🏅 Badges" variant="ghost" onPress={() => router.push('/badges')} />
+      <Button title="📖 Wisdom & quotes" variant="ghost" onPress={() => router.push('/quotes')} />
 
       {/* Logout */}
       <Button title="Sign out" onPress={onLogout} style={{ marginTop: 20 }} />

@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/alcohol.tsx — Alcohol (ORIGINAL.html #s-alcohol). New screen:
+// app/alcohol.tsx — Alcohol (ORIGINAL.html #s-alcohol). New screen:
 // money/calories saved, weekly drink-free bar chart, coping tools, fact card,
 // emergency support banner. Local tracker via lib/trackers.
 // ============================================================================
@@ -7,13 +7,13 @@
 import React from 'react';
 import { View, ScrollView, Pressable, Alert, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton } from '../../lib/ui';
-import { Icon } from '../../lib/icons';
-import { colors, typography } from '../../lib/theme';
-import { useFeedback } from '../../lib/useFeedback';
-import { useLocalState, todayKey } from '../../lib/localStore';
-import { ALCOHOL_KEY, DEFAULT_ALCOHOL } from '../../lib/trackers';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton } from '../lib/ui';
+import { Icon } from '../lib/icons';
+import { colors, typography } from '../lib/theme';
+import { useFeedback } from '../lib/useFeedback';
+import { useLocalState, todayKey } from '../lib/localStore';
+import { ALCOHOL_KEY, DEFAULT_ALCOHOL } from '../lib/trackers';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -125,7 +125,7 @@ export default function AlcoholScreen() {
       </Card>
 
       <Pressable
-        onPress={() => router.push('/tabs/support')}
+        onPress={() => router.push('/support')}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFF0F4', borderWidth: 1, borderColor: colors.blushDeep, borderRadius: 16, padding: 14 }}
       >
         <Icon name="chat" size={20} color={colors.roseDeep} strokeWidth={1.7} />

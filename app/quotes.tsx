@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/quotes.tsx — searchable quote library + quote of the day.
+// app/quotes.tsx — searchable quote library + quote of the day.
 // ----------------------------------------------------------------------------
 // Instant offline search by quote text OR author, a category-filter pill row
 // (ORIGINAL.html's renderQuoteList()/`.affirm`+`.mini` styling, ported from
@@ -14,14 +14,14 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, View, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input, BackButton, Mini } from '../../lib/ui';
-import { colors, typography } from '../../lib/theme';
-import { searchQuotes, quoteOfTheDay, QUOTE_CATEGORIES, Quote } from '../../lib/quotes';
-import { useLocalState } from '../../lib/localStore';
-import { MIND_KEY, DEFAULT_MIND, MY_AFFIRMATIONS_KEY, DEFAULT_MY_AFFIRMATIONS, MyAffirmation } from '../../lib/trackers';
-import { useFeedback } from '../../lib/useFeedback';
-import { useProfile } from '../../lib/useProfile';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, Input, BackButton, Mini } from '../lib/ui';
+import { colors, typography } from '../lib/theme';
+import { searchQuotes, quoteOfTheDay, QUOTE_CATEGORIES, Quote } from '../lib/quotes';
+import { useLocalState } from '../lib/localStore';
+import { MIND_KEY, DEFAULT_MIND, MY_AFFIRMATIONS_KEY, DEFAULT_MY_AFFIRMATIONS, MyAffirmation } from '../lib/trackers';
+import { useFeedback } from '../lib/useFeedback';
+import { useProfile } from '../lib/useProfile';
 
 export default function Quotes() {
   const { palette } = useTheme();
@@ -97,7 +97,7 @@ export default function Quotes() {
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
                 <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>— {a.author}</Mini>
                 <Pressable onPress={() => deleteMyAffirmation(a.id)} hitSlop={8}>
-                  <Text style={{ color: colors.mauveSoft, fontSize: 18 }}>×</Text>
+                  <Text style={{ color: palette.textMuted, fontSize: 18 }}>×</Text>
                 </Pressable>
               </View>
               <Button title="Set as today's affirmation" variant="ghost" size="sm" onPress={() => setAsAffirmation(a.text, a.author)} style={{ marginTop: 10 }} />

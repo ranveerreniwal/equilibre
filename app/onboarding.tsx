@@ -128,7 +128,7 @@ export default function Onboarding() {
                   <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon name={a.icon} size={19} color="#fff" />
                   </View>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text }}>{a.label}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: sel ? colors.ink : palette.text }}>{a.label}</Text>
                 </Pressable>
               );
             })}

@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/values.tsx — the "My Values & Why" identity screen.
+// app/values.tsx — the "My Values & Why" identity screen.
 // ----------------------------------------------------------------------------
 // A single, editable statement of what matters to the user and why. Written
 // once, revisited anytime. The app resurfaces this automatically when a streak
@@ -10,10 +10,10 @@
 import React, { useCallback, useState } from 'react';
 import { ScrollView, View, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input, BackButton } from '../../lib/ui';
-import { useFeedback } from '../../lib/useFeedback';
-import { saveValues, getValues, XP } from '../../lib/actions';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, Input, BackButton } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { saveValues, getValues, XP } from '../lib/actions';
 
 export default function Values() {
   const { palette } = useTheme();

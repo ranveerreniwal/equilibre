@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/mood.tsx — quick mood log (5 faces → stored 1-10 scale).
+// app/mood.tsx — quick mood log (5 faces → stored 1-10 scale).
 // ----------------------------------------------------------------------------
 // A fast tap-one-face log for moments you don't want the full check-in. Each
 // face maps to a point on the 1-10 mood scale so it feeds the same data used by
@@ -9,12 +9,12 @@
 import React, { useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, BackButton } from '../../lib/ui';
-import { useFeedback } from '../../lib/useFeedback';
-import { logMood, XP } from '../../lib/actions';
-import { useLocalState } from '../../lib/localStore';
-import { MIND_KEY, DEFAULT_MIND } from '../../lib/trackers';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, BackButton } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { logMood, XP } from '../lib/actions';
+import { useLocalState } from '../lib/localStore';
+import { MIND_KEY, DEFAULT_MIND } from '../lib/trackers';
 
 const FACES = [
   { glyph: '😢', label: 'Rough', score: 2 },

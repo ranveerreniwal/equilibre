@@ -53,7 +53,7 @@ export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
       <View style={{ flexDirection: 'row', marginBottom: 6 }}>
         {WEEKDAYS.map((w, i) => (
           <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-            <Text style={{ fontSize: 10, color: colors.mauve, fontFamily: typography.mono }}>{w}</Text>
+            <Text style={{ fontSize: 10, color: palette.textMuted, fontFamily: typography.mono }}>{w}</Text>
           </View>
         ))}
       </View>
@@ -84,7 +84,7 @@ export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
                     style={{
                       fontSize: 12,
                       fontWeight: active ? '700' : '500',
-                      color: active ? '#fff' : missed ? colors.mauveSoft : palette.text,
+                      color: active ? '#fff' : missed ? palette.textMuted : palette.text,
                       textDecorationLine: missed ? 'line-through' : 'none',
                     }}
                   >
@@ -96,7 +96,7 @@ export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
           })}
         </View>
       ))}
-      <Text style={{ fontSize: 11, fontFamily: typography.mono, color: colors.mauve, marginTop: 6 }}>
+      <Text style={{ fontSize: 11, fontFamily: typography.mono, color: palette.textMuted, marginTop: 6 }}>
         {daysLeft > 0
           ? `${daysLeft} day${daysLeft === 1 ? '' : 's'} left until ${nextMonthLabel}`
           : `${nextMonthLabel} starts tomorrow`}

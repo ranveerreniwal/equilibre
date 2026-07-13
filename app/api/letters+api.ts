@@ -13,7 +13,7 @@
 //   GET                              -> list letters; locked ones have body: null
 //
 // Photos are uploaded straight to the private letter-photos bucket by the
-// client BEFORE calling POST (see app/tabs/letter.tsx), at
+// client BEFORE calling POST (see app/letter.tsx), at
 // {user_id}/{id}/... — id is client-generated so that path can exist before
 // this row does. This route just records which paths belong to the letter;
 // storage RLS (migration 0013) is what actually keeps them unreadable before

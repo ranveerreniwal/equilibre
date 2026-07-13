@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/support.tsx — Support (ORIGINAL.html #s-support). Real,
+// app/support.tsx — Support (ORIGINAL.html #s-support). Real,
 // user-editable trusted contacts (ORIGINAL.html's "Mom" / "Mr. Rao" were
 // hardcoded fakes with toast-only Call/Message buttons — replaced with a
 // real local contact list + real tel:/sms: links), and professional
@@ -12,13 +12,13 @@
 import React, { useState } from 'react';
 import { View, ScrollView, Pressable, Linking, Alert, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, BackButton } from '../../lib/ui';
-import { Icon } from '../../lib/icons';
-import { colors, typography } from '../../lib/theme';
-import { useFeedback } from '../../lib/useFeedback';
-import { useLocalState } from '../../lib/localStore';
-import { SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS, SupportContact } from '../../lib/trackers';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Card, SectionLabel, Mini, Button, BackButton } from '../lib/ui';
+import { Icon } from '../lib/icons';
+import { colors, typography } from '../lib/theme';
+import { useFeedback } from '../lib/useFeedback';
+import { useLocalState } from '../lib/localStore';
+import { SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS, SupportContact } from '../lib/trackers';
 
 const HELPLINES = [
   { name: 'iCall', number: '9152987821' },
@@ -92,7 +92,7 @@ export default function SupportScreen() {
               <Button title="Call" size="sm" onPress={() => callContact(c)} style={{ width: 72 }} />
               <Button title="Text" size="sm" variant="ghost" onPress={() => messageContact(c)} style={{ width: 68 }} />
               <Pressable onPress={() => removeContact(c.id)} hitSlop={8}>
-                <Text style={{ color: colors.mauveSoft, fontSize: 18 }}>×</Text>
+                <Text style={{ color: palette.textMuted, fontSize: 18 }}>×</Text>
               </Pressable>
             </View>
           </View>

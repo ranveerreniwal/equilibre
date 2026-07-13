@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/letter.tsx — "Letter to future me" (30-day seal).
+// app/letter.tsx — "Letter to future me" (30-day seal).
 // ----------------------------------------------------------------------------
 // Write a letter that's sealed for 30 days. The seal is enforced in the
 // database (future_letters has no SELECT policy — see migration 0012 and
@@ -15,15 +15,15 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, View, Image, Pressable, Alert, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input, BackButton } from '../../lib/ui';
-import { Icon } from '../../lib/icons';
-import { colors } from '../../lib/theme';
-import { useFeedback } from '../../lib/useFeedback';
-import { apiGet, apiPost } from '../../lib/api';
-import { supabase } from '../../lib/supabase';
-import { useProfile } from '../../lib/useProfile';
-import { sealLetterXp } from '../../lib/actions';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, Input, BackButton } from '../lib/ui';
+import { Icon } from '../lib/icons';
+import { colors } from '../lib/theme';
+import { useFeedback } from '../lib/useFeedback';
+import { apiGet, apiPost } from '../lib/api';
+import { supabase } from '../lib/supabase';
+import { useProfile } from '../lib/useProfile';
+import { sealLetterXp } from '../lib/actions';
 
 const SEALED_PLACEHOLDER =
   'Dear future me, by the time you read this, some things will have changed ' +

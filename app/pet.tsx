@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/pet.tsx — the interactive companion + XP closet + streak store.
+// app/pet.tsx — the interactive companion + XP closet + streak store.
 // ----------------------------------------------------------------------------
 // The pet's face mirrors the user's recent mood. A goal-completion celebration
 // animates it (a quick bounce). The closet lets the user buy + equip accessories
@@ -10,12 +10,12 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { ScrollView, View, Pressable, Animated, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, BackButton } from '../../lib/ui';
-import { useFeedback } from '../../lib/useFeedback';
-import { AnimatedPet, AnimatedPetHandle, PetAnim } from '../../lib/AnimatedPet';
-import { ACCESSORIES, getPetMood, getInventory, purchase, PetMood } from '../../lib/pet';
-import { useProfile } from '../../lib/useProfile';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, BackButton } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { AnimatedPet, AnimatedPetHandle, PetAnim } from '../lib/AnimatedPet';
+import { ACCESSORIES, getPetMood, getInventory, purchase, PetMood } from '../lib/pet';
+import { useProfile } from '../lib/useProfile';
 
 const STREAK_FREEZE_COST = 300; // matches ORIGINAL.html (in Petals, not XP)
 

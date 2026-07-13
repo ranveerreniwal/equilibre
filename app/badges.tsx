@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/badges.tsx — achievements with focus-area filter + detail popup.
+// app/badges.tsx — achievements with focus-area filter + detail popup.
 // ----------------------------------------------------------------------------
 // Shows all 22 badges (ORIGINAL.html's exact set), unlocked ones highlighted,
 // filterable by focus area. Tapping a badge opens a detail modal with exact
@@ -9,11 +9,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View, Pressable, Modal, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Card, BackButton } from '../../lib/ui';
-import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats, SeasonalBadgeDef, currentSeasonalBadge, isEarned } from '../../lib/badges';
-import { loadFullBadgeStats } from '../../lib/badgeStats';
-import { colors } from '../../lib/theme';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, Card, BackButton } from '../lib/ui';
+import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats, SeasonalBadgeDef, currentSeasonalBadge, isEarned } from '../lib/badges';
+import { loadFullBadgeStats } from '../lib/badgeStats';
+import { colors } from '../lib/theme';
 
 export default function Badges() {
   const { palette } = useTheme();

@@ -8,14 +8,14 @@
 
 import React from 'react';
 import Svg, { Circle, Text as SvgText } from 'react-native-svg';
-import { colors } from './theme';
+import { useTheme } from './ThemeProvider';
 
-function Ring({ r, pct, color, strokeWidth }: { r: number; pct: number; color: string; strokeWidth: number }) {
+function Ring({ r, pct, color, strokeWidth, trackColor }: { r: number; pct: number; color: string; strokeWidth: number; trackColor: string }) {
   const c = 2 * Math.PI * r;
   const offset = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
   return (
     <>
-      <Circle cx={80} cy={80} r={r} fill="none" stroke="#fff" strokeWidth={strokeWidth} />
+      <Circle cx={80} cy={80} r={r} fill="none" stroke={trackColor} strokeWidth={strokeWidth} />
       <Circle
         cx={80}
         cy={80}
@@ -55,7 +55,7 @@ export function MiniRing({
   strokeWidth = 3.5,
   pct,
   color,
-  trackColor = '#fff',
+  trackColor,
 }: {
   size?: number;
   strokeWidth?: number;
@@ -63,6 +63,8 @@ export function MiniRing({
   color: string;
   trackColor?: string;
 }) {
+  const { palette } = useTheme();
+  const track = trackColor ?? palette.surface;
   const r = (size - strokeWidth) / 2;
   const cx = size / 2;
   const cy = size / 2;
@@ -70,7 +72,7 @@ export function MiniRing({
   const offset = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
   return (
     <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      <Circle cx={cx} cy={cy} r={r} fill="none" stroke={trackColor} strokeWidth={strokeWidth} />
+      <Circle cx={cx} cy={cy} r={r} fill="none" stroke={track} strokeWidth={strokeWidth} />
       <Circle
         cx={cx}
         cy={cy}
@@ -97,16 +99,17 @@ export function BalanceRing({
   areas: { pct: number; color: string }[];
   overallPct: number;
 }) {
+  const { palette } = useTheme();
   const { radii, strokeWidth } = ringLayout(areas.length);
   return (
     <Svg width={size} height={size} viewBox="0 0 160 160">
       {areas.map((a, i) => (
-        <Ring key={i} r={radii[i]} pct={a.pct} color={a.color} strokeWidth={strokeWidth} />
+        <Ring key={i} r={radii[i]} pct={a.pct} color={a.color} strokeWidth={strokeWidth} trackColor={palette.surface} />
       ))}
-      <SvgText x={80} y={78} textAnchor="middle" fill={colors.ink} fontSize={24} fontWeight="600">
+      <SvgText x={80} y={78} textAnchor="middle" fill={palette.text} fontSize={24} fontWeight="600">
         {`${overallPct}%`}
       </SvgText>
-      <SvgText x={80} y={96} textAnchor="middle" fill={colors.mauve} fontSize={8} letterSpacing={0.5}>
+      <SvgText x={80} y={96} textAnchor="middle" fill={palette.textMuted} fontSize={8} letterSpacing={0.5}>
         balanced
       </SvgText>
     </Svg>

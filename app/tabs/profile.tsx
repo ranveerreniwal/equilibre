@@ -190,7 +190,7 @@ export default function ProfileScreen() {
         })}
       </Card>
 
-      <Button title="Parental controls" icon="shield" variant="ghost" size="sm" onPress={() => router.push('/tabs/family')} style={{ marginBottom: 14 }} />
+      <Button title="Parental controls" icon="shield" variant="ghost" size="sm" onPress={() => router.push('/family')} style={{ marginBottom: 14 }} />
 
       <Card variant="dark" style={{ alignItems: 'center' }}>
         <Text style={{ color: colors.pink, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>
@@ -205,16 +205,9 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
-      <Pressable onPress={() => router.push('/tabs/premium')}>
-        <Card variant="tint" style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name="gem" size={26} color={colors.roseDeep} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Go Premium</Text>
-            <Mini>Unlimited sounds, deeper reports, priority support</Mini>
-          </View>
-          <Icon name="trend" size={16} color={colors.mauveSoft} />
-        </Card>
-      </Pressable>
+      {/* "Go Premium" upsell hidden while payments are on hold — every
+          premium feature is free for now. app/premium.tsx and PREMIUM_KEY
+          are untouched, so this can come back by re-adding this banner. */}
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
         <StatBox label="Streak" value={profile?.streak ?? 0} sub="days" />
@@ -225,7 +218,7 @@ export default function ProfileScreen() {
       <SectionLabel>Achievement badges</SectionLabel>
       <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Mini>{badgeCount} of {BADGES.length} earned</Mini>
-        <Button title="See all badges" variant="ghost" size="sm" onPress={() => router.push('/tabs/badges')} style={{ width: 150 }} />
+        <Button title="See all badges" variant="ghost" size="sm" onPress={() => router.push('/badges')} style={{ width: 150 }} />
       </Card>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -272,13 +265,13 @@ export default function ProfileScreen() {
       </Card>
 
       <SectionLabel>More</SectionLabel>
-      <Button title="Journal" variant="ghost" size="sm" onPress={() => router.push('/tabs/journal')} style={{ marginBottom: 8 }} />
+      <Button title="Journal" variant="ghost" size="sm" onPress={() => router.push('/journal')} style={{ marginBottom: 8 }} />
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
-        <Button title="Pet" variant="ghost" size="sm" onPress={() => router.push('/tabs/pet')} style={{ flex: 1 }} />
-        <Button title="Family" variant="ghost" size="sm" onPress={() => router.push('/tabs/family')} style={{ flex: 1 }} />
+        <Button title="Pet" variant="ghost" size="sm" onPress={() => router.push('/pet')} style={{ flex: 1 }} />
+        <Button title="Family" variant="ghost" size="sm" onPress={() => router.push('/family')} style={{ flex: 1 }} />
       </View>
-      <Button title="Wisdom" variant="ghost" size="sm" onPress={() => router.push('/tabs/quotes')} style={{ marginBottom: 8 }} />
-      <Button title="Support" icon="lifering" variant="ghost" size="sm" onPress={() => router.push('/tabs/support')} />
+      <Button title="Wisdom" variant="ghost" size="sm" onPress={() => router.push('/quotes')} style={{ marginBottom: 8 }} />
+      <Button title="Support" icon="lifering" variant="ghost" size="sm" onPress={() => router.push('/support')} />
 
       <Button title="Reset app data" variant="ghost" size="sm" onPress={resetAppData} style={{ marginTop: 20 }} />
       <Button title="Sign out" variant="ghost" onPress={onSignOut} style={{ marginTop: 8 }} />

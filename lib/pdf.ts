@@ -14,17 +14,19 @@
 // area" card, gathered independently here since this module isn't a React
 // component and can't share Report's hook state.
 //
-// Gated to once every 3 days (PDF_LOCK_KEY) — exportWeeklyPdf() refuses and
-// returns a clear remaining-time error if called again inside the window.
+// Gated to once every 3 days, enforced server-side (migration 0027):
+// profiles.last_pdf_download_at is written only by the record_pdf_download()
+// RPC, which re-checks the window against the real row and raises if still
+// locked — a client can't bypass this by clearing local storage, since local
+// storage isn't the source of truth anymore.
 // ============================================================================
 
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { apiGet } from './api';
-import { getJSON, setJSON } from './localStore';
+import { getJSON } from './localStore';
 import {
   PDF_PREFS_KEY, DEFAULT_PDF_PREFS,
-  PDF_LOCK_KEY, DEFAULT_PDF_LOCK,
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
   STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN,
 } from './trackers';
@@ -203,13 +205,18 @@ function escapeHtml(s: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Re-download lock — once every 3 days.
+// Re-download lock — once every 3 days, read from the real server row
+// (profiles.last_pdf_download_at). Reading needs no RPC: profiles_self_read
+// is a row-level policy, so a plain select works.
 // ---------------------------------------------------------------------------
 export async function getPdfLockRemainingMs(): Promise<number> {
-  const lock = await getJSON(PDF_LOCK_KEY, DEFAULT_PDF_LOCK);
-  if (!lock.lastDownloadAt) return 0;
+  const { data: auth } = await supabase.auth.getUser();
+  const uid = auth.user?.id;
+  if (!uid) return 0;
+  const { data } = await supabase.from('profiles').select('last_pdf_download_at').eq('id', uid).single();
+  if (!data?.last_pdf_download_at) return 0;
   const windowMs = PDF_LOCK_DAYS * 24 * 3600 * 1000;
-  const remaining = lock.lastDownloadAt + windowMs - Date.now();
+  const remaining = new Date(data.last_pdf_download_at).getTime() + windowMs - Date.now();
   return Math.max(0, remaining);
 }
 
@@ -420,7 +427,16 @@ export async function exportWeeklyPdf(): Promise<{ ok: true } | { ok: false; err
     // spills each page's footer onto an orphan page.
     const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
 
-    await setJSON(PDF_LOCK_KEY, { lastDownloadAt: Date.now() });
+    // The authoritative lock write: record_pdf_download() re-checks the
+    // 3-day window against the real server row and raises PDF_LOCKED:<secs>
+    // if someone else's request (or a race with this same one) already
+    // claimed it — closes the gap between the early check above and now.
+    const { error: lockError } = await supabase.rpc('record_pdf_download');
+    if (lockError) {
+      const m = lockError.message.match(/PDF_LOCKED:(\d+)/);
+      const remainingMs = m ? parseInt(m[1], 10) * 1000 : PDF_LOCK_DAYS * 24 * 3600 * 1000;
+      return { ok: false, error: `You can download your next report in ${formatLockRemaining(remainingMs)}.` };
+    }
 
     if (await Sharing.isAvailableAsync()) {
       await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Your weekly reflection' });

@@ -115,7 +115,7 @@ export default function Community() {
 
     if (category === 'selfharm') {
       show('That sounds heavy. Let\'s get you some support instead.', 'info');
-      router.push('/tabs/support');
+      router.push('/support');
       return false;
     }
     const remaining = modBlockedRemainingMs(next);
@@ -257,12 +257,12 @@ export default function Community() {
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
               <Pressable onPress={() => onToggleLike(p)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <Icon name="heart" size={14} color={isLiked ? colors.roseDeep : colors.mauve} filled={isLiked} />
+                <Icon name="heart" size={14} color={isLiked ? colors.roseDeep : palette.textMuted} filled={isLiked} />
                 <Mini color={isLiked ? colors.roseDeep : undefined}>{likeCount}</Mini>
               </Pressable>
               {!composerDisabled && (
                 <Pressable onPress={() => { setReplyTo(replyTo === p.id ? null : p.id); setReplyBody(''); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <Icon name="chat" size={14} color={colors.mauve} />
+                  <Icon name="chat" size={14} color={palette.textMuted} />
                   <Mini>Reply</Mini>
                 </Pressable>
               )}
@@ -287,7 +287,7 @@ export default function Community() {
                           </Pressable>
                         )}
                       </View>
-                      <Text style={{ fontSize: 12.5, color: palette.text, marginTop: 2, lineHeight: 18 }}>{r.body}</Text>
+                      <Text style={{ fontSize: 12.5, color: colors.ink, marginTop: 2, lineHeight: 18 }}>{r.body}</Text>
                     </View>
                   );
                 })}

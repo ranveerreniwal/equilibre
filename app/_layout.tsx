@@ -4,19 +4,25 @@
 // Wraps everything in ThemeProvider, then watches the Supabase session.
 // Signed-in users are sent to /tabs; signed-out users to /auth.
 //
-// Expo Router requires the Root Layout to mount a <Slot/> (or other
-// navigator) on its very first render, before any navigation is attempted —
-// otherwise you get "Attempted to navigate before mounting the Root Layout
-// component." That means <Slot/> must NEVER be conditionally left out of the
-// tree (not for font-loading, not for the session check): it renders
-// unconditionally from frame one, with loading state as an opaque overlay ON
-// TOP of it, and <Redirect/> only enters the tree after the first paint
-// (via requestAnimationFrame) once fonts + session are both resolved.
+// Expo Router requires the Root Layout to mount a navigator on its very
+// first render, before any navigation is attempted — otherwise you get
+// "Attempted to navigate before mounting the Root Layout component." That
+// means the navigator must NEVER be conditionally left out of the tree (not
+// for font-loading, not for the session check): it renders unconditionally
+// from frame one, with loading state as an opaque overlay ON TOP of it, and
+// <Redirect/> only enters the tree after the first paint (via
+// requestAnimationFrame) once fonts + session are both resolved.
+//
+// Root-level <Stack/> (not <Slot/>): auth/onboarding/tabs are its top-level
+// screens, and so are the ~19 detail/action screens (pet, tobacco, audio,
+// journal, etc.) that live as sibling files here rather than inside
+// app/tabs/ — they need real push/back history, which a Stack provides and
+// the flat Tabs navigator (a tab switch, not a stack push) does not.
 // ============================================================================
 
 import React, { useEffect, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
-import { Slot, Redirect, useSegments } from 'expo-router';
+import { Stack, Redirect, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { ThemeProvider, useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
@@ -73,7 +79,6 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   }, [session]);
 
   const inAuth = segments[0] === 'auth';
-  const inTabs = segments[0] === 'tabs';
   const inOnboarding = segments[0] === 'onboarding';
   const canRedirect =
     fontsReady && !checking && paintedOnce && (!session || needsOnboarding !== null);
@@ -81,7 +86,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg }}>
-      <Slot />
+      <Stack screenOptions={{ headerShown: false }} />
       {showOverlay && (
         <View style={[StyleSheet.absoluteFillObject, styles.overlay, { backgroundColor: palette.bg }]}>
           <ActivityIndicator color={palette.accent} size="large" />
@@ -89,7 +94,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       )}
       {canRedirect && !session && !inAuth && <Redirect href="/auth" />}
       {canRedirect && session && needsOnboarding && !inOnboarding && <Redirect href="/onboarding" />}
-      {canRedirect && session && needsOnboarding === false && !inTabs && <Redirect href="/tabs" />}
+      {canRedirect && session && needsOnboarding === false && (inAuth || inOnboarding) && <Redirect href="/tabs" />}
     </View>
   );
 }

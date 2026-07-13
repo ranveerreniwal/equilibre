@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/premium.tsx — Équilibre Premium (ORIGINAL.html #s-premium).
+// app/premium.tsx — Équilibre Premium (ORIGINAL.html #s-premium).
 // Real payments aren't connected (no payment processor wired up), but
 // ORIGINAL.html's own toggle IS functional — it flips local state and
 // actually gates content (some Mind sound tracks). This matches that: a real
@@ -9,13 +9,13 @@
 import React from 'react';
 import { View, ScrollView, Alert, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, Mini, Button, BackButton } from '../../lib/ui';
-import { Icon } from '../../lib/icons';
-import { colors, typography } from '../../lib/theme';
-import { useLocalState } from '../../lib/localStore';
-import { PREMIUM_KEY, DEFAULT_PREMIUM, PremiumPlan } from '../../lib/trackers';
-import { useFeedback } from '../../lib/useFeedback';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Card, Mini, Button, BackButton } from '../lib/ui';
+import { Icon } from '../lib/icons';
+import { colors, typography } from '../lib/theme';
+import { useLocalState } from '../lib/localStore';
+import { PREMIUM_KEY, DEFAULT_PREMIUM, PremiumPlan } from '../lib/trackers';
+import { useFeedback } from '../lib/useFeedback';
 
 const FEATURES = [
   'Unlimited calming sound tracks',
@@ -64,7 +64,7 @@ export default function PremiumScreen() {
         <Mini style={{ marginBottom: 10 }}>What you get</Mini>
         {FEATURES.map((f) => (
           <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
-            <Icon name="check" size={16} color={isPremium ? colors.good : colors.mauveSoft} strokeWidth={2} />
+            <Icon name="check" size={16} color={isPremium ? colors.good : palette.textMuted} strokeWidth={2} />
             <Text style={{ fontSize: 13.5, color: palette.text }}>{f}</Text>
           </View>
         ))}
@@ -73,7 +73,7 @@ export default function PremiumScreen() {
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Monthly</Mini>
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 32, color: colors.roseDeep }}>
-          ₹199<Text style={{ fontSize: 14, color: colors.mauve }}>/mo</Text>
+          ₹199<Text style={{ fontSize: 14, color: palette.textMuted }}>/mo</Text>
         </Text>
         {premium.plan === 'monthly' ? (
           <Mini style={{ marginTop: 12, color: colors.good }}>Current plan</Mini>
@@ -85,7 +85,7 @@ export default function PremiumScreen() {
       <Card style={{ alignItems: 'center' }}>
         <Mini>Yearly · save 33%</Mini>
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 32, color: palette.text }}>
-          ₹1,599<Text style={{ fontSize: 14, color: colors.mauve }}>/yr</Text>
+          ₹1,599<Text style={{ fontSize: 14, color: palette.textMuted }}>/yr</Text>
         </Text>
         {premium.plan === 'yearly' ? (
           <Mini style={{ marginTop: 12, color: colors.good }}>Current plan</Mini>

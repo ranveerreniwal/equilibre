@@ -230,11 +230,11 @@ export default function Home() {
   }
 
   const allTiles = [
-    { key: 'tobacco', icon: 'tobacco' as const, color: colors.catTobacco, name: 'Tobacco', sub: `${tobaccoDays} days free`, progress: tobaccoProgress, onPress: () => router.push('/tabs/tobacco') },
-    { key: 'alcohol', icon: 'alcohol' as const, color: colors.catAlcohol, name: 'Alcohol', sub: `${weekFreeDays} free days`, progress: alcoholProgress, onPress: () => router.push('/tabs/alcohol') },
+    { key: 'tobacco', icon: 'tobacco' as const, color: colors.catTobacco, name: 'Tobacco', sub: `${tobaccoDays} days free`, progress: tobaccoProgress, onPress: () => router.push('/tobacco') },
+    { key: 'alcohol', icon: 'alcohol' as const, color: colors.catAlcohol, name: 'Alcohol', sub: `${weekFreeDays} free days`, progress: alcoholProgress, onPress: () => router.push('/alcohol') },
     { key: 'mind', icon: 'mind' as const, color: colors.catMind, name: 'Emotional wellbeing', sub: mind.lastMoodLabel ? `Feeling ${mind.lastMoodLabel}` : 'No mood logged yet', progress: mindProgress, onPress: () => router.push('/tabs/mind') },
     { key: 'study', icon: 'academics' as const, color: colors.catStudy, name: 'Academics', sub: `${studyDone}/${studyTotal} goals`, progress: studyProgress, onPress: () => router.push('/tabs/study') },
-    { key: 'screen', icon: 'screen' as const, color: colors.catScreen, name: 'Technology', sub: `${screenMinutesToday} min today`, progress: screenProgress, onPress: () => router.push('/tabs/screen') },
+    { key: 'screen', icon: 'screen' as const, color: colors.catScreen, name: 'Technology', sub: `${screenMinutesToday} min today`, progress: screenProgress, onPress: () => router.push('/screen') },
   ];
   const visibleTiles = allTiles.filter((t) => selectedAreas.includes(t.key));
 
@@ -247,18 +247,22 @@ export default function Home() {
       <Feedback />
       {/* Top bar */}
       <View style={styles.top}>
-        <View>
+        <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Logo size={22} />
-            <Text style={{ fontFamily: typography.serifMedium, fontSize: 26, color: palette.text }}>
+            <Text
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              style={{ flexShrink: 1, fontFamily: typography.serifMedium, fontSize: 26, color: palette.text }}
+            >
               Bonjour{name ? `, ${name}` : ''}.
             </Text>
           </View>
           <Mini style={{ marginTop: 2 }}>{formatWeekday()}</Mini>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           <Pressable
-            onPress={() => router.push('/tabs/report')}
+            onPress={() => router.push('/report')}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.blush, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}
           >
             <Icon name="flame" size={16} color={colors.roseDeep} strokeWidth={1.9} />
@@ -290,7 +294,7 @@ export default function Home() {
         <Button
           title={checkedInToday ? "Today's check-in done ✓" : "Do today's 60-second check-in"}
           size="sm"
-          onPress={() => router.push('/tabs/checkin')}
+          onPress={() => router.push('/checkin')}
           disabled={checkedInToday}
           style={{ marginTop: 12 }}
         />
@@ -321,7 +325,7 @@ export default function Home() {
             <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
               <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: palette.text }}>{g.text}</Text>
               <Pressable onPress={() => deleteMyGoal(g.id)} hitSlop={8}>
-                <Text style={{ color: colors.mauveSoft, fontSize: 20, paddingHorizontal: 4 }}>×</Text>
+                <Text style={{ color: palette.textMuted, fontSize: 20, paddingHorizontal: 4 }}>×</Text>
               </Pressable>
             </View>
           ))
@@ -357,7 +361,7 @@ export default function Home() {
         <Mini style={{ marginTop: 4, marginHorizontal: 4 }}>{genRemaining} generation{genRemaining === 1 ? '' : 's'} left today</Mini>
       )}
       <Button title="+ Add a challenge manually" variant="ghost" size="sm" onPress={addChallengeManually} style={{ marginTop: 8 }} />
-      <Button title="View this week's report" variant="ghost" icon="trend" onPress={() => router.push('/tabs/report')} style={{ marginTop: 10 }} />
+      <Button title="View this week's report" variant="ghost" icon="trend" onPress={() => router.push('/report')} style={{ marginTop: 10 }} />
 
       <Modal visible={!!reflectingId} transparent animationType="fade">
         <View style={styles.reflectOverlay}>

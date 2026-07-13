@@ -178,15 +178,17 @@ export function Card({
 // everywhere in ORIGINAL.html ("Your focus areas", "12:04pm", etc).
 // ----------------------------------------------------------------------------
 export function SectionLabel({ children, style }: { children?: React.ReactNode; style?: ViewStyle }) {
+  const { palette } = useTheme();
   return (
-    <RNText style={[styles.sectionLabel, style]} numberOfLines={1}>
+    <RNText style={[styles.sectionLabel, { color: palette.textMuted }, style]} numberOfLines={1}>
       {children}
     </RNText>
   );
 }
 
 export function Mini({ children, style, color }: { children?: React.ReactNode; style?: any; color?: string }) {
-  return <RNText style={[styles.mini, color ? { color } : null, style]}>{children}</RNText>;
+  const { palette } = useTheme();
+  return <RNText style={[styles.mini, { color: palette.textMuted }, color ? { color } : null, style]}>{children}</RNText>;
 }
 
 // ----------------------------------------------------------------------------
@@ -203,10 +205,11 @@ export function BigNum({
   size?: number;
   color?: string;
 }) {
+  const { palette } = useTheme();
   return (
     <RNText style={{ fontFamily: typography.serifSemiBold, fontSize: size, color: color ?? colors.roseDeep }}>
       {value}
-      {unit ? <RNText style={{ fontSize: size * 0.36, color: colors.mauve, fontWeight: '500' }}> {unit}</RNText> : null}
+      {unit ? <RNText style={{ fontSize: size * 0.36, color: palette.textMuted, fontWeight: '500' }}> {unit}</RNText> : null}
     </RNText>
   );
 }
@@ -369,7 +372,7 @@ export function CheckItem({
         <RNText
           style={[
             { fontSize: 14.5, fontWeight: '600', color: palette.text, lineHeight: 19 },
-            done && { color: colors.mauveSoft, textDecorationLine: 'line-through' },
+            done && { color: palette.textMuted, textDecorationLine: 'line-through' },
           ]}
         >
           {label}
@@ -379,7 +382,7 @@ export function CheckItem({
       {rightSlot}
       {onDelete && (
         <Pressable onPress={onDelete} hitSlop={8}>
-          <RNText style={{ color: colors.mauveSoft, fontSize: 20, paddingHorizontal: 4 }}>×</RNText>
+          <RNText style={{ color: palette.textMuted, fontSize: 20, paddingHorizontal: 4 }}>×</RNText>
         </Pressable>
       )}
     </View>

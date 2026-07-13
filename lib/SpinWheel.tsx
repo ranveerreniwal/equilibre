@@ -84,7 +84,7 @@ export const SpinWheel = forwardRef<SpinWheelHandle, {
           position: 'absolute', top: -6, zIndex: 3,
           width: 0, height: 0,
           borderLeftWidth: 10, borderRightWidth: 10, borderTopWidth: 16,
-          borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: colors.ink,
+          borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: colors.rose,
         }}
       />
       <Animated.View style={{ width: size, height: size, transform: [{ rotate: rotateStr }] }}>

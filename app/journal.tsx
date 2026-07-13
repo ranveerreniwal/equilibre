@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/journal.tsx — private journal with adaptive prompt + crisis care.
+// app/journal.tsx — private journal with adaptive prompt + crisis care.
 // ----------------------------------------------------------------------------
 // PRIVATE: journal entries are owner-only at the DB level; no guardian ever
 // sees them. Today's prompt is fetched from /api/journal-prompt, which adapts
@@ -11,12 +11,12 @@
 import React, { useCallback, useState } from 'react';
 import { ScrollView, View, StyleSheet, Linking, Pressable } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input, BackButton } from '../../lib/ui';
-import { useFeedback } from '../../lib/useFeedback';
-import { saveJournal, listJournal, XP } from '../../lib/actions';
-import { apiGet } from '../../lib/api';
-import { detectCrisis, HELPLINES } from '../../lib/crisis';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, Input, BackButton } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { saveJournal, listJournal, XP } from '../lib/actions';
+import { apiGet } from '../lib/api';
+import { detectCrisis, HELPLINES } from '../lib/crisis';
 
 interface Entry { id: string; body: string; created_at: string; }
 

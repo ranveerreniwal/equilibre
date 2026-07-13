@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/checkin.tsx — the 60-second daily check-in.
+// app/checkin.tsx — the 60-second daily check-in.
 // ----------------------------------------------------------------------------
 // Three quick steps (spec): a mood range slider (1-10), a single goal picker,
 // and a one-sentence reflection. Saving inserts a checkin, awards XP, and bumps
@@ -10,10 +10,10 @@ import React, { useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input, ErrorText, BackButton } from '../../lib/ui';
-import { useFeedback } from '../../lib/useFeedback';
-import { saveCheckin, XP } from '../../lib/actions';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, Input, ErrorText, BackButton } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { saveCheckin, XP } from '../lib/actions';
 
 const GOALS = ['Mindfulness', 'Fitness', 'Connection', 'Learning', 'Rest'];
 

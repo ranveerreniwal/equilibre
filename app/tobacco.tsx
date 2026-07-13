@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/tobacco.tsx — Tobacco (ORIGINAL.html #s-tobacco). New screen: days
+// app/tobacco.tsx — Tobacco (ORIGINAL.html #s-tobacco). New screen: days
 // free, money saved, craving support, trigger locations, a fact card. Local
 // tracker only (no backing table yet) via lib/trackers.
 // ============================================================================
@@ -7,13 +7,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Alert, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButton } from '../../lib/ui';
-import { Icon } from '../../lib/icons';
-import { colors, typography } from '../../lib/theme';
-import { useFeedback } from '../../lib/useFeedback';
-import { useLocalState, daysBetween } from '../../lib/localStore';
-import { TOBACCO_KEY, DEFAULT_TOBACCO } from '../../lib/trackers';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButton } from '../lib/ui';
+import { Icon } from '../lib/icons';
+import { colors, typography } from '../lib/theme';
+import { useFeedback } from '../lib/useFeedback';
+import { useLocalState, daysBetween } from '../lib/localStore';
+import { TOBACCO_KEY, DEFAULT_TOBACCO } from '../lib/trackers';
 
 const MILESTONES = [1, 7, 30, 90, 180, 365];
 

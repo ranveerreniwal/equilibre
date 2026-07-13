@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/audio.tsx — calming ambient sound player.
+// app/audio.tsx — calming ambient sound player.
 // ----------------------------------------------------------------------------
 // A looping ambient player (rain, forest, waves, white noise, binaural focus).
 // Uses expo-av's Audio to stream/loop a track with play/pause. Tracks point at
@@ -15,10 +15,10 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, View, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Audio } from 'expo-av';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, BackButton } from '../../lib/ui';
-import { Icon } from '../../lib/icons';
-import { useFeedback } from '../../lib/useFeedback';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, BackButton } from '../lib/ui';
+import { Icon } from '../lib/icons';
+import { useFeedback } from '../lib/useFeedback';
 
 interface Track { key: string; label: string; glyph: string; uri: string; }
 

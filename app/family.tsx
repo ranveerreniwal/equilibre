@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/family.tsx — parent dashboard (adult) OR guardian view (child).
+// app/family.tsx — parent dashboard (adult) OR guardian view (child).
 // ----------------------------------------------------------------------------
 // Branches on account type:
 //   ADULT  -> generate guardian codes, see connected dependents (only the data
@@ -17,16 +17,16 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, View, StyleSheet, Switch, Pressable, Platform, Alert } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input, BackButton } from '../../lib/ui';
-import { useFeedback } from '../../lib/useFeedback';
-import { useProfile } from '../../lib/useProfile';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, Input, BackButton } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { useProfile } from '../lib/useProfile';
 import {
   generateCode, listDependents, getChildLocation, Dependent,
   getMyGuardianLink, updateConsent, GuardianLink, setParentalSettings,
   redeemGuardianCode,
-} from '../../lib/family';
-import { apiPost } from '../../lib/api';
+} from '../lib/family';
+import { apiPost } from '../lib/api';
 
 function fmtBedtime(t: string | null): string {
   if (!t) return 'Not set';

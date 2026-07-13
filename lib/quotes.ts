@@ -4,7 +4,7 @@
 // Backed by lib/quotesData.ts (185 quotes across 9 categories: Sports,
 // Science, Wisdom, Success, Wellbeing, Literature, Leadership, Perseverance,
 // Focus) — searchable by text or author, filterable by category (see
-// app/tabs/quotes.tsx).
+// app/quotes.tsx).
 // ============================================================================
 
 import { QUOTES, QUOTE_CATEGORIES, Quote } from './quotesData';

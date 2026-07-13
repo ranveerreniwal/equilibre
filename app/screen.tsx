@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/screen.tsx — Technology (ORIGINAL.html #s-screen). New screen:
+// app/screen.tsx — Technology (ORIGINAL.html #s-screen). New screen:
 // screen-time logging, 7-day chart, top apps, focus mode, "Touch Grass"
 // mission with GPS check-in. Local tracker via lib/trackers.
 // ============================================================================
@@ -8,13 +8,13 @@ import React, { useState } from 'react';
 import { View, ScrollView, Modal, Alert, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, CheckItem, BackButton } from '../../lib/ui';
-import { Icon } from '../../lib/icons';
-import { colors, typography } from '../../lib/theme';
-import { useFeedback } from '../../lib/useFeedback';
-import { useLocalState, todayKey } from '../../lib/localStore';
-import { SCREEN_KEY, DEFAULT_SCREEN } from '../../lib/trackers';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Card, SectionLabel, Mini, Button, CheckItem, BackButton } from '../lib/ui';
+import { Icon } from '../lib/icons';
+import { colors, typography } from '../lib/theme';
+import { useFeedback } from '../lib/useFeedback';
+import { useLocalState, todayKey } from '../lib/localStore';
+import { SCREEN_KEY, DEFAULT_SCREEN } from '../lib/trackers';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const MISSIONS = [

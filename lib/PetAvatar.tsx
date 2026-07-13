@@ -99,7 +99,7 @@ export function PetAvatar({ mood, accessories, species = 'fox', size = 160 }: {
           <Circle cx={66} cy={eyeY} r={4.5} fill="#1A0E14" /><Circle cx={94} cy={eyeY} r={4.5} fill="#1A0E14" />
         </G>
       ) : (
-        <G><Circle cx={66} cy={80} r={5} fill="#1A0E14" /><Circle cx={94} cy={80} r={5} fill="#1A0E14" /></G>
+        <G><Circle cx={66} cy={80} r={5} fill={palette.text} /><Circle cx={94} cy={80} r={5} fill={palette.text} /></G>
       )}
 
       {/* beak (owl/penguin) or nose */}
@@ -118,7 +118,7 @@ export function PetAvatar({ mood, accessories, species = 'fox', size = 160 }: {
       )}
 
       {/* mouth */}
-      <Path d={mouth[mood]} stroke="#1A0E14" strokeWidth={2.5} fill="none" strokeLinecap="round" />
+      <Path d={mouth[mood]} stroke={palette.text} strokeWidth={2.5} fill="none" strokeLinecap="round" />
 
       {/* accessories */}
       <G>
@@ -127,9 +127,9 @@ export function PetAvatar({ mood, accessories, species = 'fox', size = 160 }: {
         )}
         {accessories.includes('pet_glasses') && (
           <G>
-            <Circle cx={66} cy={80} r={9} stroke="#1A0E14" strokeWidth={2} fill="none" />
-            <Circle cx={94} cy={80} r={9} stroke="#1A0E14" strokeWidth={2} fill="none" />
-            <Path d="M75 80 L85 80" stroke="#1A0E14" strokeWidth={2} />
+            <Circle cx={66} cy={80} r={9} stroke={palette.text} strokeWidth={2} fill="none" />
+            <Circle cx={94} cy={80} r={9} stroke={palette.text} strokeWidth={2} fill="none" />
+            <Path d="M75 80 L85 80" stroke={palette.text} strokeWidth={2} />
           </G>
         )}
         {accessories.includes('pet_hat') && (

@@ -61,6 +61,7 @@ const TRACKS = [
   { key: 'forest', label: 'Forest', uri: 'https://assets.mixkit.co/active_storage/sfx/17/17-preview.mp3', premium: false },
   { key: 'waves', label: 'Ocean Waves', uri: 'https://assets.mixkit.co/active_storage/sfx/1185/1185-preview.mp3', premium: true },
   { key: 'white', label: 'White Noise', uri: 'https://assets.mixkit.co/active_storage/sfx/1177/1177-preview.mp3', premium: true },
+  { key: 'focus', label: 'Binaural Focus', uri: 'https://assets.mixkit.co/active_storage/sfx/2135/2135-preview.mp3', premium: false },
 ];
 
 const GROUNDING_STEPS = [
@@ -176,7 +177,10 @@ export default function Mind() {
 
   // ---- calming sounds --------------------------------------------------------
   const [premium] = useLocalState(PREMIUM_KEY, DEFAULT_PREMIUM);
-  const isPremium = premium.plan !== 'free';
+  // Payments are on hold — every premium feature is free for now. Plan
+  // tracking stays intact (PREMIUM_KEY/premium.plan) so this can flip back
+  // to `premium.plan !== 'free'` the moment payments are re-enabled.
+  const isPremium = true;
   const [sound, setSound] = useState<Audio.Sound | null>(null);
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   useEffect(() => () => { if (sound) sound.unloadAsync(); }, [sound]);
@@ -226,7 +230,7 @@ export default function Mind() {
 
   // ---- private journal --------------------------------------------------------
   // Journaling itself (with crisis detection + adaptive prompt) lives at
-  // /tabs/journal — this screen only shows a lightweight entry count and
+  // /journal — this screen only shows a lightweight entry count and
   // links out, rather than duplicating that safety-sensitive logic here.
   const [journalCount, setJournalCount] = useState<number | null>(null);
   const loadJournal = useCallback(async () => {
@@ -258,7 +262,7 @@ export default function Mind() {
             // filled hue instead of one flat outline color, matching
             // ORIGINAL.html's .moods.mood-custom palette.
             const customColor = MOOD_CUSTOM_COLORS[i];
-            const iconColor = sel ? '#fff' : customMoodIcons ? customColor : colors.mauve;
+            const iconColor = sel ? '#fff' : customMoodIcons ? customColor : palette.textMuted;
             return (
               <Pressable
                 key={m.label}
@@ -343,7 +347,7 @@ export default function Mind() {
         {!!affirmation.author && <Mini style={{ marginTop: 6 }}>— {affirmation.author}</Mini>}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, width: '100%' }}>
           <Button title="New affirmation" variant="ghost" size="sm" onPress={newAffirmation} style={{ flex: 1 }} />
-          <Button title="Browse quotes" variant="ghost" size="sm" onPress={() => router.push('/tabs/quotes')} style={{ flex: 1 }} />
+          <Button title="Browse quotes" variant="ghost" size="sm" onPress={() => router.push('/quotes')} style={{ flex: 1 }} />
         </View>
       </Card>
 
@@ -397,7 +401,7 @@ export default function Mind() {
           <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Write to yourself</Text>
           <Mini>Sealed for 30 days, with room for photos</Mini>
         </View>
-        <Button title="Open" variant="ghost" size="sm" onPress={() => router.push('/tabs/letter')} />
+        <Button title="Open" variant="ghost" size="sm" onPress={() => router.push('/letter')} style={{ width: 90 }} />
       </Card>
 
       <SectionLabel>Weekly reflection</SectionLabel>
@@ -409,30 +413,30 @@ export default function Mind() {
       </Card>
 
       <SectionLabel>Private journal</SectionLabel>
-      <Pressable onPress={() => router.push('/tabs/journal')}>
+      <Pressable onPress={() => router.push('/journal')}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icon name="book" size={22} color={colors.roseDeep} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Open your journal</Text>
             <Mini>{journalCount != null ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · ` : ''}Private to you, with a daily prompt</Mini>
           </View>
-          <Icon name="trend" size={16} color={colors.mauveSoft} />
+          <Icon name="trend" size={16} color={palette.textMuted} />
         </Card>
       </Pressable>
 
-      <Pressable onPress={() => router.push('/tabs/values')} style={{ marginTop: 10 }}>
+      <Pressable onPress={() => router.push('/values')} style={{ marginTop: 10 }}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icon name="gem" size={22} color={colors.roseDeep} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>My Values & Why</Text>
             <Mini>What matters to you, and why — we'll bring it back when things get hard</Mini>
           </View>
-          <Icon name="trend" size={16} color={colors.mauveSoft} />
+          <Icon name="trend" size={16} color={palette.textMuted} />
         </Card>
       </Pressable>
 
       <Pressable
-        onPress={() => router.push('/tabs/support')}
+        onPress={() => router.push('/support')}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFF0F4', borderWidth: 1, borderColor: colors.blushDeep, borderRadius: 16, padding: 14, marginTop: 14 }}
       >
         <Icon name="lifering" size={22} color={colors.roseDeep} strokeWidth={1.7} />

@@ -1,5 +1,5 @@
 // ============================================================================
-// app/tabs/breathing.tsx — animated 4-7-8 grounding tool.
+// app/breathing.tsx — animated 4-7-8 grounding tool.
 // ----------------------------------------------------------------------------
 // An expanding/contracting circle guides the 4-7-8 pattern: inhale 4s, hold 7s,
 // exhale 8s. Runs a few cycles, then awards XP. The animation uses the native
@@ -10,10 +10,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Animated, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, BackButton } from '../../lib/ui';
-import { useFeedback } from '../../lib/useFeedback';
-import { completeBreathing, XP } from '../../lib/actions';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Button, BackButton } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { completeBreathing, XP } from '../lib/actions';
 
 type Phase = 'ready' | 'inhale' | 'hold' | 'exhale' | 'done';
 const CYCLES = 3;
