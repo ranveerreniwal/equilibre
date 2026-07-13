@@ -79,6 +79,26 @@ export default function TobaccoScreen() {
     });
   }
 
+  function tapLocation(loc: string) {
+    Alert.alert(loc, undefined, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Edit', onPress: () => editLocation(loc) },
+      { text: 'Remove', style: 'destructive', onPress: () => removeLocation(loc) },
+    ]);
+  }
+
+  function editLocation(loc: string) {
+    prompt('Edit trigger location', undefined, (text) => {
+      const next = text?.trim();
+      if (!next) return;
+      setTobacco((prev) => ({ ...prev, locations: prev.locations.map((l) => (l === loc ? next : l)) }));
+    }, 'plain-text', loc);
+  }
+
+  function removeLocation(loc: string) {
+    setTobacco((prev) => ({ ...prev, locations: prev.locations.filter((l) => l !== loc) }));
+  }
+
   function editCostPerDay() {
     prompt('Cost per day', 'What you used to spend per day, in ₹ — this is what "money saved" is based on.', (text) => {
       const value = parseFloat(text ?? '');
@@ -162,11 +182,12 @@ export default function TobaccoScreen() {
         <Mini style={{ marginBottom: 8 }}>You'll get a gentle nudge near these spots</Mini>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           {locations.map((loc) => (
-            <Pill key={loc} label={loc} icon="pin" onPress={() => show('Nudge set for this spot', 'success')} />
+            <Pill key={loc} label={loc} icon="pin" onPress={() => tapLocation(loc)} />
           ))}
           <Pill label="+ Add" onPress={addLocation} />
         </View>
       </Card>
+      <Mini style={{ marginHorizontal: 4, marginBottom: 8 }}>Tip: tap a spot to edit or remove it.</Mini>
 
       <SectionLabel>Did you know?</SectionLabel>
       <Card>
