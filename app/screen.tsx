@@ -161,7 +161,7 @@ export default function ScreenTimeScreen() {
           <Icon name="lock" size={44} color="#fff" strokeWidth={1.6} />
           <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 24, color: '#fff', marginTop: 12 }}>Focus mode</Text>
           <Text style={{ fontSize: 13, color: 'rgba(255,255,255,.7)', textAlign: 'center', lineHeight: 19, maxWidth: 280, marginTop: 8 }}>
-            Notifications are muted. Put your phone down and come back when you're ready.
+            Put your phone down and come back when you're ready — this screen just holds space for it, so turn on Do Not Disturb yourself if you want notifications silenced too.
           </Text>
           <Button title="End focus mode" size="sm" onPress={() => setFocusOpen(false)} style={{ marginTop: 24, maxWidth: 280 }} />
         </View>

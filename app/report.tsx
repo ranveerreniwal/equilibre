@@ -1,7 +1,8 @@
 // ============================================================================
 // app/report.tsx — Weekly report (ORIGINAL.html #s-report). Overall
 // balance %, progress by area, this week's activity, an insight, PDF export
-// (lib/pdf.ts). Rebuilds from real data every Monday — no manual reset.
+// (lib/pdf.ts). A rolling trailing-7-days window, not calendar weeks — no
+// manual reset needed.
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
@@ -13,7 +14,7 @@ import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { useProfile } from '../lib/useProfile';
-import { useLocalState } from '../lib/localStore';
+import { useLocalState, daysBetween } from '../lib/localStore';
 import {
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
   STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN,
@@ -67,13 +68,13 @@ export default function ReportScreen() {
   }
 
   const load = useCallback(async () => {
-    const res = await apiGet<{ summary: WeeklySummary }>('/api/weekly-reflection');
+    const res = await apiGet<{ summary: WeeklySummary }>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}`);
     if (res?.summary) setSummary(res.summary);
     setPdfLockMs(await getPdfLockRemainingMs());
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const tobaccoDays = tobacco.quitDate ? Math.max(0, Math.floor((Date.now() - new Date(tobacco.quitDate).getTime()) / 86400000)) : 0;
+  const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const tobaccoPct = Math.min(100, Math.round((tobaccoDays / 30) * 100));
   const weekFreeDays = last7Days().filter((d) => alcohol.weekLog[d] === 'free').length;
   const alcoholPct = Math.min(100, Math.round((weekFreeDays / 7) * 100));
@@ -181,7 +182,7 @@ export default function ReportScreen() {
       <Mini style={{ textAlign: 'center', marginTop: 8 }}>
         {pdfLockMs > 0
           ? "You can download a new report once every 3 days."
-          : "Your report resets every Monday and rebuilds from what you actually do in the app."}
+          : "Your report covers the last 7 days and rebuilds from what you actually do in the app."}
       </Mini>
     </ScrollView>
   );

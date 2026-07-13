@@ -107,7 +107,7 @@ export default function ProfileScreen() {
   }
 
   function resetAppData() {
-    Alert.alert('Reset app data?', 'This clears all local trackers (challenges, tobacco/alcohol/study/screen logs) on this device. Your account, XP, and streak are untouched.', [
+    Alert.alert('Reset app data?', 'This clears all local trackers on this device — tobacco/alcohol/study/screen logs and your last mood + affirmation. Your account, XP, streak, and challenges are untouched.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Reset',

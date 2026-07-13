@@ -222,7 +222,7 @@ export default function Mind() {
   const [reflectionBusy, setReflectionBusy] = useState(false);
   async function generateReflection() {
     setReflectionBusy(true);
-    const res = await apiGet<{ reflection: string }>('/api/weekly-reflection');
+    const res = await apiGet<{ reflection: string }>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}`);
     setReflectionBusy(false);
     if (res?.reflection) setReflection(res.reflection);
     else show('Could not build your reflection right now.', 'error');

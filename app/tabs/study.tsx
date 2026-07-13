@@ -28,7 +28,9 @@ import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
 
 const TIMER_PRESETS = [25, 45, 60, 90];
 const BREAK_PRESETS = [5, 10, 15];
+const LONG_BREAK_PRESETS = [15, 20, 30];
 const LOCK_PRESETS = [30, 60, 120];
+const ROUNDS_PER_LONG_BREAK = 4;
 
 function fmtClock(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
@@ -76,7 +78,8 @@ export default function Study() {
   // ---- study method 1: Pomodoro timer (work/break auto-cycling) ----
   const [timerMins, setTimerMins] = useState(25);
   const [breakMins, setBreakMins] = useState(5);
-  const [pomodoroPhase, setPomodoroPhase] = useState<'work' | 'break'>('work');
+  const [longBreakMins, setLongBreakMins] = useState(15);
+  const [pomodoroPhase, setPomodoroPhase] = useState<'work' | 'break' | 'longBreak'>('work');
   const [cyclesCompleted, setCyclesCompleted] = useState(0);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [running, setRunning] = useState(false);
@@ -97,13 +100,15 @@ export default function Study() {
                   focusSessionsCount: prev.focusSessionsCount + 1,
                 };
               });
-              setCyclesCompleted((c) => c + 1);
-              setPomodoroPhase('break');
-              show('Work session done — break time', 'success');
-              return breakMins * 60;
+              const round = cyclesCompleted + 1;
+              setCyclesCompleted(round);
+              const isLongBreak = round % ROUNDS_PER_LONG_BREAK === 0;
+              setPomodoroPhase(isLongBreak ? 'longBreak' : 'break');
+              show(isLongBreak ? "Work session done — long break time" : 'Work session done — break time', 'success');
+              return (isLongBreak ? longBreakMins : breakMins) * 60;
             }
             setPomodoroPhase('work');
-            show('Break over — back to focus', 'success');
+            show(pomodoroPhase === 'longBreak' ? 'Long break over — back to focus' : 'Break over — back to focus', 'success');
             return timerMins * 60;
           }
           return s - 1;
@@ -111,7 +116,7 @@ export default function Study() {
       }, 1000);
     }
     return () => { if (tickRef.current) clearInterval(tickRef.current); };
-  }, [running, pomodoroPhase, timerMins, breakMins]);
+  }, [running, pomodoroPhase, timerMins, breakMins, longBreakMins, cyclesCompleted]);
 
   function pickTimer(mins: number) {
     setTimerMins(mins);
@@ -122,6 +127,10 @@ export default function Study() {
   function pickBreak(mins: number) {
     setBreakMins(mins);
     if (pomodoroPhase === 'break') setSecondsLeft(mins * 60);
+  }
+  function pickLongBreak(mins: number) {
+    setLongBreakMins(mins);
+    if (pomodoroPhase === 'longBreak') setSecondsLeft(mins * 60);
   }
   function toggleTimer() { setRunning((r) => !r); }
   function resetTimer() {
@@ -142,6 +151,13 @@ export default function Study() {
       const mins = parseCustomDuration(text ?? '');
       if (!mins || mins <= 0) return show('Could not read that duration', 'error');
       pickBreak(mins);
+    });
+  }
+  function pickCustomLongBreak() {
+    prompt('Custom long break length', 'e.g. "20", or "2:15"', (text) => {
+      const mins = parseCustomDuration(text ?? '');
+      if (!mins || mins <= 0) return show('Could not read that duration', 'error');
+      pickLongBreak(mins);
     });
   }
 
@@ -382,13 +398,15 @@ export default function Study() {
       <Card>
         <Mini style={{ textAlign: 'center' }}>Study method 1 · Pomodoro timer</Mini>
         <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: pomodoroPhase === 'break' ? colors.good : palette.text }}>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: pomodoroPhase !== 'work' ? colors.good : palette.text }}>
             {fmtClock(secondsLeft)}
           </Text>
           <Mini style={{ marginTop: 2, textTransform: 'uppercase', letterSpacing: 1 }}>
-            {pomodoroPhase === 'break'
-              ? (running ? 'Break — relax' : 'Break paused')
-              : (running ? 'Focusing…' : 'Pick a length below')}
+            {pomodoroPhase === 'longBreak'
+              ? (running ? 'Long break — relax' : 'Long break paused')
+              : pomodoroPhase === 'break'
+                ? (running ? 'Break — relax' : 'Break paused')
+                : (running ? 'Focusing…' : 'Pick a length below')}
             {cyclesCompleted > 0 ? ` · Round ${cyclesCompleted + 1}` : ''}
           </Mini>
         </View>
@@ -405,6 +423,13 @@ export default function Study() {
             <Pill key={m} label={`${m} min`} active={breakMins === m} onPress={() => pickBreak(m)} />
           ))}
           <Pill label="Custom" active={!BREAK_PRESETS.includes(breakMins)} onPress={pickCustomBreak} />
+        </View>
+        <Mini style={{ marginTop: 10, marginBottom: 4 }}>Long break length (every {ROUNDS_PER_LONG_BREAK}th round)</Mini>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+          {LONG_BREAK_PRESETS.map((m) => (
+            <Pill key={m} label={`${m} min`} active={longBreakMins === m} onPress={() => pickLongBreak(m)} />
+          ))}
+          <Pill label="Custom" active={!LONG_BREAK_PRESETS.includes(longBreakMins)} onPress={pickCustomLongBreak} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
           <Button title={running ? 'Pause' : 'Start'} size="sm" onPress={toggleTimer} style={{ flex: 1 }} />
@@ -450,7 +475,7 @@ export default function Study() {
           Deep Focus Lock
         </Text>
         <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, lineHeight: 19, marginTop: 6, marginBottom: 12 }}>
-          Locks the app into a full-screen study shield for a set time. Tap "Finish early" any time to end it.
+          Puts up a full-screen study shield for a set time — no exit button, just a "Finish early" that makes you confirm first.
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 }}>
           {LOCK_PRESETS.map((m) => (
@@ -556,7 +581,7 @@ export default function Study() {
               <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 24, color: '#fff', marginTop: 12 }}>Deep Focus</Text>
               <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 64, color: '#fff', marginVertical: 6 }}>{fmtClock(lockSecondsLeft)}</Text>
               <Text style={{ fontSize: 13, color: 'rgba(255,255,255,.7)', textAlign: 'center', lineHeight: 19, maxWidth: 280 }}>
-                Distractions are locked. Stay with your work.
+                Stay with your work — exiting early needs a confirm.
               </Text>
               <Button title="Finish early — I'm done" size="sm" onPress={requestFinishEarly} style={{ marginTop: 24, maxWidth: 280 }} />
             </>

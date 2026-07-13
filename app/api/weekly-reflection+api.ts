@@ -15,15 +15,23 @@ export async function GET(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
+  // The client's UTC offset in minutes (JS Date#getTimezoneOffset convention:
+  // UTC = local + offset), so "day" boundaries below match the user's own
+  // calendar day instead of the server's UTC day.
+  const url = new URL(req.url);
+  const tzOffsetMin = Number(url.searchParams.get('tzOffsetMin'));
+  const offsetMs = Number.isFinite(tzOffsetMin) ? tzOffsetMin * 60000 : 0;
+  const localDay = (iso: string) => new Date(new Date(iso).getTime() - offsetMs).toISOString().slice(0, 10);
+
   const now = new Date();
   const weekAgoDate = new Date(Date.now() - 7 * 24 * 3600 * 1000);
   const weekAgo = weekAgoDate.toISOString();
 
   // Pull the week's shareable-with-self data (RLS: owner-only reads here).
-  const [checkins, wins, journalCount, profile] = await Promise.all([
+  const [checkins, wins, journalEntries, profile] = await Promise.all([
     authed.db.from('checkins').select('mood, goal, created_at').gte('created_at', weekAgo),
     authed.db.from('wins').select('text, created_at').gte('created_at', weekAgo),
-    authed.db.from('journal_entries').select('id', { count: 'exact', head: true }).gte('created_at', weekAgo),
+    authed.db.from('journal_entries').select('created_at').gte('created_at', weekAgo),
     authed.db.from('profiles').select('display_name, streak, xp').eq('id', authed.userId).single(),
   ]);
 
@@ -37,12 +45,17 @@ export async function GET(req: Request): Promise<Response> {
   const name = profile.data?.display_name ?? 'friend';
   const streak = profile.data?.streak ?? 0;
 
+  // Distinct calendar days journaled, not raw entry count — multiple entries
+  // on the same day shouldn't inflate this past the number of days it covers.
+  const journalRows = (journalEntries.data ?? []) as { created_at: string }[];
+  const journaledDays = new Set(journalRows.map((j) => localDay(j.created_at))).size;
+
   // Real per-day mood averages this week, for the PDF's "peaked on X" read —
-  // grouped from the same checkins rows already fetched above, not a second
-  // query or an invented pattern.
+  // grouped from the same checkins rows already fetched above, by the user's
+  // own local day rather than the server's UTC day.
   const byDay = new Map<string, number[]>();
   for (const c of checkinRows) {
-    const day = c.created_at.slice(0, 10); // YYYY-MM-DD, UTC calendar day
+    const day = localDay(c.created_at);
     if (!byDay.has(day)) byDay.set(day, []);
     byDay.get(day)!.push(c.mood);
   }
@@ -55,7 +68,7 @@ export async function GET(req: Request): Promise<Response> {
     name,
     check_ins_this_week: moods.length,
     average_mood_1to10: avgMood,
-    journaled_days: journalCount.count ?? 0,
+    journaled_days: journaledDays,
     current_streak: streak,
     recent_wins: winTexts,
     recent_wins_detailed: winRows.slice(0, 5).map((w) => ({ text: w.text, created_at: w.created_at })),

@@ -24,7 +24,7 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { apiGet } from './api';
-import { getJSON } from './localStore';
+import { getJSON, daysBetween } from './localStore';
 import {
   PDF_PREFS_KEY, DEFAULT_PDF_PREFS,
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
@@ -91,7 +91,7 @@ async function gatherAreas(selectedAreas: string[], summary: WeeklyResponse['sum
     getJSON(SCREEN_KEY, DEFAULT_SCREEN),
   ]);
 
-  const tobaccoDays = tobacco.quitDate ? Math.max(0, Math.floor((Date.now() - new Date(tobacco.quitDate).getTime()) / 86400000)) : 0;
+  const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const days = last7Days();
   const weekFreeDays = days.filter((d) => alcohol.weekLog[d] === 'free').length;
   const studyDone = study.goals.filter((g) => g.done).length;
@@ -141,12 +141,12 @@ async function gatherAreas(selectedAreas: string[], summary: WeeklyResponse['sum
       statLabel: `${studyDone} / ${studyTotal || 0} goals`,
       pct: Math.round((studyDone / (studyTotal || 1)) * 100),
       note: studyTotal === 0
-        ? 'No study goals set this week.'
+        ? 'No study goals set yet.'
         : studyDone === studyTotal
           ? 'All goals met — a strong week.'
           : studyDone === 0
-            ? 'No goals completed yet this week.'
-            : `${studyDone} goal${studyDone === 1 ? '' : 's'} met, ${studyTotal - studyDone} rolled over — a fresh start waiting next week.`,
+            ? 'No goals completed yet.'
+            : `${studyDone} goal${studyDone === 1 ? '' : 's'} met, ${studyTotal - studyDone} still open.`,
     },
     screen: {
       key: 'screen', name: 'Technology', color: colors.catScreen,
@@ -407,7 +407,7 @@ export async function exportWeeklyPdf(): Promise<{ ok: true } | { ok: false; err
     }
 
     const [data, prefs, auth] = await Promise.all([
-      apiGet<WeeklyResponse>('/api/weekly-reflection'),
+      apiGet<WeeklyResponse>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}`),
       getJSON(PDF_PREFS_KEY, DEFAULT_PDF_PREFS),
       supabase.auth.getUser(),
     ]);
@@ -434,8 +434,11 @@ export async function exportWeeklyPdf(): Promise<{ ok: true } | { ok: false; err
     const { error: lockError } = await supabase.rpc('record_pdf_download');
     if (lockError) {
       const m = lockError.message.match(/PDF_LOCKED:(\d+)/);
-      const remainingMs = m ? parseInt(m[1], 10) * 1000 : PDF_LOCK_DAYS * 24 * 3600 * 1000;
-      return { ok: false, error: `You can download your next report in ${formatLockRemaining(remainingMs)}.` };
+      if (m) {
+        const remainingMs = parseInt(m[1], 10) * 1000;
+        return { ok: false, error: `You can download your next report in ${formatLockRemaining(remainingMs)}.` };
+      }
+      return { ok: false, error: 'Could not save your download — please try again.' };
     }
 
     if (await Sharing.isAvailableAsync()) {
