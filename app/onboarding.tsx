@@ -16,6 +16,7 @@ import { Logo } from '../lib/Logo';
 import { colors, typography } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { useFeedback } from '../lib/useFeedback';
+import { useMarkOnboardingDone } from './_layout';
 
 interface AreaOption { key: string; label: string; icon: IconName; color: string }
 const AREAS: AreaOption[] = [
@@ -32,6 +33,7 @@ export default function Onboarding() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const markOnboardingDone = useMarkOnboardingDone();
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<string[]>(DEFAULT_SELECTED);
@@ -52,6 +54,7 @@ export default function Onboarding() {
       .eq('id', uid);
     setSaving(false);
     if (error) return show(error.message, 'error');
+    markOnboardingDone();
     router.replace('/tabs');
   }
 

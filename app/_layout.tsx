@@ -20,7 +20,7 @@
 // the flat Tabs navigator (a tab switch, not a stack push) does not.
 // ============================================================================
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback, createContext, useContext } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { Stack, Redirect, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
@@ -28,6 +28,17 @@ import { ThemeProvider, useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { scheduleInactivityNudge } from '../lib/notifications';
 import type { Session } from '@supabase/supabase-js';
+
+// Lets app/onboarding.tsx tell the Gate directly "focus_areas is saved now"
+// the instant it finishes, instead of the Gate only finding out on the next
+// sign-in event — needsOnboarding below is otherwise only recomputed when
+// `session` changes, so without this, finishing onboarding immediately
+// bounced back to /onboarding (Gate still held the stale `true` from before
+// the save) even though the save itself succeeded.
+const OnboardingDoneContext = createContext<() => void>(() => {});
+export function useMarkOnboardingDone() {
+  return useContext(OnboardingDoneContext);
+}
 
 function Gate({ fontsReady }: { fontsReady: boolean }) {
   const { palette } = useTheme();
@@ -78,6 +89,8 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
     if (session) scheduleInactivityNudge();
   }, [session]);
 
+  const markOnboardingDone = useCallback(() => setNeedsOnboarding(false), []);
+
   const inAuth = segments[0] === 'auth';
   const inOnboarding = segments[0] === 'onboarding';
   // Establishing a password-recovery session on this screen makes `session`
@@ -90,17 +103,19 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   const showOverlay = !canRedirect;
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
-      <Stack screenOptions={{ headerShown: false }} />
-      {showOverlay && (
-        <View style={[StyleSheet.absoluteFillObject, styles.overlay, { backgroundColor: palette.bg }]}>
-          <ActivityIndicator color={palette.accent} size="large" />
-        </View>
-      )}
-      {canRedirect && !session && !inAuth && <Redirect href="/auth" />}
-      {canRedirect && session && needsOnboarding && !inOnboarding && <Redirect href="/onboarding" />}
-      {canRedirect && session && needsOnboarding === false && (inAuth || inOnboarding) && !inPasswordReset && <Redirect href="/tabs" />}
-    </View>
+    <OnboardingDoneContext.Provider value={markOnboardingDone}>
+      <View style={{ flex: 1, backgroundColor: palette.bg }}>
+        <Stack screenOptions={{ headerShown: false }} />
+        {showOverlay && (
+          <View style={[StyleSheet.absoluteFillObject, styles.overlay, { backgroundColor: palette.bg }]}>
+            <ActivityIndicator color={palette.accent} size="large" />
+          </View>
+        )}
+        {canRedirect && !session && !inAuth && <Redirect href="/auth" />}
+        {canRedirect && session && needsOnboarding && !inOnboarding && <Redirect href="/onboarding" />}
+        {canRedirect && session && needsOnboarding === false && (inAuth || inOnboarding) && !inPasswordReset && <Redirect href="/tabs" />}
+      </View>
+    </OnboardingDoneContext.Provider>
   );
 }
 
