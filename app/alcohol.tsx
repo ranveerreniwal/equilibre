@@ -5,7 +5,7 @@
 // ============================================================================
 
 import React from 'react';
-import { View, ScrollView, Pressable, Alert, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton } from '../lib/ui';
@@ -13,6 +13,7 @@ import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
+import { useConfirm } from '../lib/useConfirm';
 import { useLocalState, todayKey } from '../lib/localStore';
 import { ALCOHOL_KEY, DEFAULT_ALCOHOL } from '../lib/trackers';
 
@@ -33,6 +34,7 @@ export default function AlcoholScreen() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
+  const { confirm, Confirm } = useConfirm();
   const [alcohol, setAlcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
 
   const week = last7Days();
@@ -63,7 +65,7 @@ export default function AlcoholScreen() {
   // Real stakes at the moment of the decision — matches Tobacco's existing
   // "Had one?" confirmation pattern, which Log a drink didn't have at all.
   function confirmLogDrink() {
-    Alert.alert(
+    confirm(
       'Log a drink?',
       `That's ₹${alcohol.costPerDrink} and ~${alcohol.calsPerDrink} cal, and puts you at ${drinkDaysCount + 1} drink day${drinkDaysCount + 1 === 1 ? '' : 's'} this week (goal: ≤3 to hit 4 free days). Log it anyway?`,
       [
@@ -77,6 +79,7 @@ export default function AlcoholScreen() {
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
       <Prompt />
+      <Confirm />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <View style={[styles.catLogo, { backgroundColor: colors.catAlcohol }]}>

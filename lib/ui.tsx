@@ -53,18 +53,19 @@ export function Button(props: {
   icon?: IconName;
   loading?: boolean;
   disabled?: boolean;
+  danger?: boolean; // ghost-only: red text/border for a destructive choice
   style?: ViewStyle;
 }) {
   const { palette } = useTheme();
-  const { title, onPress, variant = 'primary', size = 'md', icon, loading, disabled, style } = props;
+  const { title, onPress, variant = 'primary', size = 'md', icon, loading, disabled, danger, style } = props;
   const isPrimary = variant === 'primary';
   const isDark = variant === 'dark';
   const isDisabled = disabled || loading;
   const sm = size === 'sm';
 
   const bg = isDark ? colors.ink : isPrimary ? palette.accent : palette.surface;
-  const border = isDark ? colors.ink : isPrimary ? palette.accent : palette.border;
-  const textColor = isDark || isPrimary ? palette.accentInk : palette.text;
+  const border = isDark ? colors.ink : isPrimary ? palette.accent : danger ? palette.danger : palette.border;
+  const textColor = isDark || isPrimary ? palette.accentInk : danger ? palette.danger : palette.text;
 
   return (
     <Pressable

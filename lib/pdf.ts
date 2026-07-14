@@ -21,6 +21,7 @@
 // storage isn't the source of truth anymore.
 // ============================================================================
 
+import { Platform } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { apiGet } from './api';
@@ -400,6 +401,13 @@ function buildHtml(r: WeeklyResponse, areas: AreaRow[], prefs: typeof DEFAULT_PD
 }
 
 export async function exportWeeklyPdf(): Promise<{ ok: true } | { ok: false; error: string }> {
+  // expo-print's web module ignores the html/dimensions we pass it entirely
+  // and just calls window.print() — there's no way to generate an actual PDF
+  // file this way on web, so fail clearly up front rather than burning a
+  // PDF-lock window attempt on a call that would throw partway through.
+  if (Platform.OS === 'web') {
+    return { ok: false, error: 'PDF export isn\'t available in the browser version yet — use the iOS app for this.' };
+  }
   try {
     const remaining = await getPdfLockRemainingMs();
     if (remaining > 0) {

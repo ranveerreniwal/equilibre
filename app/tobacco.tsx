@@ -5,7 +5,7 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Pressable, Alert, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Platform, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButton } from '../lib/ui';
@@ -13,6 +13,7 @@ import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
+import { useConfirm } from '../lib/useConfirm';
 import { useLocalState, getJSON, daysBetween } from '../lib/localStore';
 import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation, TOBACCO_LOCATION_LIMIT } from '../lib/trackers';
 import { moderateText } from '../lib/moderation';
@@ -32,6 +33,7 @@ export default function TobaccoScreen() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
+  const { confirm, Confirm } = useConfirm();
   const [tobacco, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
   const locations = normalizeLocations(tobacco.locations);
 
@@ -72,7 +74,7 @@ export default function TobaccoScreen() {
     const resilience = tobacco.relapses > 0
       ? ` You've restarted ${tobacco.relapses} time${tobacco.relapses === 1 ? '' : 's'} before, and made it back here — this one counts too.`
       : '';
-    Alert.alert('Had one?', `${stakes}${resilience} Reset the streak?`, [
+    confirm('Had one?', `${stakes}${resilience} Reset the streak?`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Reset streak',
@@ -93,7 +95,11 @@ export default function TobaccoScreen() {
     if (locations.length >= TOBACCO_LOCATION_LIMIT) {
       return show(`You've reached the ${TOBACCO_LOCATION_LIMIT}-spot limit — remove one first`, 'error');
     }
-    Alert.alert('Add a trigger location', undefined, [
+    // react-native-maps has no real web renderer (it resolves to a blank
+    // placeholder there), so the map picker isn't offered on web at all —
+    // go straight to the one option that actually works everywhere.
+    if (Platform.OS === 'web') return addLocationManually();
+    confirm('Add a trigger location', undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Pick on map', onPress: () => router.push('/tobacco-location-picker') },
       { text: 'Type a name', onPress: addLocationManually },
@@ -117,7 +123,7 @@ export default function TobaccoScreen() {
   }
 
   function tapLocation(loc: TriggerLocation) {
-    Alert.alert(loc.name, undefined, [
+    confirm(loc.name, undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Rename', onPress: () => editLocation(loc) },
       { text: 'Remove', style: 'destructive', onPress: () => removeLocation(loc) },
@@ -176,6 +182,7 @@ export default function TobaccoScreen() {
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
       <Prompt />
+      <Confirm />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <View style={[styles.catLogo, { backgroundColor: colors.catTobacco }]}>

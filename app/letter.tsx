@@ -12,7 +12,7 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View, Image, Pressable, Alert, StyleSheet } from 'react-native';
+import { ScrollView, View, Image, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../lib/ThemeProvider';
@@ -20,6 +20,7 @@ import { Text, Card, Button, Input, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { colors } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
+import { useConfirm } from '../lib/useConfirm';
 import { apiGet, apiPost } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useProfile } from '../lib/useProfile';
@@ -62,6 +63,7 @@ export default function LetterScreen() {
   const { palette, isDark } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { confirm, Confirm } = useConfirm();
   const { profile } = useProfile();
   const [body, setBody] = useState('');
   const [letters, setLetters] = useState<Letter[]>([]);
@@ -92,7 +94,7 @@ export default function LetterScreen() {
 
   function addPhoto() {
     if (pendingPhotos.length >= PHOTO_LIMIT) return show(`Up to ${PHOTO_LIMIT} photos per letter`, 'error');
-    Alert.alert('Add a photo', undefined, [
+    confirm('Add a photo', undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Take photo', onPress: () => pickPhoto('camera') },
       { text: 'Choose from library', onPress: () => pickPhoto('library') },
@@ -166,6 +168,7 @@ export default function LetterScreen() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Confirm />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
         <Text variant="title">Letter to Future Me</Text>

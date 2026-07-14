@@ -140,11 +140,15 @@ export async function scheduleStreakNudge(streak: number, checkedInToday: boolea
   if ((await getNotifPermissionStatus()) !== 'granted') return;
 
   const fireAt = computeStreakNudgeTime(new Date());
+  // expo-notifications has no real scheduling implementation on web (its web
+  // fallback module has no scheduleNotificationAsync at all, so this throws
+  // UnavailabilityError there) — best-effort like the cancel call above,
+  // since a missed reminder nudge is never something to alarm the user over.
   await Notifications.scheduleNotificationAsync({
     identifier: STREAK_NUDGE_ID,
     content: { title: 'Équilibre', body: streakNudgeCopy(streak) },
     trigger: fireAt,
-  });
+  }).catch(() => {});
 }
 
 // ---------------------------------------------------------------------------
@@ -185,9 +189,10 @@ export async function scheduleInactivityNudge(): Promise<void> {
 
   const target = new Date(Date.now() + INACTIVITY_DAYS * 24 * 3600 * 1000);
   const fireAt = clampOutOfQuietHours(target);
+  // Same web caveat as scheduleStreakNudge above.
   await Notifications.scheduleNotificationAsync({
     identifier: INACTIVITY_NUDGE_ID,
     content: { title: 'Équilibre', body: inactivityNudgeCopy() },
     trigger: fireAt,
-  });
+  }).catch(() => {});
 }

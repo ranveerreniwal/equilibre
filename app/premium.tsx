@@ -7,7 +7,7 @@
 // ============================================================================
 
 import React from 'react';
-import { View, ScrollView, Alert, StyleSheet } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Mini, Button, BackButton } from '../lib/ui';
@@ -16,6 +16,7 @@ import { colors, typography } from '../lib/theme';
 import { useLocalState } from '../lib/localStore';
 import { PREMIUM_KEY, DEFAULT_PREMIUM, PremiumPlan } from '../lib/trackers';
 import { useFeedback } from '../lib/useFeedback';
+import { useConfirm } from '../lib/useConfirm';
 
 const FEATURES = [
   'Unlimited calming sound tracks',
@@ -28,6 +29,7 @@ export default function PremiumScreen() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { confirm, Confirm } = useConfirm();
   const [premium, setPremium] = useLocalState(PREMIUM_KEY, DEFAULT_PREMIUM);
   const isPremium = premium.plan !== 'free';
 
@@ -36,7 +38,7 @@ export default function PremiumScreen() {
     show('Premium unlocked — no real payment was taken (not wired up yet)', 'success');
   }
   function cancel() {
-    Alert.alert('Cancel Premium?', undefined, [
+    confirm('Cancel Premium?', undefined, [
       { text: 'Keep it', style: 'cancel' },
       { text: 'Cancel', style: 'destructive', onPress: () => setPremium({ plan: 'free' }) },
     ]);
@@ -45,6 +47,7 @@ export default function PremiumScreen() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Confirm />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <Icon name="gem" size={22} color={palette.text} />

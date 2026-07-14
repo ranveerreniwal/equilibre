@@ -18,13 +18,14 @@
 // ============================================================================
 
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, Platform, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import MapView, { Marker, Region, MapPressEvent, MarkerDragStartEndEvent } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Input, Button, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
+import { typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useLocalState } from '../lib/localStore';
@@ -138,6 +139,28 @@ export default function TobaccoLocationPicker() {
     });
   }
 
+  // react-native-maps has no working web renderer (MapView resolves to a
+  // blank placeholder there, and Marker has no web variant at all) — rather
+  // than let someone land on a dead screen, app/tobacco.tsx already skips
+  // offering this route on web, but this guard covers anyone who reaches it
+  // directly (a bookmark, a shared link, back-forward cache).
+  if (Platform.OS === 'web') {
+    return (
+      <View style={{ flex: 1, backgroundColor: palette.bg, alignItems: 'center', justifyContent: 'center', padding: 30 }}>
+        <View style={styles.backWrapStatic}>
+          <BackButton onPress={() => router.back()} />
+        </View>
+        <Icon name="pin" size={32} color={palette.textMuted} />
+        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 18, color: palette.text, marginTop: 14, textAlign: 'center' }}>
+          Map picker isn't available on web
+        </Text>
+        <Text variant="muted" style={{ textAlign: 'center', marginTop: 8, maxWidth: 280 }}>
+          Go back and use "Type a name" to add a trigger location instead — the map picker needs the iOS app.
+        </Text>
+      </View>
+    );
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg }}>
       <Feedback />
@@ -191,6 +214,7 @@ export default function TobaccoLocationPicker() {
 }
 
 const styles = StyleSheet.create({
+  backWrapStatic: { position: 'absolute', top: 60, left: 20 },
   topWrap: {
     position: 'absolute', top: 60, left: 20, right: 20,
     flexDirection: 'row', alignItems: 'center', gap: 10,

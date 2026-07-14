@@ -10,7 +10,7 @@
 // ============================================================================
 
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, Linking, Alert, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Linking, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, BackButton } from '../lib/ui';
@@ -18,6 +18,7 @@ import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
+import { useConfirm } from '../lib/useConfirm';
 import { useLocalState } from '../lib/localStore';
 import { SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS, SupportContact } from '../lib/trackers';
 
@@ -32,6 +33,7 @@ export default function SupportScreen() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
+  const { confirm, Confirm } = useConfirm();
   const [contacts, setContacts] = useLocalState<SupportContact[]>(SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS);
 
   function reachOut() {
@@ -58,7 +60,7 @@ export default function SupportScreen() {
   }
 
   function removeContact(id: string) {
-    Alert.alert('Remove this contact?', undefined, [
+    confirm('Remove this contact?', undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Remove', style: 'destructive', onPress: () => setContacts((prev) => prev.filter((c) => c.id !== id)) },
     ]);
@@ -68,6 +70,7 @@ export default function SupportScreen() {
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
       <Prompt />
+      <Confirm />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <Icon name="lifering" size={22} color={palette.text} />

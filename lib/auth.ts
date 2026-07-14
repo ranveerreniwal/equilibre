@@ -14,6 +14,7 @@
 // "catch and cleanly bubble up" requirement).
 // ============================================================================
 
+import { Platform } from 'react-native';
 import { supabase } from './supabase';
 
 export type AuthResult =
@@ -71,9 +72,18 @@ export async function login(email: string, password: string): Promise<AuthResult
 // ----------------------------------------------------------------------------
 export async function forgotPassword(email: string): Promise<AuthResult> {
   if (!EMAIL_RE.test(email)) return { ok: false, error: 'Enter a valid email.' };
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: 'equilibre://auth/reset-password',
-  });
+  // The equilibre:// custom scheme only means anything on a device that has
+  // the app installed — a web tester's browser has nowhere to send it, so
+  // the reset link would just do nothing when clicked. On web, point at the
+  // site's own origin instead; the same /auth/reset-password route handles
+  // both (app/_layout.tsx's Gate already treats it as a real screen either
+  // way). NOTE: this origin also needs to be added to Supabase's Auth ->
+  // URL Configuration -> Redirect URLs allowlist once deployed, or Supabase
+  // will reject the redirect server-side regardless of what's passed here.
+  const redirectTo = Platform.OS === 'web'
+    ? `${window.location.origin}/auth/reset-password`
+    : 'equilibre://auth/reset-password';
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
 }

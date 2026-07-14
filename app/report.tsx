@@ -6,7 +6,7 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView, Platform, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Mini, Button, BackButton, SectionLabel, CheckItem } from '../lib/ui';
@@ -173,16 +173,22 @@ export default function ReportScreen() {
       </Card>
 
       <Button
-        title={pdfLockMs > 0 ? `Available again in ${formatLockRemaining(pdfLockMs)}` : "Download this week's report (PDF)"}
+        title={
+          Platform.OS === 'web'
+            ? 'PDF export not available on web'
+            : pdfLockMs > 0 ? `Available again in ${formatLockRemaining(pdfLockMs)}` : "Download this week's report (PDF)"
+        }
         icon="trend"
         onPress={downloadPdf}
         loading={pdfBusy}
-        disabled={pdfLockMs > 0}
+        disabled={Platform.OS === 'web' || pdfLockMs > 0}
       />
       <Mini style={{ textAlign: 'center', marginTop: 8 }}>
-        {pdfLockMs > 0
-          ? "You can download a new report once every 3 days."
-          : "Your report covers the last 7 days and rebuilds from what you actually do in the app."}
+        {Platform.OS === 'web'
+          ? 'PDF export needs the iOS app — it isn\'t supported in the browser yet.'
+          : pdfLockMs > 0
+            ? "You can download a new report once every 3 days."
+            : "Your report covers the last 7 days and rebuilds from what you actually do in the app."}
       </Mini>
     </ScrollView>
   );

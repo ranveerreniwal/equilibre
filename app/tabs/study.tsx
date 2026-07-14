@@ -9,7 +9,7 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Image, Pressable, Modal, Alert, StyleSheet } from 'react-native';
+import { View, ScrollView, Image, Pressable, Modal, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeProvider';
@@ -18,6 +18,7 @@ import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { usePrompt } from '../../lib/usePrompt';
+import { useConfirm } from '../../lib/useConfirm';
 import { useLocalState, todayKey } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
@@ -57,6 +58,7 @@ export default function Study() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
+  const { confirm, Confirm } = useConfirm();
   const { profile } = useProfile();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
 
@@ -308,7 +310,7 @@ export default function Study() {
       }));
       return;
     }
-    Alert.alert(
+    confirm(
       'Verify with a photo',
       'Attach a quick photo as your own proof. This isn\'t AI-checked — it\'s just for you, on the honor system.',
       [
@@ -397,6 +399,7 @@ export default function Study() {
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
       <Prompt />
+      <Confirm />
       <View style={styles.header}>
         <View style={[styles.catLogo, { backgroundColor: colors.catStudy }]}>
           <Icon name="academics" size={19} color="#fff" />

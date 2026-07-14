@@ -15,7 +15,7 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { View, ScrollView, Pressable, Switch, Platform, Alert, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Switch, Platform, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, StatBox, Avatar } from '../../lib/ui';
@@ -23,6 +23,7 @@ import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { usePrompt } from '../../lib/usePrompt';
+import { useConfirm } from '../../lib/useConfirm';
 import { useProfile } from '../../lib/useProfile';
 import { logout } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -58,6 +59,7 @@ export default function ProfileScreen() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
+  const { confirm, Confirm } = useConfirm();
   const { profile, refresh } = useProfile();
   const [badgeCount, setBadgeCount] = useState(0);
   const [checkinCount, setCheckinCount] = useState(0);
@@ -107,7 +109,7 @@ export default function ProfileScreen() {
   }
 
   function resetAppData() {
-    Alert.alert('Reset app data?', 'This clears all local trackers on this device — tobacco/alcohol/study/screen logs and your last mood + affirmation. Your account, XP, streak, and challenges are untouched.', [
+    confirm('Reset app data?', 'This clears all local trackers on this device — tobacco/alcohol/study/screen logs and your last mood + affirmation. Your account, XP, streak, and challenges are untouched.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Reset',
@@ -143,6 +145,7 @@ export default function ProfileScreen() {
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
       <Prompt />
+      <Confirm />
       <View style={styles.header}>
         <Avatar initial={name.charAt(0).toUpperCase()} emoji={avatarEmoji} goldFrame={hasGoldFrame} />
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 22, color: palette.text, flex: 1 }}>{name}</Text>

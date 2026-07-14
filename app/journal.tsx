@@ -82,7 +82,13 @@ export default function Journal() {
               key={h.name}
               onPress={() => {
                 const digits = h.contact.replace(/\D/g, '');
-                if (digits) Linking.openURL(`tel:${digits}`);
+                if (!digits) return;
+                // No .catch() here used to mean a tap silently did nothing
+                // if the platform couldn't handle tel: (reliably the case on
+                // desktop web) — the one place in this app that can least
+                // afford a dead tap with zero feedback.
+                Linking.openURL(`tel:${digits}`).catch(() =>
+                  show(`Could not open the dialer — call ${h.contact} directly.`, 'error'));
               }}
               style={{ paddingVertical: 8 }}
             >

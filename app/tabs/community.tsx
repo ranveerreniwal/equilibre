@@ -13,7 +13,7 @@
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View, StyleSheet, Pressable, Alert } from 'react-native';
+import { ScrollView, View, StyleSheet, Pressable } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, Button, Input, Mini } from '../../lib/ui';
@@ -21,6 +21,7 @@ import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { usePrompt } from '../../lib/usePrompt';
+import { useConfirm } from '../../lib/useConfirm';
 import { useProfile } from '../../lib/useProfile';
 import { listFeed, createPost, createReply, deletePost, deleteReply, reportContent, toggleLike, PostRow, ReplyRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
 import { moderateText, getModState, recordStrike, modBlockedRemainingMs, modFormatDuration } from '../../lib/moderation';
@@ -57,6 +58,7 @@ export default function Community() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
+  const { confirm, Confirm } = useConfirm();
   const { profile, refresh } = useProfile();
 
   const [feed, setFeed] = useState<PostRow[]>([]);
@@ -169,7 +171,7 @@ export default function Community() {
   }
 
   function confirmDeletePost(post: PostRow) {
-    Alert.alert('Delete this post?', 'This removes your post from the community feed for good.', [
+    confirm('Delete this post?', 'This removes your post from the community feed for good.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete', style: 'destructive', onPress: async () => {
@@ -186,7 +188,7 @@ export default function Community() {
   }
 
   function confirmDeleteReply(post: PostRow, reply: ReplyRow) {
-    Alert.alert('Delete this reply?', 'This removes your reply for good.', [
+    confirm('Delete this reply?', 'This removes your reply for good.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete', style: 'destructive', onPress: async () => {
@@ -202,7 +204,7 @@ export default function Community() {
   }
 
   function reportPost(post: PostRow) {
-    Alert.alert('Report this post?', 'Flags it for review — nothing happens to it immediately, and the poster isn\'t notified.', [
+    confirm('Report this post?', 'Flags it for review — nothing happens to it immediately, and the poster isn\'t notified.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Report', style: 'destructive', onPress: async () => {
@@ -214,7 +216,7 @@ export default function Community() {
   }
 
   function reportReply(reply: ReplyRow) {
-    Alert.alert('Report this reply?', 'Flags it for review — nothing happens to it immediately, and the poster isn\'t notified.', [
+    confirm('Report this reply?', 'Flags it for review — nothing happens to it immediately, and the poster isn\'t notified.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Report', style: 'destructive', onPress: async () => {
@@ -229,6 +231,7 @@ export default function Community() {
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
       <Prompt />
+      <Confirm />
       <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Community</Text>
       <Mini style={{ marginTop: 2, marginBottom: 16 }}>Anonymous · kind · here for you</Mini>
 
