@@ -15,7 +15,7 @@ export type IconName =
   | 'wave' | 'star' | 'owl' | 'no-smoke' | 'wellbeing' | 'mood-low' | 'mood-meh'
   | 'mood-good' | 'mood-great' | 'starface' | 'person1' | 'person2' | 'clapper'
   | 'camera2' | 'play' | 'pause' | 'pin' | 'shield' | 'clock-circle' | 'arrow-up'
-  | 'check-circle' | 'petal' | 'tobacco' | 'alcohol' | 'academics' | 'screen' | 'search';
+  | 'check-circle' | 'petal' | 'tobacco' | 'alcohol' | 'academics' | 'screen' | 'search' | 'headphones';
 
 function paths(name: IconName): { viewBox: string; el: React.ReactNode } {
   switch (name) {
@@ -159,6 +159,17 @@ function paths(name: IconName): { viewBox: string; el: React.ReactNode } {
       return { viewBox: '0 0 24 24', el: <G><Circle cx={12} cy={12} r={3} /><Path d="M12 3a4 4 0 010 6M12 21a4 4 0 010-6M3 12a4 4 0 016 0M21 12a4 4 0 01-6 0" /></G> };
     case 'search':
       return { viewBox: '0 0 24 24', el: <G><Circle cx={11} cy={11} r={7} /><Path d="M16.5 16.5L21 21" strokeLinecap="round" /></G> };
+    case 'headphones':
+      return {
+        viewBox: '0 0 24 24',
+        el: (
+          <G>
+            <Path d="M4 15v-3a8 8 0 0116 0v3" strokeLinecap="round" />
+            <Rect x={2.5} y={14} width={4} height={7} rx={2} />
+            <Rect x={17.5} y={14} width={4} height={7} rx={2} />
+          </G>
+        ),
+      };
     default:
       return { viewBox: '0 0 24 24', el: null };
   }

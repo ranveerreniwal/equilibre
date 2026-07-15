@@ -28,11 +28,12 @@ import { moodForActivity, MOOD_LABEL } from '../../lib/petSystem/moodEngine';
 import { levelForXp } from '../../lib/xp';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
 
+const POMO_WORK_MIN = 25;
+const POMO_BREAK_MIN = 5;
+const POMO_ROUNDS = 3;
 const TIMER_PRESETS = [25, 45, 60, 90];
 const BREAK_PRESETS = [5, 10, 15];
-const LONG_BREAK_PRESETS = [15, 20, 30];
 const LOCK_PRESETS = [30, 60, 120];
-const ROUNDS_PER_LONG_BREAK = 4;
 
 function fmtClock(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
@@ -78,93 +79,134 @@ export default function Study() {
     petRef.current?.playTrick(trick);
   }
 
-  // ---- study method 1: Pomodoro timer (work/break auto-cycling) ----
-  const [timerMins, setTimerMins] = useState(25);
-  const [breakMins, setBreakMins] = useState(5);
-  const [longBreakMins, setLongBreakMins] = useState(15);
-  const [pomodoroPhase, setPomodoroPhase] = useState<'work' | 'break' | 'longBreak'>('work');
-  const [cyclesCompleted, setCyclesCompleted] = useState(0);
-  const [secondsLeft, setSecondsLeft] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
-  const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // ---- study method 1: Pomodoro timer — FIXED 25min work / 5min break x 3
+  // rounds, auto-advancing, no length pickers at all. Sequence: work(1) ->
+  // break(1) -> work(2) -> break(2) -> work(3) -> complete (no trailing
+  // break after the last round).
+  const [pomoPhase, setPomoPhase] = useState<'work' | 'break' | 'complete'>('work');
+  const [pomoRound, setPomoRound] = useState(1);
+  const [pomoSecondsLeft, setPomoSecondsLeft] = useState(POMO_WORK_MIN * 60);
+  const [pomoRunning, setPomoRunning] = useState(false);
+  const pomoTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    if (running) {
-      tickRef.current = setInterval(() => {
-        setSecondsLeft((s) => {
+    if (pomoRunning && pomoPhase !== 'complete') {
+      pomoTickRef.current = setInterval(() => {
+        setPomoSecondsLeft((s) => {
           if (s <= 1) {
-            if (tickRef.current) clearInterval(tickRef.current);
-            if (pomodoroPhase === 'work') {
+            if (pomoTickRef.current) clearInterval(pomoTickRef.current);
+            if (pomoPhase === 'work') {
               setStudy((prev) => {
                 const key = todayKey();
                 return {
                   ...prev,
-                  focusMinutesByDay: { ...prev.focusMinutesByDay, [key]: (prev.focusMinutesByDay[key] ?? 0) + timerMins },
+                  focusMinutesByDay: { ...prev.focusMinutesByDay, [key]: (prev.focusMinutesByDay[key] ?? 0) + POMO_WORK_MIN },
                   focusSessionsCount: prev.focusSessionsCount + 1,
                 };
               });
-              const round = cyclesCompleted + 1;
-              setCyclesCompleted(round);
-              const isLongBreak = round % ROUNDS_PER_LONG_BREAK === 0;
-              setPomodoroPhase(isLongBreak ? 'longBreak' : 'break');
               awardStudyXp('study_pomodoro').then((res) => {
-                show(res.ok
-                  ? (isLongBreak ? `Work session done — +${XP.study_pomodoro} XP, long break time` : `Work session done — +${XP.study_pomodoro} XP, break time`)
-                  : (isLongBreak ? 'Work session done — long break time' : 'Work session done — break time'), 'success');
+                show(res.ok ? `Work session done — +${XP.study_pomodoro} XP` : 'Work session done', 'success');
               });
-              return (isLongBreak ? longBreakMins : breakMins) * 60;
+              if (pomoRound >= POMO_ROUNDS) {
+                setPomoPhase('complete');
+                setPomoRunning(false);
+                show('Pomodoro session complete — nice work!', 'success');
+                return 0;
+              }
+              setPomoPhase('break');
+              return POMO_BREAK_MIN * 60;
             }
-            setPomodoroPhase('work');
-            show(pomodoroPhase === 'longBreak' ? 'Long break over — back to focus' : 'Break over — back to focus', 'success');
-            return timerMins * 60;
+            // Break just ended — advance into the next round's work phase.
+            setPomoRound((r) => r + 1);
+            setPomoPhase('work');
+            show('Break over — back to focus', 'success');
+            return POMO_WORK_MIN * 60;
           }
           return s - 1;
         });
       }, 1000);
     }
-    return () => { if (tickRef.current) clearInterval(tickRef.current); };
-  }, [running, pomodoroPhase, timerMins, breakMins, longBreakMins, cyclesCompleted]);
+    return () => { if (pomoTickRef.current) clearInterval(pomoTickRef.current); };
+  }, [pomoRunning, pomoPhase, pomoRound]);
 
-  function pickTimer(mins: number) {
-    setTimerMins(mins);
-    setPomodoroPhase('work');
-    setSecondsLeft(mins * 60);
-    setRunning(false);
+  function togglePomo() { setPomoRunning((r) => !r); }
+  function resetPomo() {
+    setPomoRunning(false);
+    setPomoPhase('work');
+    setPomoRound(1);
+    setPomoSecondsLeft(POMO_WORK_MIN * 60);
   }
-  function pickBreak(mins: number) {
-    setBreakMins(mins);
-    if (pomodoroPhase === 'break') setSecondsLeft(mins * 60);
+
+  // ---- study method 2: Custom timer — the ONLY place lengths adjust.
+  // Separate work/break lengths, cycles work<->break indefinitely (no fixed
+  // round count — that's Method 1's distinguishing trait) until paused.
+  const [customWorkMins, setCustomWorkMins] = useState(25);
+  const [customBreakMins, setCustomBreakMins] = useState(5);
+  const [customPhase, setCustomPhase] = useState<'work' | 'break'>('work');
+  const [customSecondsLeft, setCustomSecondsLeft] = useState(25 * 60);
+  const [customRunning, setCustomRunning] = useState(false);
+  const customTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (customRunning) {
+      customTickRef.current = setInterval(() => {
+        setCustomSecondsLeft((s) => {
+          if (s <= 1) {
+            if (customTickRef.current) clearInterval(customTickRef.current);
+            if (customPhase === 'work') {
+              setStudy((prev) => {
+                const key = todayKey();
+                return {
+                  ...prev,
+                  focusMinutesByDay: { ...prev.focusMinutesByDay, [key]: (prev.focusMinutesByDay[key] ?? 0) + customWorkMins },
+                  focusSessionsCount: prev.focusSessionsCount + 1,
+                };
+              });
+              setCustomPhase('break');
+              awardStudyXp('study_pomodoro').then((res) => {
+                show(res.ok ? `Work session done — +${XP.study_pomodoro} XP, break time` : 'Work session done — break time', 'success');
+              });
+              return customBreakMins * 60;
+            }
+            setCustomPhase('work');
+            show('Break over — back to focus', 'success');
+            return customWorkMins * 60;
+          }
+          return s - 1;
+        });
+      }, 1000);
+    }
+    return () => { if (customTickRef.current) clearInterval(customTickRef.current); };
+  }, [customRunning, customPhase, customWorkMins, customBreakMins]);
+
+  function selectWorkLength(mins: number) {
+    setCustomWorkMins(mins);
+    setCustomPhase('work');
+    setCustomSecondsLeft(mins * 60);
+    setCustomRunning(false);
   }
-  function pickLongBreak(mins: number) {
-    setLongBreakMins(mins);
-    if (pomodoroPhase === 'longBreak') setSecondsLeft(mins * 60);
+  function selectBreakLength(mins: number) {
+    setCustomBreakMins(mins);
+    if (customPhase === 'break') setCustomSecondsLeft(mins * 60);
   }
-  function toggleTimer() { setRunning((r) => !r); }
-  function resetTimer() {
-    setRunning(false);
-    setPomodoroPhase('work');
-    setCyclesCompleted(0);
-    setSecondsLeft(timerMins * 60);
+  function toggleCustom() { setCustomRunning((r) => !r); }
+  function resetCustom() {
+    setCustomRunning(false);
+    setCustomPhase('work');
+    setCustomSecondsLeft(customWorkMins * 60);
   }
-  function pickCustomTimer() {
+  function promptCustomWorkLength() {
     prompt('Custom work length', 'e.g. "1h 30m", "90", or "2:15"', (text) => {
       const mins = parseCustomDuration(text ?? '');
       if (!mins || mins <= 0) return show('Could not read that duration', 'error');
-      pickTimer(mins);
+      selectWorkLength(mins);
     });
   }
-  function pickCustomBreak() {
+  function promptCustomBreakLength() {
     prompt('Custom break length', 'e.g. "10", or "2:15"', (text) => {
       const mins = parseCustomDuration(text ?? '');
       if (!mins || mins <= 0) return show('Could not read that duration', 'error');
-      pickBreak(mins);
-    });
-  }
-  function pickCustomLongBreak() {
-    prompt('Custom long break length', 'e.g. "20", or "2:15"', (text) => {
-      const mins = parseCustomDuration(text ?? '');
-      if (!mins || mins <= 0) return show('Could not read that duration', 'error');
-      pickLongBreak(mins);
+      selectBreakLength(mins);
     });
   }
 
@@ -418,49 +460,63 @@ export default function Study() {
       </Card>
 
       <Card>
-        <Mini style={{ textAlign: 'center' }}>Study method 1 · Pomodoro timer</Mini>
+        <Mini style={{ textAlign: 'center' }}>Study method 1 · Pomodoro</Mini>
         <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: pomodoroPhase !== 'work' ? colors.good : palette.text }}>
-            {fmtClock(secondsLeft)}
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: pomoPhase === 'break' ? colors.good : palette.text }}>
+            {fmtClock(pomoSecondsLeft)}
           </Text>
           <Mini style={{ marginTop: 2, textTransform: 'uppercase', letterSpacing: 1 }}>
-            {pomodoroPhase === 'longBreak'
-              ? (running ? 'Long break — relax' : 'Long break paused')
-              : pomodoroPhase === 'break'
-                ? (running ? 'Break — relax' : 'Break paused')
-                : (running ? 'Focusing…' : 'Pick a length below')}
-            {cyclesCompleted > 0 ? ` · Round ${cyclesCompleted + 1}` : ''}
+            {pomoPhase === 'complete'
+              ? 'Session complete!'
+              : `${pomoPhase === 'work' ? 'Work' : 'Break'} · Round ${pomoRound} of ${POMO_ROUNDS}`}
+          </Mini>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+          <Button
+            title={pomoRunning ? 'Pause' : 'Start'}
+            size="sm"
+            onPress={togglePomo}
+            disabled={pomoPhase === 'complete'}
+            style={{ flex: 1 }}
+          />
+          <Button title="Reset" variant="ghost" size="sm" onPress={resetPomo} style={{ flex: 1 }} />
+        </View>
+      </Card>
+
+      <Card>
+        <Mini style={{ textAlign: 'center' }}>Study method 2 · Custom timer</Mini>
+        <View style={{ alignItems: 'center', paddingVertical: 8 }}>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: customPhase === 'break' ? colors.good : palette.text }}>
+            {fmtClock(customSecondsLeft)}
+          </Text>
+          <Mini style={{ marginTop: 2, textTransform: 'uppercase', letterSpacing: 1 }}>
+            {customPhase === 'break'
+              ? (customRunning ? 'Break — relax' : 'Break paused')
+              : (customRunning ? 'Focusing…' : 'Pick a length below')}
           </Mini>
         </View>
         <Mini style={{ marginBottom: 4 }}>Work length</Mini>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
           {TIMER_PRESETS.map((m) => (
-            <Pill key={m} label={`${m} min`} active={timerMins === m} onPress={() => pickTimer(m)} />
+            <Pill key={m} label={`${m} min`} active={customWorkMins === m} onPress={() => selectWorkLength(m)} />
           ))}
-          <Pill label="Custom" active={!TIMER_PRESETS.includes(timerMins)} onPress={pickCustomTimer} />
+          <Pill label="Custom" active={!TIMER_PRESETS.includes(customWorkMins)} onPress={promptCustomWorkLength} />
         </View>
         <Mini style={{ marginTop: 10, marginBottom: 4 }}>Break length</Mini>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
           {BREAK_PRESETS.map((m) => (
-            <Pill key={m} label={`${m} min`} active={breakMins === m} onPress={() => pickBreak(m)} />
+            <Pill key={m} label={`${m} min`} active={customBreakMins === m} onPress={() => selectBreakLength(m)} />
           ))}
-          <Pill label="Custom" active={!BREAK_PRESETS.includes(breakMins)} onPress={pickCustomBreak} />
-        </View>
-        <Mini style={{ marginTop: 10, marginBottom: 4 }}>Long break length (every {ROUNDS_PER_LONG_BREAK}th round)</Mini>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
-          {LONG_BREAK_PRESETS.map((m) => (
-            <Pill key={m} label={`${m} min`} active={longBreakMins === m} onPress={() => pickLongBreak(m)} />
-          ))}
-          <Pill label="Custom" active={!LONG_BREAK_PRESETS.includes(longBreakMins)} onPress={pickCustomLongBreak} />
+          <Pill label="Custom" active={!BREAK_PRESETS.includes(customBreakMins)} onPress={promptCustomBreakLength} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-          <Button title={running ? 'Pause' : 'Start'} size="sm" onPress={toggleTimer} style={{ flex: 1 }} />
-          <Button title="Reset" variant="ghost" size="sm" onPress={resetTimer} style={{ flex: 1 }} />
+          <Button title={customRunning ? 'Pause' : 'Start'} size="sm" onPress={toggleCustom} style={{ flex: 1 }} />
+          <Button title="Reset" variant="ghost" size="sm" onPress={resetCustom} style={{ flex: 1 }} />
         </View>
       </Card>
 
       <Card>
-        <Mini style={{ textAlign: 'center' }}>Study method 2 · Active recall flashcards</Mini>
+        <Mini style={{ textAlign: 'center' }}>Active recall flashcards</Mini>
         {currentCard ? (
           <>
             <Pressable
@@ -510,12 +566,14 @@ export default function Study() {
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text style={{ fontSize: 22 }}>🎧</Text>
+          <View style={[styles.catLogo, { backgroundColor: colors.catStudy }]}>
+            <Icon name="headphones" size={19} color="#fff" />
+          </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', color: palette.text }}>Calming Sounds</Text>
             <Mini>Background audio to study to — plays while you focus.</Mini>
           </View>
-          <Button title="Open" variant="ghost" size="sm" onPress={() => router.push('/audio')} style={{ width: 90 }} />
+          <Button title="Open" variant="ghost" size="sm" onPress={() => router.push('/audio')} style={{ width: 90, marginVertical: 0 }} />
         </View>
       </Card>
 
