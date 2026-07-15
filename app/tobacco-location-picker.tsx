@@ -8,9 +8,13 @@
 // expo-location (already used elsewhere for Family/Touch Grass) if granted,
 // falling back to a wide default region otherwise.
 //
-// Search box uses expo-location's geocodeAsync — same reasoning as the map
-// tiles themselves: it resolves through the OS's own geocoder (Apple's, on
-// iOS) rather than a paid Google Places/Geocoding API we have no key for.
+// Search box uses modules/expo-places-search (a local native module wrapping
+// Apple's MKLocalSearch) — deliberately NOT expo-location's geocodeAsync,
+// which wraps CLGeocoder: a structured-address geocoder that returns nothing
+// for informal named places ("TISB", "my school", a business name), which is
+// exactly what a trigger-location nickname tends to be. MKLocalSearch is
+// Apple's actual named-place index and returns multiple candidates, shown
+// here as a real results list rather than jumping straight to a single guess.
 //
 // Saves straight into TOBACCO_KEY itself (shared AsyncStorage, same key
 // app/tobacco.tsx reads) and navigates back, rather than passing data through
@@ -22,6 +26,7 @@ import { View, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import MapView, { Marker, Region, MapPressEvent, MarkerDragStartEndEvent } from 'react-native-maps';
 import * as Location from 'expo-location';
+import { searchPlaces, PlaceResult } from '../modules/expo-places-search';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Input, Button, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
@@ -54,6 +59,8 @@ export default function TobaccoLocationPicker() {
   const mapRef = useRef<MapView>(null);
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
+  const [results, setResults] = useState<PlaceResult[]>([]);
+  const [selectedName, setSelectedName] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -76,41 +83,50 @@ export default function TobaccoLocationPicker() {
 
   function onMapPress(e: MapPressEvent) {
     setMarker(e.nativeEvent.coordinate);
+    setResults([]);
+    setSelectedName('');
   }
 
   function onMarkerDragEnd(e: MarkerDragStartEndEvent) {
     setMarker(e.nativeEvent.coordinate);
+    setResults([]);
+    setSelectedName('');
   }
 
   async function runSearch() {
     const text = query.trim();
     if (!text) return;
     setSearching(true);
+    setResults([]);
     try {
-      // Apple's on-device geocoder leans on the device's own region to break
-      // ties on an ambiguous query — confirmed while testing this feature:
-      // "Eiffel Tower, Paris" alone resolved to Paris, Tennessee on a
-      // US-region simulator instead of France. This app is built for an
-      // Indian audience (₹ throughout, Indian helplines in Support), so a
-      // query that doesn't already name a country gets ", India" appended
-      // to bias ambiguous matches correctly — a search that already names
-      // its own country/region is left exactly as typed.
-      const namesARegion = /india|usa|u\.s\.a?\.?|\bunited states\b|\buk\b|united kingdom|canada|australia|pakistan|bangladesh|nepal|sri lanka/i.test(text);
-      const geocodeQuery = namesARegion ? text : `${text}, India`;
-      const results = await Location.geocodeAsync(geocodeQuery);
-      if (results.length === 0) {
+      // Bias toward the map's current area (current pin, or wherever we
+      // centered on load) so e.g. "TISB" finds the Bangalore school rather
+      // than a same-named place elsewhere.
+      const bias = marker ?? initialRegion;
+      const places = await searchPlaces(text, {
+        latitude: bias.latitude,
+        longitude: bias.longitude,
+        radiusMeters: 50000,
+      });
+      if (places.length === 0) {
         show('Could not find that place — try being more specific.', 'error');
         return;
       }
-      const { latitude, longitude } = results[0];
-      const region: Region = { latitude, longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 };
-      setMarker({ latitude, longitude });
-      mapRef.current?.animateToRegion(region, 400);
+      setResults(places);
     } catch {
       show('Search failed — check your connection and try again.', 'error');
     } finally {
       setSearching(false);
     }
+  }
+
+  function selectResult(place: PlaceResult) {
+    const region: Region = { latitude: place.latitude, longitude: place.longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 };
+    setMarker({ latitude: place.latitude, longitude: place.longitude });
+    setSelectedName(place.name);
+    setResults([]);
+    setQuery(place.name);
+    mapRef.current?.animateToRegion(region, 400);
   }
 
   function saveMarker() {
@@ -135,7 +151,7 @@ export default function TobaccoLocationPicker() {
       if (!saved) return show(`You've reached the ${TOBACCO_LOCATION_LIMIT}-spot limit — remove one first`, 'error');
       show('Location saved', 'success');
       router.back();
-    });
+    }, 'plain-text', selectedName);
   }
 
   return (
@@ -156,7 +172,7 @@ export default function TobaccoLocationPicker() {
         <Input
           placeholder="Search for a place..."
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(t) => { setQuery(t); setResults([]); }}
           onSubmitEditing={runSearch}
           returnKeyType="search"
           style={{ marginVertical: 0, flex: 1 }}
@@ -170,6 +186,26 @@ export default function TobaccoLocationPicker() {
           <Icon name="search" size={18} color={palette.accent} />
         </Pressable>
       </View>
+
+      {results.length > 0 && (
+        <View style={[styles.resultsWrap, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+          {results.map((place, i) => (
+            <Pressable
+              key={`${place.name}-${place.latitude}-${place.longitude}`}
+              onPress={() => selectResult(place)}
+              style={[styles.resultRow, i > 0 && { borderTopWidth: 1, borderTopColor: palette.border }]}
+            >
+              <Icon name="pin" size={16} color={palette.accent} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: palette.text, fontWeight: '600' }} numberOfLines={1}>{place.name}</Text>
+                {!!place.subtitle && (
+                  <Text variant="muted" style={{ fontSize: 12 }} numberOfLines={1}>{place.subtitle}</Text>
+                )}
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      )}
 
       <View style={styles.bottomWrap}>
         <View style={[styles.hint, { backgroundColor: palette.surface, borderColor: palette.border }]}>
@@ -198,6 +234,14 @@ const styles = StyleSheet.create({
   searchBtn: {
     width: 38, height: 38, borderRadius: 19, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',
+  },
+  resultsWrap: {
+    position: 'absolute', top: 108, left: 20, right: 20,
+    borderWidth: 1, borderRadius: 14, overflow: 'hidden',
+  },
+  resultRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingVertical: 12, paddingHorizontal: 14,
   },
   bottomWrap: { position: 'absolute', bottom: 30, left: 20, right: 20 },
   hint: { borderWidth: 1, borderRadius: 14, padding: 12, marginBottom: 10 },

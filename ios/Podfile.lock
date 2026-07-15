@@ -73,6 +73,8 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - Yoga
+  - ExpoPlacesSearch (1.0.0):
+    - ExpoModulesCore
   - ExpoPrint (13.0.1):
     - ExpoModulesCore
   - ExpoSecureStore (13.0.2):
@@ -1334,6 +1336,7 @@ DEPENDENCIES:
   - ExpoImagePicker (from `../node_modules/expo-image-picker/ios`)
   - ExpoKeepAwake (from `../node_modules/expo-keep-awake/ios`)
   - ExpoModulesCore (from `../node_modules/expo-modules-core`)
+  - ExpoPlacesSearch (from `../modules/expo-places-search/ios`)
   - ExpoPrint (from `../node_modules/expo-print/ios`)
   - ExpoSecureStore (from `../node_modules/expo-secure-store/ios`)
   - ExpoSharing (from `../node_modules/expo-sharing/ios`)
@@ -1437,6 +1440,8 @@ EXTERNAL SOURCES:
     :path: "../node_modules/expo-keep-awake/ios"
   ExpoModulesCore:
     :path: "../node_modules/expo-modules-core"
+  ExpoPlacesSearch:
+    :path: "../modules/expo-places-search/ios"
   ExpoPrint:
     :path: "../node_modules/expo-print/ios"
   ExpoSecureStore:
@@ -1579,6 +1584,7 @@ SPEC CHECKSUMS:
   ExpoImagePicker: 517a47896adf5d55d0a1c159e5d1e312af12e57c
   ExpoKeepAwake: dd02e65d49f1cfd9194640028ae2857e536eb1c9
   ExpoModulesCore: 9ac73e2f60e0ea1d30137ca96cfc8c2aa34ef2b2
+  ExpoPlacesSearch: ee9595f8efac252fb26904628d8871de64f6641d
   ExpoPrint: 512aeeb4efbd49765337c129fda5f0025ebf744a
   ExpoSecureStore: 6506992a9f53c94ea716c54d4a63144965945c2c
   ExpoSharing: 5e6b6cbc0c232084b79ffa7243459f7dcdc5b1cb

@@ -1,0 +1,8 @@
+{
+  "name": "expo-places-search",
+  "version": "1.0.0",
+  "description": "Native Apple MapKit (MKLocalSearch) place search — finds named places (schools, landmarks, businesses), not just addresses.",
+  "main": "index.ts",
+  "types": "index.ts",
+  "license": "MIT"
+}
