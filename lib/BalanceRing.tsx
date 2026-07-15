@@ -7,8 +7,10 @@
 // ============================================================================
 
 import React from 'react';
-import Svg, { Circle, Text as SvgText } from 'react-native-svg';
+import { View, Text, StyleSheet } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from './ThemeProvider';
+import { typography } from './theme';
 
 function Ring({ r, pct, color, strokeWidth, trackColor }: { r: number; pct: number; color: string; strokeWidth: number; trackColor: string }) {
   const c = 2 * Math.PI * r;
@@ -102,16 +104,26 @@ export function BalanceRing({
   const { palette } = useTheme();
   const { radii, strokeWidth } = ringLayout(areas.length);
   return (
-    <Svg width={size} height={size} viewBox="0 0 160 160">
-      {areas.map((a, i) => (
-        <Ring key={i} r={radii[i]} pct={a.pct} color={a.color} strokeWidth={strokeWidth} trackColor={palette.surface} />
-      ))}
-      <SvgText x={80} y={78} textAnchor="middle" fill={palette.text} fontSize={24} fontWeight="600">
-        {`${overallPct}%`}
-      </SvgText>
-      <SvgText x={80} y={96} textAnchor="middle" fill={palette.textMuted} fontSize={8} letterSpacing={0.5}>
-        balanced
-      </SvgText>
-    </Svg>
+    <View style={{ width: size, height: size }}>
+      <Svg width={size} height={size} viewBox="0 0 160 160">
+        {areas.map((a, i) => (
+          <Ring key={i} r={radii[i]} pct={a.pct} color={a.color} strokeWidth={strokeWidth} trackColor={palette.surface} />
+        ))}
+      </Svg>
+      {/* Centered on the ring stack's true midpoint via absolute fill +
+          flexbox, not hardcoded SVG text coordinates — stays dead-center
+          regardless of ring count, since the ring stack's own bounding box
+          never moves, only how many strokes are drawn inside it. */}
+      <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 24, color: palette.text }}>
+            {`${overallPct}%`}
+          </Text>
+          <Text style={{ fontFamily: typography.mono, fontSize: 8, letterSpacing: 0.5, color: palette.textMuted, marginTop: 2 }}>
+            balanced
+          </Text>
+        </View>
+      </View>
+    </View>
   );
 }
