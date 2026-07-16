@@ -474,6 +474,32 @@ export async function listTodayChallenges(): Promise<ActionResult<ChallengeRow[]
   return { ok: true, data: data ?? [] };
 }
 
+// For lib/adaptiveDifficulty.ts's completion-rate signal — a rolling
+// window, not just today, so a single bad/good day can't swing it.
+export async function listRecentChallenges(days: number): Promise<ActionResult<{ completed_at: string | null }[]>> {
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const { data, error } = await supabase
+    .from('challenges')
+    .select('completed_at')
+    .gte('created_at', since);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data ?? [] };
+}
+
+// For lib/adaptiveDifficulty.ts's mood-average signal. Reads real mood
+// values from checkins — both full check-ins and quick mood-only logs write
+// here, so this reflects everything the user has actually logged.
+export async function listRecentMoods(days: number): Promise<ActionResult<number[]>> {
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const { data, error } = await supabase
+    .from('checkins')
+    .select('mood')
+    .gte('created_at', since)
+    .order('created_at', { ascending: false });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: (data ?? []).map((r) => r.mood as number) };
+}
+
 export async function addManualChallenge(text: string): Promise<ActionResult> {
   const { error } = await supabase.rpc('add_manual_challenge', { p_text: text });
   if (error) return { ok: false, error: error.message };

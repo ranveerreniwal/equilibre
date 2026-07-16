@@ -23,8 +23,12 @@ import { useLocalState, todayKey, daysBetween } from '../../lib/localStore';
 import {
   ChallengeRow, listTodayChallenges, addManualChallenge, generateChallenges,
   challengeGenerationsRemaining, completeChallenge, deletePendingChallenge,
-  ensureDailyObservableChallenge,
+  ensureDailyObservableChallenge, listRecentChallenges, listRecentMoods,
 } from '../../lib/actions';
+import {
+  DifficultyTier, computeDifficultyTier, completionRateFromChallenges,
+  moodAverageFromEntries, recentTobaccoRelapse, recentAlcoholSlip,
+} from '../../lib/adaptiveDifficulty';
 import {
   colors,
   typography,
@@ -50,13 +54,36 @@ const KIND_HINT: Record<string, string> = {
 
 // Per-area pools, matching ORIGINAL.html's structure (falls back to a
 // per-area pool, not one flat generic list). Only areas the user selected in
-// onboarding are drawn from.
-const CHALLENGE_POOL: Record<string, string[]> = {
-  tobacco: ['Note what triggered your last craving', 'Chew gum instead today', 'Text someone when you feel the urge', 'Set aside today\'s cigarette money'],
-  alcohol: ['Order a mocktail tonight', 'Plan a drink-free day this week', 'Drink a glass of water first', 'Notice how you feel without a drink'],
-  mind: ['Write down one thing you\'re grateful for', 'Take 10 deep breaths', 'Name one feeling you had today', 'Send a kind message to someone'],
-  study: ['Do one 25-minute focus session', 'Tidy your desk for 5 minutes', 'Review today\'s notes for 10 minutes', 'Solve 5 practice questions'],
-  screen: ['Take a 10-min screen break', 'Step outside for fresh air', 'Go to bed 20 min earlier', 'Put your phone away during a meal'],
+// onboarding are drawn from. Each area has three difficulty tiers — which
+// one gets drawn from is decided by lib/adaptiveDifficulty.ts from the
+// user's real streak/completion-rate/mood/relapse data, not randomly.
+// "standard" is exactly the original single-tier pool, unchanged.
+const CHALLENGE_POOL: Record<string, Record<DifficultyTier, string[]>> = {
+  tobacco: {
+    gentle: ['Notice one moment today you didn\'t reach for a cigarette', 'Take 3 slow breaths when you think about smoking', 'Text someone just to say hi'],
+    standard: ['Note what triggered your last craving', 'Chew gum instead today', 'Text someone when you feel the urge', 'Set aside today\'s cigarette money'],
+    challenging: ['Go the full day with zero nicotine substitute — no gum, no patch', 'Write out your hardest trigger and a specific plan for it', 'Revisit your trigger locations list and add one you missed'],
+  },
+  alcohol: {
+    gentle: ['Notice how you feel before you\'d usually have a drink', 'Keep a glass of water nearby tonight', 'Text a friend instead of pouring a drink'],
+    standard: ['Order a mocktail tonight', 'Plan a drink-free day this week', 'Drink a glass of water first', 'Notice how you feel without a drink'],
+    challenging: ['Plan and commit to a full drink-free week', 'Turn down a specific invitation where you know you\'d usually drink', 'Write out what you\'d say to a friend who offers you a drink'],
+  },
+  mind: {
+    gentle: ['Name one feeling you have right now, no judgment', 'Sit quietly for 2 minutes', 'Write just one sentence about your day'],
+    standard: ['Write down one thing you\'re grateful for', 'Take 10 deep breaths', 'Name one feeling you had today', 'Send a kind message to someone'],
+    challenging: ['Write a full journal entry about something you\'ve been avoiding', 'Do a breathing exercise and a grounding exercise back to back', 'Reach out to someone you\'ve been meaning to reconnect with'],
+  },
+  study: {
+    gentle: ['Open your notes for 5 minutes, no pressure to finish anything', 'Tidy just your desk for 5 minutes', 'Pick tomorrow\'s first study topic'],
+    standard: ['Do one 25-minute focus session', 'Tidy your desk for 5 minutes', 'Review today\'s notes for 10 minutes', 'Solve 5 practice questions'],
+    challenging: ['Do two full 25-minute focus sessions back to back', 'Solve 15 practice questions', 'Teach today\'s topic out loud, like a lesson'],
+  },
+  screen: {
+    gentle: ['Put your phone in another room for 10 minutes', 'Notice one moment you reached for your phone out of habit', 'Take 3 slow breaths before opening a screen'],
+    standard: ['Take a 10-min screen break', 'Step outside for fresh air', 'Go to bed 20 min earlier', 'Put your phone away during a meal'],
+    challenging: ['Go a full hour with your phone in another room', 'No screens for the first 30 minutes after waking up', 'Turn off notifications for one app all day'],
+  },
 };
 
 const ALL_AREAS = ['tobacco', 'alcohol', 'mind', 'study', 'screen'];
@@ -131,6 +158,22 @@ export default function Home() {
   // repeating OS trigger — so it's always accurate to "have I checked in
   // today," never a stale reminder for something already done.
   useEffect(() => { scheduleStreakNudge(streak, checkedInToday); }, [streak, checkedInToday]);
+
+  // Adaptive challenge difficulty (lib/adaptiveDifficulty.ts) — recomputed
+  // on every focus so it always reflects today's real state, not a stale
+  // snapshot from whenever the app was last opened.
+  const [tier, setTier] = useState<DifficultyTier>('standard');
+  const loadDifficultyTier = useCallback(async () => {
+    const [challengesRes, moodsRes] = await Promise.all([
+      listRecentChallenges(7),
+      listRecentMoods(7),
+    ]);
+    const completionRate7d = challengesRes.ok ? completionRateFromChallenges(challengesRes.data) : null;
+    const moodAvg7d = moodsRes.ok ? moodAverageFromEntries(moodsRes.data) : null;
+    const recentRelapse = recentTobaccoRelapse(tobacco.relapses, tobacco.quitDate) || recentAlcoholSlip(alcohol.weekLog);
+    setTier(computeDifficultyTier({ streak, completionRate7d, moodAvg7d, recentRelapse }));
+  }, [streak, tobacco.relapses, tobacco.quitDate, alcohol.weekLog]);
+  useFocusEffect(useCallback(() => { loadDifficultyTier(); }, [loadDifficultyTier]));
   // All 5 while onboarding data hasn't loaded yet, or if somehow empty —
   // never silently hide every tile.
   const selectedAreas = profile?.focusAreas?.length ? profile.focusAreas : ALL_AREAS;
@@ -214,7 +257,7 @@ export default function Home() {
     // pools for the user's selected focus areas rather than calling out
     // anywhere. The server still validates the text and enforces the daily
     // generation cap — this isn't just client-side flavor.
-    const pool = selectedAreas.flatMap((a) => CHALLENGE_POOL[a] ?? []);
+    const pool = selectedAreas.flatMap((a) => CHALLENGE_POOL[a]?.[tier] ?? []);
     const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
     const res = await generateChallenges(shuffled);
     if (!res.ok) return show(res.error, 'error');
@@ -354,6 +397,15 @@ export default function Home() {
       </Card>
 
       <SectionLabel>Today's challenges</SectionLabel>
+      {/* Only speaks up when it differs from the default — a quiet, honest
+          explanation for why today's set looks different, not a status
+          badge shown every day. */}
+      {tier === 'gentle' && (
+        <Mini style={{ marginHorizontal: 4, marginBottom: 6 }}>Gentler challenges today — go easy on yourself.</Mini>
+      )}
+      {tier === 'challenging' && (
+        <Mini style={{ marginHorizontal: 4, marginBottom: 6 }}>You're on a roll — a few tougher challenges today.</Mini>
+      )}
       <Card style={{ paddingVertical: 4, paddingHorizontal: 20 }}>
         {challenges.length === 0 ? (
           <Mini style={{ paddingVertical: 14 }}>No challenges yet — generate or add one below.</Mini>
