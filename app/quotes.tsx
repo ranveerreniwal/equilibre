@@ -11,7 +11,7 @@
 // shown in their own section, never mixed into the built-in library.
 // ============================================================================
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
@@ -22,6 +22,8 @@ import { useLocalState } from '../lib/localStore';
 import { MIND_KEY, DEFAULT_MIND, MY_AFFIRMATIONS_KEY, DEFAULT_MY_AFFIRMATIONS, MyAffirmation } from '../lib/trackers';
 import { useFeedback } from '../lib/useFeedback';
 import { useProfile } from '../lib/useProfile';
+import { listRecentMoods } from '../lib/actions';
+import { moodAverageFromEntries } from '../lib/adaptiveDifficulty';
 
 export default function Quotes() {
   const { palette } = useTheme();
@@ -34,7 +36,16 @@ export default function Quotes() {
   const [, setMindState] = useLocalState(MIND_KEY, DEFAULT_MIND);
   const [myAffirmations, setMyAffirmations] = useLocalState<MyAffirmation[]>(MY_AFFIRMATIONS_KEY, DEFAULT_MY_AFFIRMATIONS);
   const results = useMemo(() => searchQuotes(q, category), [q, category]);
-  const daily = useMemo(() => quoteOfTheDay(), []);
+  // Personalizes the daily quote to focus areas / recent mood (lib/quotes.ts)
+  // instead of picking uniformly at random from all 185.
+  const [moodAvg, setMoodAvg] = useState<number | null>(null);
+  useEffect(() => {
+    listRecentMoods(7).then((res) => setMoodAvg(res.ok ? moodAverageFromEntries(res.data) : null));
+  }, []);
+  const daily = useMemo(
+    () => quoteOfTheDay({ focusAreas: profile?.focusAreas ?? undefined, moodAvg }),
+    [profile?.focusAreas, moodAvg],
+  );
 
   function setAsAffirmation(text: string, author: string) {
     setMindState((prev) => ({ ...prev, todaysAffirmation: { text, author } }));

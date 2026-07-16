@@ -21,9 +21,36 @@ export function searchQuotes(query: string, category?: string | null): Quote[] {
   });
 }
 
+// Which categories fit a focus area — used to personalize quote-of-the-day
+// selection instead of picking from all 185 uniformly at random. A low
+// recent mood always wins (comfort first), matching the same "gentle
+// overrides progress" priority used in lib/adaptiveDifficulty.ts.
+const AREA_CATEGORIES: Record<string, string[]> = {
+  tobacco: ['Perseverance', 'Wisdom'],
+  alcohol: ['Perseverance', 'Wellbeing'],
+  mind: ['Wellbeing', 'Wisdom'],
+  study: ['Focus', 'Success', 'Sports'], // Sports' discipline/training quotes fit academic grind too
+  screen: ['Focus', 'Wisdom'],
+};
+const LOW_MOOD_THRESHOLD = 4; // out of 10, same threshold as adaptiveDifficulty's
+
+function relevantCategories(focusAreas: string[], moodAvg: number | null): string[] {
+  if (moodAvg !== null && moodAvg < LOW_MOOD_THRESHOLD) return ['Wellbeing'];
+  const cats = new Set<string>();
+  for (const area of focusAreas) {
+    (AREA_CATEGORIES[area] ?? []).forEach((c) => cats.add(c));
+  }
+  return [...cats];
+}
+
 // Deterministic per calendar day, same quote all day — seeded by whole days
-// since the Unix epoch (not day-of-month) so it doesn't repeat every 31 days.
-export function quoteOfTheDay(): Quote {
+// since the Unix epoch (not day-of-month) so it doesn't repeat every 31
+// days. Personalizes to the user's focus areas / recent mood when given;
+// both are optional so any existing caller without them still gets the
+// same plain date-seeded pick across the full 185-quote pool as before.
+export function quoteOfTheDay(opts?: { focusAreas?: string[]; moodAvg?: number | null }): Quote {
+  const categories = relevantCategories(opts?.focusAreas ?? [], opts?.moodAvg ?? null);
+  const pool = categories.length ? QUOTES.filter((q) => categories.includes(q.category)) : QUOTES;
   const daysSinceEpoch = Math.floor(Date.now() / 86400000);
-  return QUOTES[daysSinceEpoch % QUOTES.length];
+  return pool[daysSinceEpoch % pool.length];
 }
