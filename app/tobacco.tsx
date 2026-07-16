@@ -18,6 +18,7 @@ import { useLocalState, getJSON, daysBetween } from '../lib/localStore';
 import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation, TOBACCO_LOCATION_LIMIT } from '../lib/trackers';
 import { moderateText } from '../lib/moderation';
 import { pickRelevantWin, PastWin } from '../lib/pastWins';
+import { tobaccoPersonalBestMessage } from '../lib/personalMilestones';
 
 const MILESTONES = [1, 7, 30, 90, 180, 365];
 
@@ -50,6 +51,9 @@ export default function TobaccoScreen() {
   const money = days * tobacco.costPerDay;
   const nextMilestone = MILESTONES.find((m) => m > days) ?? MILESTONES[MILESTONES.length - 1];
   const daysToGo = Math.max(0, nextMilestone - days);
+  // A real personal record (first clean week, or beyond their own previous
+  // best) — distinct from the generic round-number milestones above.
+  const personalBestMessage = tobaccoPersonalBestMessage(days, tobacco.bestStreakDays);
 
   function milestoneLabel(m: number): string {
     if (m < 30) return `${m} day${m === 1 ? '' : 's'}`;
@@ -211,6 +215,11 @@ export default function TobaccoScreen() {
             ₹{money.toLocaleString()} saved · lungs recovering · edit ₹{tobacco.costPerDay}/day
           </Mini>
         </Pressable>
+        {personalBestMessage && (
+          <Text style={{ color: colors.pink, fontWeight: '700', fontSize: 13, marginTop: 10, textAlign: 'center' }}>
+            🏆 {personalBestMessage}
+          </Text>
+        )}
       </Card>
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
