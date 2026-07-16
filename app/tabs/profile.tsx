@@ -50,8 +50,8 @@ const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: st
 const LOCAL_KEYS = [TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY];
 
 function levelInfo(xp: number) {
-  const { level, into, span } = levelProgress(xp);
-  return { level, pct: (into / span) * 100, toNext: span - into };
+  const { level, into, span, maxed } = levelProgress(xp);
+  return { level, pct: (into / span) * 100, toNext: span - into, maxed };
 }
 
 export default function ProfileScreen() {
@@ -90,7 +90,7 @@ export default function ProfileScreen() {
 
   const name = profile?.displayName ?? 'Friend';
   const xp = profile?.xp ?? 0;
-  const { level, pct, toNext } = levelInfo(xp);
+  const { level, pct, toNext, maxed } = levelInfo(xp);
 
   const avatarEmoji = inventory['avatar_fox'] > 0 ? '🦊' : inventory['avatar_owl'] > 0 ? '🦉' : undefined;
   const hasGoldFrame = (inventory['gold_frame'] ?? 0) > 0;
@@ -199,15 +199,17 @@ export default function ProfileScreen() {
       <Button title="Parental controls" icon="shield" variant="ghost" size="sm" onPress={() => router.push('/family')} style={{ marginBottom: 14 }} />
 
       <Card variant="dark" style={{ alignItems: 'center' }}>
-        <Text style={{ color: colors.pink, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>
-          Level {level} · Wellness explorer
+        <Text style={{ color: maxed ? colors.gold : colors.pink, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>
+          Level {level} · {maxed ? 'Max level reached' : 'Wellness explorer'}
         </Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', marginTop: 6 }}>
           <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 28, color: '#fff' }}>{xp.toLocaleString()}</Text>
-          <Mini style={{ color: 'rgba(255,255,255,.6)' }}>XP · {toNext.toLocaleString()} to level {level + 1}</Mini>
+          <Mini style={{ color: 'rgba(255,255,255,.6)' }}>
+            {maxed ? 'XP · all 100 levels complete' : `XP · ${toNext.toLocaleString()} to level ${level + 1}`}
+          </Mini>
         </View>
         <View style={{ height: 8, backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 8, width: '100%', marginTop: 8, overflow: 'hidden' }}>
-          <View style={{ width: `${pct}%`, height: '100%', backgroundColor: colors.rose, borderRadius: 8 }} />
+          <View style={{ width: maxed ? '100%' : `${pct}%`, height: '100%', backgroundColor: maxed ? colors.gold : colors.rose, borderRadius: 8 }} />
         </View>
       </Card>
 
