@@ -17,6 +17,8 @@ import { usePrompt } from '../lib/usePrompt';
 import { useLocalState, todayKey } from '../lib/localStore';
 import { SCREEN_KEY, DEFAULT_SCREEN } from '../lib/trackers';
 import { currentTimeBand } from '../lib/timeOfDay';
+import { Moon } from '../lib/recovery/Moon';
+import { TECHNOLOGY_MILESTONES, currentTechnologyMilestones, currentReducedUseStreak } from '../lib/recovery/technologyTimeline';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 // Daytime missions are genuinely outdoor — that's the point of "Touch
@@ -72,6 +74,19 @@ export default function ScreenTimeScreen() {
     ? Math.round(priorDays.reduce((sum, d) => sum + screenState.logs[d], 0) / priorDays.length)
     : null;
   const delta = rollingAvg != null && todayMinutes > 0 ? todayMinutes - rollingAvg : null;
+  // Screen time isn't abstinence — there's no "quit" here, just staying
+  // below your own recent average (same comparison as `delta` above). See
+  // lib/recovery/technologyTimeline.ts for why this streak logic differs
+  // from Tobacco/Alcohol's.
+  const reducedUseStreak = currentReducedUseStreak(screenState.logs, rollingAvg);
+  const { reached: reachedTechMilestone, next: nextTechMilestone } = currentTechnologyMilestones(reducedUseStreak);
+
+  function formatMilestoneEta(targetDays: number, currentDays: number): string {
+    const remaining = targetDays - currentDays;
+    if (remaining <= 0) return '';
+    const wholeDays = Math.ceil(remaining);
+    return `in ${wholeDays} day${wholeDays === 1 ? '' : 's'}`;
+  }
 
   function logScreenTime() {
     prompt('Log screen time', 'Minutes spent on your phone today', (text) => {
@@ -160,6 +175,50 @@ export default function ScreenTimeScreen() {
             );
           })}
         </View>
+      </Card>
+
+      <SectionLabel>Your recovery</SectionLabel>
+      <Card style={{ alignItems: 'center' }}>
+        <Moon daysBelowAverage={reducedUseStreak} size={140} />
+        {reachedTechMilestone ? (
+          <Text style={{ fontSize: 13.5, color: palette.text, textAlign: 'center', marginTop: 10, lineHeight: 19, fontWeight: '600' }}>
+            {reachedTechMilestone.label}
+          </Text>
+        ) : rollingAvg == null ? (
+          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19 }}>
+            Log a few more days to see your average, then keep today below it.
+          </Text>
+        ) : (
+          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19 }}>
+            Stay below your average today to start your streak.
+          </Text>
+        )}
+        {nextTechMilestone && (
+          <Mini style={{ marginTop: 4, textAlign: 'center' }}>
+            Next: {nextTechMilestone.label} {formatMilestoneEta(nextTechMilestone.days, reducedUseStreak)}
+          </Mini>
+        )}
+        <View style={{ width: '100%', marginTop: 16, gap: 9 }}>
+          {TECHNOLOGY_MILESTONES.map((m) => {
+            const done = reducedUseStreak >= m.days;
+            return (
+              <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{
+                  width: 18, height: 18, borderRadius: 9, borderWidth: 1.5,
+                  borderColor: done ? colors.rose : palette.border,
+                  backgroundColor: done ? colors.rose : 'transparent',
+                  alignItems: 'center', justifyContent: 'center',
+                }}>
+                  {done && <Icon name="check-sm" size={10} color="#fff" strokeWidth={2.4} />}
+                </View>
+                <Text style={{ fontSize: 12.5, color: done ? palette.text : palette.textMuted, flex: 1 }}>{m.label}</Text>
+              </View>
+            );
+          })}
+        </View>
+        <Mini style={{ marginTop: 12, textAlign: 'center' }}>
+          Based on published research on screen use, sleep, and mood (PNAS 2015; American Academy of Ophthalmology; J. Social and Clinical Psychology 2018) — not a body-healing claim, just what these studies found.
+        </Mini>
       </Card>
 
       <Button title="Enter focus mode" variant="dark" icon="lock" onPress={() => setFocusOpen(true)} />
