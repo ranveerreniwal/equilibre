@@ -20,6 +20,8 @@ import { currentTimeBand } from '../lib/timeOfDay';
 import { pickRelevantWin } from '../lib/pastWins';
 import { shouldOfferProactiveSupport } from '../lib/triggerAwareSupport';
 import { toneText } from '../lib/tone';
+import { Liver } from '../lib/recovery/Liver';
+import { ALCOHOL_MILESTONES, currentAlcoholMilestones, currentAlcoholFreeStreak } from '../lib/recovery/alcoholTimeline';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -51,6 +53,18 @@ export default function AlcoholScreen() {
   // genuine, well-sampled history of being harder, and only in the
   // afternoon/evening window that history actually points to.
   const proactiveSupport = shouldOfferProactiveSupport(alcohol.weekLog);
+  // No quitDate field for alcohol (unlike tobacco) — this is a real count of
+  // consecutive logged free days, not a fabricated one. See
+  // lib/recovery/alcoholTimeline.ts's currentAlcoholFreeStreak.
+  const alcoholFreeStreak = currentAlcoholFreeStreak(alcohol.weekLog);
+  const { reached: reachedAlcoholMilestone, next: nextAlcoholMilestone } = currentAlcoholMilestones(alcoholFreeStreak);
+
+  function formatMilestoneEta(targetDays: number, currentDays: number): string {
+    const remaining = targetDays - currentDays;
+    if (remaining <= 0) return '';
+    const wholeDays = Math.ceil(remaining);
+    return `in ${wholeDays} day${wholeDays === 1 ? '' : 's'}`;
+  }
 
   function markToday(outcome: 'free' | 'drink') {
     const key = todayKey();
@@ -148,6 +162,46 @@ export default function AlcoholScreen() {
         <Button title="Drink-free today" icon="check" size="sm" onPress={() => markToday('free')} style={{ flex: 1 }} />
         <Button title="Log a drink" variant="ghost" size="sm" onPress={confirmLogDrink} style={{ flex: 1 }} />
       </View>
+
+      <SectionLabel>Your recovery</SectionLabel>
+      <Card style={{ alignItems: 'center' }}>
+        <Liver daysAlcoholFree={alcoholFreeStreak} size={140} />
+        {reachedAlcoholMilestone ? (
+          <Text style={{ fontSize: 13.5, color: palette.text, textAlign: 'center', marginTop: 10, lineHeight: 19, fontWeight: '600' }}>
+            {reachedAlcoholMilestone.label}
+          </Text>
+        ) : (
+          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19 }}>
+            Log a drink-free day to start your recovery streak.
+          </Text>
+        )}
+        {nextAlcoholMilestone && (
+          <Mini style={{ marginTop: 4, textAlign: 'center' }}>
+            Next: {nextAlcoholMilestone.label} {formatMilestoneEta(nextAlcoholMilestone.days, alcoholFreeStreak)}
+          </Mini>
+        )}
+        <View style={{ width: '100%', marginTop: 16, gap: 9 }}>
+          {ALCOHOL_MILESTONES.map((m) => {
+            const done = alcoholFreeStreak >= m.days;
+            return (
+              <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{
+                  width: 18, height: 18, borderRadius: 9, borderWidth: 1.5,
+                  borderColor: done ? colors.rose : palette.border,
+                  backgroundColor: done ? colors.rose : 'transparent',
+                  alignItems: 'center', justifyContent: 'center',
+                }}>
+                  {done && <Icon name="check-sm" size={10} color="#fff" strokeWidth={2.4} />}
+                </View>
+                <Text style={{ fontSize: 12.5, color: done ? palette.text : palette.textMuted, flex: 1 }}>{m.label}</Text>
+              </View>
+            );
+          })}
+        </View>
+        <Mini style={{ marginTop: 12, textAlign: 'center' }}>
+          Based on NIAAA guidance and Mehta et al., BMJ Open 2018 (short-term alcohol abstinence study).
+        </Mini>
+      </Card>
 
       <SectionLabel>Coping tools</SectionLabel>
       <Card>
