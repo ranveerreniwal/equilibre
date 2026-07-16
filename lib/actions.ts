@@ -11,6 +11,7 @@
 // ============================================================================
 
 import { supabase } from './supabase';
+import { ReflectionPayload } from '../backend/lib/verificationTemplates';
 
 export const XP = {
   checkin: 10,
@@ -531,9 +532,14 @@ export async function challengeGenerationsRemaining(): Promise<number> {
   return data ?? 0;
 }
 
+// reflection is whatever JSON-serializable shape the caller collected — the
+// server only requires it be present and non-empty (see complete_challenge,
+// migration 0017), never validating its shape. Today that's a
+// ReflectionPayload (lib/useTaskVerification.tsx's task-specific
+// question/answer questionnaire).
 export async function completeChallenge(
   id: string,
-  reflection: Record<string, string>,
+  reflection: ReflectionPayload,
 ): Promise<ActionResult<number>> {
   const { data, error } = await supabase.rpc('complete_challenge', { p_challenge_id: id, p_reflection: reflection });
   if (error) return { ok: false, error: error.message };

@@ -7,10 +7,10 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Pressable, Modal, StyleSheet, RefreshControl } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, Tile, SectionLabel, Mini, Avatar, CheckItem, Button, Pill } from '../../lib/ui';
+import { Text, Card, Tile, SectionLabel, Mini, Avatar, CheckItem, Button } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { Logo } from '../../lib/Logo';
 import { MonthCalendar } from '../../lib/MonthCalendar';
@@ -46,9 +46,8 @@ import {
 } from '../../lib/trackers';
 import { scheduleStreakNudge } from '../../lib/notifications';
 import { toneText } from '../../lib/tone';
+import { useTaskVerification } from '../../lib/useTaskVerification';
 
-const HELPED_OPTIONS = ['Reminder', 'Willpower', "Someone's support", 'Habit'];
-const FEEL_OPTIONS = ['😊 Proud', '😌 Relieved', '😐 Okay', '😴 Tired'];
 const KIND_HINT: Record<string, string> = {
   journal: 'This completes automatically when you write a journal entry.',
   mood: 'This completes automatically when you log your mood.',
@@ -134,10 +133,7 @@ export default function Home() {
 
   const [challenges, setChallenges] = useState<ChallengeRow[]>([]);
   const [genRemaining, setGenRemaining] = useState<number | null>(null);
-  const [reflectingId, setReflectingId] = useState<string | null>(null);
-  const [reflectHelped, setReflectHelped] = useState<string | null>(null);
-  const [reflectFeel, setReflectFeel] = useState<string | null>(null);
-  const [completing, setCompleting] = useState(false);
+  const { verify, TaskVerificationModal } = useTaskVerification();
   const loadChallenges = useCallback(async () => {
     await ensureDailyObservableChallenge();
     const [list, remaining] = await Promise.all([listTodayChallenges(), challengeGenerationsRemaining()]);
@@ -237,20 +233,14 @@ export default function Home() {
       show('Give it a couple minutes before marking this done.', 'info');
       return;
     }
-    setReflectingId(c.id);
-    setReflectHelped(null);
-    setReflectFeel(null);
-  }
-  async function confirmReflection() {
-    if (!reflectingId || !reflectHelped || !reflectFeel) return;
-    setCompleting(true);
-    const res = await completeChallenge(reflectingId, { helped: reflectHelped, feel: reflectFeel });
-    setCompleting(false);
-    setReflectingId(null);
-    if (!res.ok) return show(res.error, 'error');
-    show(res.data > 0 ? `+${res.data} XP` : "Logged — today's challenge XP is used up", 'success');
-    refresh();
-    loadChallenges();
+    verify(c.text, undefined, async (payload) => {
+      if (!payload) return; // "Not now" — task stays pending, nothing sent
+      const res = await completeChallenge(c.id, payload);
+      if (!res.ok) return show(res.error, 'error');
+      show(res.data > 0 ? `+${res.data} XP` : "Logged — today's challenge XP is used up", 'success');
+      refresh();
+      loadChallenges();
+    });
   }
   async function deleteChallenge(id: string) {
     const res = await deletePendingChallenge(id);
@@ -459,42 +449,7 @@ export default function Home() {
       <Button title="+ Add a challenge manually" variant="ghost" size="sm" onPress={addChallengeManually} style={{ marginTop: 8 }} />
       <Button title="View this week's report" variant="ghost" icon="trend" onPress={() => router.push('/report')} style={{ marginTop: 10 }} />
 
-      <Modal visible={!!reflectingId} transparent animationType="fade">
-        <View style={styles.reflectOverlay}>
-          <View style={[styles.reflectCard, { backgroundColor: palette.surface }]}>
-            <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 18, color: palette.text, marginBottom: 4 }}>
-              Nice work
-            </Text>
-            <Mini style={{ marginBottom: 14 }}>Quick reflection to lock it in.</Mini>
-
-            <SectionLabel>What helped you do this?</SectionLabel>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 }}>
-              {HELPED_OPTIONS.map((o) => (
-                <Pill key={o} label={o} active={reflectHelped === o} onPress={() => setReflectHelped(o)} />
-              ))}
-            </View>
-
-            <SectionLabel>How do you feel now?</SectionLabel>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 16 }}>
-              {FEEL_OPTIONS.map((o) => (
-                <Pill key={o} label={o} active={reflectFeel === o} onPress={() => setReflectFeel(o)} />
-              ))}
-            </View>
-
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <Button title="Cancel" variant="ghost" size="sm" onPress={() => setReflectingId(null)} style={{ flex: 1 }} />
-              <Button
-                title="Mark done"
-                size="sm"
-                onPress={confirmReflection}
-                loading={completing}
-                disabled={!reflectHelped || !reflectFeel}
-                style={{ flex: 1 }}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <TaskVerificationModal />
     </ScrollView>
   );
 }
@@ -502,6 +457,4 @@ export default function Home() {
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 },
-  reflectOverlay: { flex: 1, backgroundColor: 'rgba(26,14,20,0.55)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  reflectCard: { width: '100%', maxWidth: 360, borderRadius: 22, padding: 20 },
 });
