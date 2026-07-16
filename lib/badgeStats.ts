@@ -36,7 +36,7 @@ export async function loadFullBadgeStats(): Promise<BadgeStats> {
   const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const alcoholFreeDays = Object.values(alcohol.weekLog).filter((v) => v === 'free').length;
   const grassMissions = Object.values(screenState.missionDone).filter(Boolean).length;
-  const photoVerifiedGoals = study.goals.filter((g) => g.done && !!g.photoUri).length;
+  const verifiedGoals = study.goals.filter((g) => g.done && !!g.verified).length;
 
   // Once earned, stays earned — persisted the first time the app is open
   // during the night window, instead of being re-derived from the clock
@@ -56,7 +56,7 @@ export async function loadFullBadgeStats(): Promise<BadgeStats> {
     tobaccoDays,
     alcoholFreeDays,
     petalsEarnedTotal: remote.xp,
-    photoVerifiedGoals,
+    verifiedGoals,
     nightOwlEarned,
     earnedBadgeKeys,
   };

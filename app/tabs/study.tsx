@@ -1,28 +1,28 @@
 // ============================================================================
 // app/tabs/study.tsx — Study (ORIGINAL.html #s-study: "Academics").
 // ----------------------------------------------------------------------------
-// Study pet, focus timer, Deep Focus Lock, subject picker, photo-verified
-// goals. No Anthropic key yet, so "photo verification" is a real, honest
-// non-AI fallback: marking a goal done launches the camera/library so a real
-// photo gets attached and stored locally, but nothing reviews it — the
-// success message says plainly that it's on the honor system, not AI-checked.
+// Study pet, focus timer, Deep Focus Lock, subject picker, verified goals.
+// Marking a goal done answers a couple of task-specific reflection questions
+// (lib/useTaskVerification.tsx — AI-generated with a template fallback, same
+// mechanism Challenges use) instead of the old photo-capture "honor system"
+// check — the questions themselves are the honest anti-faking mechanism now,
+// not an unreviewed photo.
 // ============================================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Image, Pressable, Modal, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Modal, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill, CheckItem } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { usePrompt } from '../../lib/usePrompt';
-import { useConfirm } from '../../lib/useConfirm';
+import { useTaskVerification } from '../../lib/useTaskVerification';
 import { useLocalState, todayKey } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
-import { awardStudyXp, XP } from '../../lib/actions';
+import { awardStudyXp, saveGoalReflection, XP } from '../../lib/actions';
 import { Fox, FoxHandle, FoxTrick, FOX_TRICKS } from '../../lib/petSystem/Fox';
 import { moodForActivity, MOOD_LABEL } from '../../lib/petSystem/moodEngine';
 import { levelForXp } from '../../lib/xp';
@@ -59,7 +59,7 @@ export default function Study() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
-  const { confirm, Confirm } = useConfirm();
+  const { verify, TaskVerificationModal } = useTaskVerification();
   const { profile } = useProfile();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
 
@@ -339,61 +339,40 @@ export default function Study() {
   }
 
   // ---- study goals ----
-  // Marking a goal done is a real photo capture/attach — but nothing reviews
-  // the photo (no AI key configured), so we say so plainly rather than
-  // pretending it was verified.
+  // Marking a goal done answers a couple of task-specific reflection
+  // questions (lib/useTaskVerification.tsx) instead of attaching an
+  // unreviewed photo — the questions are the honest check now.
   function toggleGoal(id: string) {
     const goal = study.goals.find((g) => g.id === id);
     if (!goal) return;
     if (goal.done) {
       setStudy((prev) => ({
         ...prev,
-        goals: prev.goals.map((g) => (g.id === id ? { ...g, done: false, photoUri: undefined } : g)),
+        goals: prev.goals.map((g) => (g.id === id ? { ...g, done: false } : g)),
       }));
       return;
     }
-    confirm(
-      'Verify with a photo',
-      'Attach a quick photo as your own proof. This isn\'t AI-checked — it\'s just for you, on the honor system.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Take photo', onPress: () => attachPhoto(id, 'camera') },
-        { text: 'Choose from library', onPress: () => attachPhoto(id, 'library') },
-        { text: 'Mark done without a photo', onPress: () => completeGoal(id, undefined) },
-      ],
-    );
+    verify(goal.text, study.wheelSubjects, async (payload) => {
+      if (!payload) return; // "Not now" — goal stays pending
+      const res = await saveGoalReflection(goal.text, payload);
+      if (!res.ok) return show(res.error, 'error');
+      completeGoal(id, !payload.skipped);
+    });
   }
 
-  async function attachPhoto(id: string, source: 'camera' | 'library') {
-    try {
-      const perm = source === 'camera'
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) return show('Permission needed to attach a photo.', 'error');
-      const result = source === 'camera'
-        ? await ImagePicker.launchCameraAsync({ quality: 0.5 })
-        : await ImagePicker.launchImageLibraryAsync({ quality: 0.5 });
-      if (result.canceled) return;
-      completeGoal(id, result.assets[0].uri);
-    } catch {
-      show('Could not attach a photo', 'error');
-    }
-  }
-
-  function completeGoal(id: string, photoUri: string | undefined) {
+  function completeGoal(id: string, verified: boolean) {
     const goal = study.goals.find((g) => g.id === id);
     const firstTime = !!goal && !goal.xpAwarded;
     setStudy((prev) => ({
       ...prev,
-      goals: prev.goals.map((g) => (g.id === id ? { ...g, done: true, photoUri, xpAwarded: g.xpAwarded || firstTime } : g)),
+      goals: prev.goals.map((g) => (g.id === id ? { ...g, done: true, verified, xpAwarded: g.xpAwarded || firstTime } : g)),
     }));
-    const base = photoUri ? 'Photo attached — not AI-verified, just for you' : 'Marked done';
     if (firstTime) {
       awardStudyXp('study_goal').then((res) => {
-        show(res.ok ? `${base} — +${XP.study_goal} XP` : base, 'success');
+        show(res.ok ? `Marked done — +${XP.study_goal} XP` : 'Marked done', 'success');
       });
     } else {
-      show(base, 'success');
+      show('Marked done', 'success');
     }
   }
   function deleteGoal(id: string) {
@@ -441,7 +420,7 @@ export default function Study() {
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
       <Prompt />
-      <Confirm />
+      <TaskVerificationModal />
       <View style={styles.header}>
         <View style={[styles.catLogo, { backgroundColor: colors.catStudy }]}>
           <Icon name="academics" size={19} color="#fff" />
@@ -620,18 +599,11 @@ export default function Study() {
             done={g.done}
             onToggle={() => toggleGoal(g.id)}
             onDelete={() => deleteGoal(g.id)}
-            rightSlot={
-              g.photoUri ? (
-                <Image source={{ uri: g.photoUri }} style={{ width: 26, height: 26, borderRadius: 6 }} />
-              ) : (
-                <Icon name="camera" size={17} color={palette.textMuted} />
-              )
-            }
           />
         ))}
       </Card>
       <Mini style={{ marginHorizontal: 4, marginBottom: 8 }}>
-        Tip: tap a goal to attach a photo as proof. It's not AI-checked — just for you, on the honor system.
+        Tip: tap a goal to answer a couple quick questions and lock it in.
       </Mini>
       <Button
         title={study.goals.length >= GOAL_LIMIT ? `Goal limit reached (${GOAL_LIMIT})` : '+ Add a study goal'}

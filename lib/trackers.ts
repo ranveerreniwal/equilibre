@@ -49,7 +49,10 @@ export interface AlcoholState {
 export const DEFAULT_ALCOHOL: AlcoholState = { weekLog: {}, costPerDrink: 300, calsPerDrink: 150 };
 
 export const STUDY_KEY = 'eq_study_v1';
-export interface StudyGoal { id: string; text: string; done: boolean; photoUri?: string; dueDate?: string; xpAwarded?: boolean; }
+// verified: true when the goal was completed by actually answering the
+// verification questions (lib/useTaskVerification.tsx), false/undefined when
+// "Skip these questions" was used instead — feeds the studystar badge.
+export interface StudyGoal { id: string; text: string; done: boolean; dueDate?: string; xpAwarded?: boolean; verified?: boolean; }
 export interface Flashcard { id: string; front: string; back: string; }
 export interface StudyState {
   goals: StudyGoal[];

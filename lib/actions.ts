@@ -69,6 +69,21 @@ export async function awardStudyXp(reason: 'study_pomodoro' | 'study_deep_focus'
   }
 }
 
+// Study goals have no server row of their own (StudyGoal lives in local
+// AsyncStorage) — this is purely so the verification answer has somewhere
+// durable to live for the weekly report, via save_goal_reflection (migration
+// 0031). It does not gate XP or completion; that stays local/client-side,
+// same as it's always been for Study goals.
+export async function saveGoalReflection(goalText: string, reflection: ReflectionPayload): Promise<ActionResult> {
+  const { error } = await supabase.rpc('save_goal_reflection', {
+    p_goal_text: goalText,
+    p_answers: reflection,
+    p_source: reflection.source,
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: undefined };
+}
+
 // Fire-and-forget: completes any of today's pending journal/mood/breathe/win
 // challenges of this kind (migration 0018). Never blocks or fails the real
 // action it's attached to — a missed auto-complete just means the challenge

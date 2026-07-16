@@ -42,7 +42,7 @@ export interface BadgeStats {
   tobaccoDays: number;
   alcoholFreeDays: number;
   petalsEarnedTotal: number;
-  photoVerifiedGoals: number;
+  verifiedGoals: number;
   monthCheckins: number;
   monthJournalEntries: number;
   monthWins: number;
@@ -65,11 +65,12 @@ export const BADGES: BadgeDef[] = [
   { key: 'streak7', name: '7-day streak', glyph: '🔥', focus: '', how: 'Keep a daily streak going for 7 days.', target: 7, progress: s => s.streak, earned: s => s.streak >= 7 },
   { key: 'smokefree7', name: 'Smoke-free week', glyph: '🚭', focus: 'tobacco', how: 'Stay tobacco-free for 7 days in a row.', target: 7, progress: s => s.tobaccoDays, earned: s => s.tobaccoDays >= 7 },
   { key: 'moodmaster', name: 'Mood master', glyph: '🧠', focus: 'mind', how: 'Log your mood on 5 different occasions.', target: 5, progress: s => s.moodCount, earned: s => s.moodCount >= 5 },
-  // Honor-system real, not AI-verified: counts study goals marked done with
-  // a photo attached (study.tsx stores photoUri when you complete one that
-  // way). Matches the honesty framing used everywhere else photos appear in
-  // this app — "verified" means "you attached evidence," not "AI confirmed it."
-  { key: 'studystar', name: 'Study star', glyph: '⭐', focus: 'study', how: 'Verify 3 study goals with a photo.', target: 3, progress: s => s.photoVerifiedGoals, earned: s => s.photoVerifiedGoals >= 3 },
+  // Counts study goals completed by actually answering the task-specific
+  // verification questions (lib/useTaskVerification.tsx), not by using
+  // "Skip these questions" — same honesty framing as everywhere else in
+  // this app: "verified" means you engaged with the check, not that AI
+  // confirmed anything.
+  { key: 'studystar', name: 'Study star', glyph: '⭐', focus: 'study', how: 'Verify 3 study goals by answering the check-in questions.', target: 3, progress: s => s.verifiedGoals, earned: s => s.verifiedGoals >= 3 },
   { key: 'grasstoucher', name: 'Grass toucher', glyph: '🌿', focus: 'screen', how: 'Complete a touch-grass / outdoor mission.', target: 1, progress: s => s.grassMissions, earned: s => s.grassMissions >= 1 },
   { key: 'kindsoul', name: 'Kind soul', glyph: '💗', focus: '', how: 'Post support in the community once.', target: 1, progress: s => s.posts, earned: s => s.posts >= 1 },
   { key: 'journalkeeper', name: 'Journal keeper', glyph: '📔', focus: 'mind', how: 'Write 5 journal entries.', target: 5, progress: s => s.journalEntries, earned: s => s.journalEntries >= 5 },
