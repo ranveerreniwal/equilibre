@@ -33,3 +33,11 @@ export const HELPLINES: Helpline[] = [
   { name: 'Vandrevala Foundation', contact: 'Call 1860 2662 345', note: '24/7' },
   { name: 'AASRA', contact: 'Call 9820466726', note: '24/7' },
 ];
+
+// International fallback for anyone outside India — findahelpline.com is
+// ThroughLine's verified directory of real crisis lines in 175+ countries
+// (verified accurate as of this writing, not a guessed URL).
+export const GLOBAL_HELPLINE_DIRECTORY = {
+  label: 'Outside India? Find local help',
+  url: 'https://findahelpline.com',
+};

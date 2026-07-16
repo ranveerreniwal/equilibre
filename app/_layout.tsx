@@ -27,6 +27,7 @@ import { useFonts } from 'expo-font';
 import { ThemeProvider, useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { scheduleInactivityNudge } from '../lib/notifications';
+import { CrisisAccess } from '../lib/CrisisAccess';
 import type { Session } from '@supabase/supabase-js';
 
 // Lets app/onboarding.tsx tell the Gate directly "focus_areas is saved now"
@@ -114,6 +115,8 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         {canRedirect && !session && !inAuth && <Redirect href="/auth" />}
         {canRedirect && session && needsOnboarding && !inOnboarding && <Redirect href="/onboarding" />}
         {canRedirect && session && needsOnboarding === false && (inAuth || inOnboarding) && !inPasswordReset && <Redirect href="/tabs" />}
+        {/* Every screen, always — no login gate, no per-screen wiring. */}
+        <CrisisAccess />
       </View>
     </OnboardingDoneContext.Provider>
   );

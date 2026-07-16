@@ -7,6 +7,11 @@
 // ORIGINAL.html's exact copy/numbers). No Équilibre-branded contact block —
 // there's no real support channel to put there, and a fake-but-real-looking
 // email/phone on a crisis-adjacent screen is worse than not having one.
+//
+// HELPLINES now comes from lib/crisis.ts (the same list lib/CrisisAccess.tsx
+// and app/journal.tsx read) instead of its own separate hardcoded copy — was
+// a second, independently-editable source of truth for the exact same three
+// numbers.
 // ============================================================================
 
 import React, { useState } from 'react';
@@ -21,12 +26,7 @@ import { usePrompt } from '../lib/usePrompt';
 import { useConfirm } from '../lib/useConfirm';
 import { useLocalState } from '../lib/localStore';
 import { SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS, SupportContact } from '../lib/trackers';
-
-const HELPLINES = [
-  { name: 'iCall', number: '9152987821' },
-  { name: 'Vandrevala Foundation', number: '1860 2662 345' },
-  { name: 'AASRA', number: '9820466726' },
-];
+import { HELPLINES, GLOBAL_HELPLINE_DIRECTORY } from '../lib/crisis';
 
 export default function SupportScreen() {
   const { palette } = useTheme();
@@ -37,7 +37,12 @@ export default function SupportScreen() {
   const [contacts, setContacts] = useLocalState<SupportContact[]>(SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS);
 
   function reachOut() {
-    Linking.openURL(`tel:${HELPLINES[0].number}`).catch(() => show('Could not open the dialer', 'error'));
+    const digits = HELPLINES[0].contact.replace(/\D/g, '');
+    Linking.openURL(`tel:${digits}`).catch(() => show('Could not open the dialer', 'error'));
+  }
+
+  function openDirectory() {
+    Linking.openURL(GLOBAL_HELPLINE_DIRECTORY.url).catch(() => show('Could not open that link', 'error'));
   }
 
   function callContact(c: SupportContact) {
@@ -110,9 +115,12 @@ export default function SupportScreen() {
       <Card>
         {HELPLINES.map((h) => (
           <Text key={h.name} style={{ fontSize: 13.5, lineHeight: 24, color: palette.text }}>
-            <Text style={{ fontWeight: '700' }}>{h.name}</Text> — {h.number}
+            <Text style={{ fontWeight: '700' }}>{h.name}</Text> — {h.contact}
           </Text>
         ))}
+        <Pressable onPress={openDirectory} style={{ marginTop: 8 }}>
+          <Mini style={{ textDecorationLine: 'underline' }}>{GLOBAL_HELPLINE_DIRECTORY.label}</Mini>
+        </Pressable>
         <Button title="Reach out now" icon="chat" onPress={reachOut} style={{ marginTop: 12 }} />
       </Card>
     </ScrollView>

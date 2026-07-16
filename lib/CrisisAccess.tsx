@@ -1,0 +1,132 @@
+// ============================================================================
+// lib/CrisisAccess.tsx — persistent, always-reachable crisis support access.
+// ----------------------------------------------------------------------------
+// Mounted once at the app root (app/_layout.tsx), as a sibling to the root
+// Stack, so it renders on every single screen — age gate, signup, mid
+// check-in, journaling, focus lock, everywhere — with no per-screen wiring
+// and no login gate. A small floating button rather than a header icon,
+// because header structure varies wildly screen to screen and several
+// screens (auth, onboarding) don't have a consistent header to hook into.
+//
+// Deliberately understated: the same quiet "ghost button" surface/border
+// language used everywhere else in the app, a muted lifering icon, no badge,
+// no pulsing, no accent color demanding attention. This should read as
+// "always there if you need it," never as an alarm or an accusation.
+//
+// Resources: India-focused helplines (iCall, Vandrevala, AASRA — matching
+// ORIGINAL.html's own Support screen exactly, this app's actual audience)
+// plus one link out to findahelpline.com, ThroughLine's verified directory
+// of real crisis lines in 175+ countries, for anyone outside India.
+// ============================================================================
+
+import React, { useState } from 'react';
+import { View, Pressable, Modal, Linking, StyleSheet } from 'react-native';
+import { useTheme } from './ThemeProvider';
+import { Text, Button } from './ui';
+import { Icon } from './icons';
+import { HELPLINES, GLOBAL_HELPLINE_DIRECTORY } from './crisis';
+
+export function CrisisAccess() {
+  const { palette } = useTheme();
+  const [open, setOpen] = useState(false);
+
+  function callHelpline(contact: string) {
+    const digits = contact.replace(/\D/g, '');
+    if (!digits) return;
+    Linking.openURL(`tel:${digits}`).catch(() => {});
+  }
+
+  function openDirectory() {
+    Linking.openURL(GLOBAL_HELPLINE_DIRECTORY.url).catch(() => {});
+  }
+
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        hitSlop={10}
+        style={[styles.fab, { backgroundColor: palette.surface, borderColor: palette.border }]}
+      >
+        <Icon name="lifering" size={20} color={palette.textMuted} />
+      </Pressable>
+
+      <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
+        <View style={styles.overlay}>
+          <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+            <Text style={{ fontWeight: '700', fontSize: 17, color: palette.text }}>
+              Feeling overwhelmed?
+            </Text>
+            <Text variant="muted" style={{ marginTop: 6, fontSize: 13.5, lineHeight: 19 }}>
+              You're not alone. These are free, confidential, and one tap away.
+            </Text>
+
+            <View style={{ marginTop: 16, gap: 2 }}>
+              {HELPLINES.map((h) => (
+                <Pressable key={h.name} onPress={() => callHelpline(h.contact)} style={styles.row}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: palette.text, fontWeight: '600' }}>{h.name}</Text>
+                    <Text style={{ color: palette.accent }}>{h.contact}</Text>
+                  </View>
+                  <Text variant="muted" style={{ fontSize: 11 }}>{h.note}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <Pressable onPress={openDirectory} style={[styles.row, { marginTop: 6 }]}>
+              <Text style={{ color: palette.textMuted, fontSize: 13, textDecorationLine: 'underline' }}>
+                {GLOBAL_HELPLINE_DIRECTORY.label}
+              </Text>
+            </Pressable>
+
+            <Text variant="muted" style={{ fontSize: 11.5, marginTop: 14, lineHeight: 16 }}>
+              If you're in immediate danger, contact local emergency services.
+            </Text>
+
+            <Button title="Close" variant="ghost" onPress={() => setOpen(false)} style={{ marginTop: 14 }} />
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  fab: {
+    position: 'absolute',
+    right: 18,
+    bottom: 100,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 50,
+    elevation: 6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+  },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(26,14,20,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  card: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+  },
+  row: {
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+});
