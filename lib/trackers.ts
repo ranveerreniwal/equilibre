@@ -136,3 +136,18 @@ export const TONE_KEY = 'eq_tone_v1';
 export type Tone = 'gentle' | 'direct';
 export interface ToneState { tone: Tone }
 export const DEFAULT_TONE: ToneState = { tone: 'gentle' };
+
+// Two onboarding questions (app/onboarding.tsx) about why the user is here
+// and what's helped before — not shown anywhere as a "profile," just read by
+// lib/adaptiveDifficulty.ts (an initial Gentle bias for "nothing's worked
+// before," until real data exists) and onboarding's own finish() (an initial
+// Tone default). Local-only, not security-sensitive, same pattern as
+// MIND_KEY.
+export const ONBOARDING_CONTEXT_KEY = 'eq_onboarding_context_v1';
+export type OnboardingMotivation = 'self' | 'trusted_person' | 'wake_up_call' | 'trying_again';
+export type OnboardingPastHelp = 'checkins' | 'tracking' | 'reminders' | 'rewards' | 'fresh_start';
+export interface OnboardingContextState {
+  motivation: OnboardingMotivation | null;
+  pastHelp: OnboardingPastHelp[];
+}
+export const DEFAULT_ONBOARDING_CONTEXT: OnboardingContextState = { motivation: null, pastHelp: [] };

@@ -1,9 +1,13 @@
 // ============================================================================
-// app/onboarding.tsx — the 4-step first-run flow from ORIGINAL.html's #ob.
+// app/onboarding.tsx — the first-run flow. Steps 0-2 and 5 are from
+// ORIGINAL.html's #ob; steps 3-4 are new (personalisation Tier 2.4).
 // ----------------------------------------------------------------------------
 // Runs once after signup, before Home: intro -> name -> focus-area picker ->
-// "plan ready". Saves display_name + focus_areas to the profile; app/_layout
-// routes here whenever a signed-in user's focus_areas is still null.
+// why-now -> what's-helped-before -> "plan ready". Saves display_name +
+// focus_areas to the profile (server); the two new answers save locally only
+// (lib/trackers.ts's ONBOARDING_CONTEXT_KEY) and seed an initial Tone
+// default. app/_layout routes here whenever a signed-in user's focus_areas
+// is still null.
 // ============================================================================
 
 import React, { useState } from 'react';
@@ -17,6 +21,11 @@ import { colors, typography } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { useFeedback } from '../lib/useFeedback';
 import { useMarkOnboardingDone } from './_layout';
+import { setJSON } from '../lib/localStore';
+import {
+  ONBOARDING_CONTEXT_KEY, OnboardingMotivation, OnboardingPastHelp,
+  TONE_KEY, Tone,
+} from '../lib/trackers';
 
 interface AreaOption { key: string; label: string; icon: IconName; color: string }
 const AREAS: AreaOption[] = [
@@ -29,6 +38,30 @@ const AREAS: AreaOption[] = [
 // Matches ORIGINAL.html's default-selected onboarding options exactly.
 const DEFAULT_SELECTED = ['tobacco', 'mind', 'study', 'screen'];
 
+// Two new questions (not in ORIGINAL.html — see personalisation Tier 2.4):
+// why the user is here, and what's helped before. Both feed
+// lib/adaptiveDifficulty.ts's cold-start Gentle bias and set the initial
+// Tone default (lib/trackers.ts's TONE_KEY) — see finish() below.
+const MOTIVATION_OPTIONS: { key: OnboardingMotivation; label: string }[] = [
+  { key: 'self', label: 'I decided this on my own' },
+  { key: 'trusted_person', label: 'Someone I trust encouraged me' },
+  { key: 'wake_up_call', label: 'Something happened that was a wake-up call' },
+  { key: 'trying_again', label: "I've tried before and want to keep going" },
+];
+const PAST_HELP_OPTIONS: { key: OnboardingPastHelp; label: string }[] = [
+  { key: 'checkins', label: 'Having someone to check in with' },
+  { key: 'tracking', label: 'Tracking progress or streaks' },
+  { key: 'reminders', label: 'Reminders or routine' },
+  { key: 'rewards', label: 'Rewards for sticking with it' },
+  { key: 'fresh_start', label: "Nothing's really worked yet — starting fresh" },
+];
+// Externally-prompted answers get the warmer default; self-directed ones get
+// the slightly more direct default. Either way it's just a starting point —
+// the user can change it explicitly any time in Profile (Tier 2.5).
+function toneFromMotivation(motivation: OnboardingMotivation | null): Tone {
+  return motivation === 'self' || motivation === 'trying_again' ? 'direct' : 'gentle';
+}
+
 export default function Onboarding() {
   const { palette } = useTheme();
   const router = useRouter();
@@ -37,10 +70,17 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [selected, setSelected] = useState<string[]>(DEFAULT_SELECTED);
+  const [motivation, setMotivation] = useState<OnboardingMotivation | null>(null);
+  const [pastHelp, setPastHelp] = useState<OnboardingPastHelp[]>([]);
   const [saving, setSaving] = useState(false);
+  const STEP_COUNT = 6;
 
   function toggleArea(key: string) {
     setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  }
+
+  function togglePastHelp(key: OnboardingPastHelp) {
+    setPastHelp((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
   async function finish() {
@@ -54,6 +94,10 @@ export default function Onboarding() {
       .eq('id', uid);
     setSaving(false);
     if (error) return show(error.message, 'error');
+    // Local-only, both read by lib/adaptiveDifficulty.ts and used here to
+    // seed the initial Tone default — never blocks finishing onboarding.
+    await setJSON(ONBOARDING_CONTEXT_KEY, { motivation, pastHelp });
+    await setJSON(TONE_KEY, { tone: toneFromMotivation(motivation) });
     markOnboardingDone();
     router.replace('/tabs');
   }
@@ -140,6 +184,76 @@ export default function Onboarding() {
       )}
 
       {step === 3 && (
+        <View style={[styles.stepBody, { justifyContent: 'flex-start', paddingTop: 12 }]}>
+          <Text style={{ fontFamily: typography.serifMedium, fontSize: 26, color: palette.text }}>What's making you want to work on this now?</Text>
+          <Text style={{ fontSize: 14, color: palette.textMuted, marginTop: 6, marginBottom: 18 }}>
+            There's no wrong answer — this just helps us meet you where you are.
+          </Text>
+          <View style={{ gap: 12 }}>
+            {MOTIVATION_OPTIONS.map((o) => {
+              const sel = motivation === o.key;
+              return (
+                <Pressable
+                  key={o.key}
+                  onPress={() => setMotivation(o.key)}
+                  style={{
+                    flexDirection: 'row', alignItems: 'center', gap: 14,
+                    backgroundColor: sel ? colors.blush : palette.surface,
+                    borderWidth: 1.5, borderColor: sel ? colors.rose : palette.border,
+                    borderRadius: 16, padding: 16,
+                  }}
+                >
+                  <View style={{
+                    width: 22, height: 22, borderRadius: 11, borderWidth: 2,
+                    borderColor: colors.pink, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: sel ? colors.rose : 'transparent',
+                  }}>
+                    {sel && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#fff' }} />}
+                  </View>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: sel ? colors.ink : palette.text, flex: 1 }}>{o.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      {step === 4 && (
+        <View style={[styles.stepBody, { justifyContent: 'flex-start', paddingTop: 12 }]}>
+          <Text style={{ fontFamily: typography.serifMedium, fontSize: 26, color: palette.text }}>What's helped you before, if anything?</Text>
+          <Text style={{ fontSize: 14, color: palette.textMuted, marginTop: 6, marginBottom: 18 }}>
+            Pick any that fit — or skip this if nothing comes to mind.
+          </Text>
+          <View style={{ gap: 12 }}>
+            {PAST_HELP_OPTIONS.map((o) => {
+              const sel = pastHelp.includes(o.key);
+              return (
+                <Pressable
+                  key={o.key}
+                  onPress={() => togglePastHelp(o.key)}
+                  style={{
+                    flexDirection: 'row', alignItems: 'center', gap: 14,
+                    backgroundColor: sel ? colors.blush : palette.surface,
+                    borderWidth: 1.5, borderColor: sel ? colors.rose : palette.border,
+                    borderRadius: 16, padding: 16,
+                  }}
+                >
+                  <View style={{
+                    width: 26, height: 26, borderRadius: 8, borderWidth: 2,
+                    borderColor: colors.pink, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: sel ? colors.rose : 'transparent',
+                  }}>
+                    {sel && <Icon name="check-sm" size={14} color="#fff" strokeWidth={2.2} />}
+                  </View>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: sel ? colors.ink : palette.text, flex: 1 }}>{o.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      {step === 5 && (
         <View style={styles.stepBody}>
           <View>
             <Text style={{ fontFamily: typography.serifMedium, fontSize: 32, color: palette.text }}>Your plan is ready.</Text>
@@ -151,16 +265,16 @@ export default function Onboarding() {
       )}
 
       <View style={styles.dots}>
-        {[0, 1, 2, 3].map((i) => (
+        {Array.from({ length: STEP_COUNT }, (_, i) => i).map((i) => (
           <View key={i} style={[styles.dot, i === step && styles.dotOn, { backgroundColor: i === step ? colors.rose : colors.blushDeep }]} />
         ))}
       </View>
 
-      {step < 3 ? (
+      {step < STEP_COUNT - 1 ? (
         <Button
-          title={step === 0 ? 'Get started' : 'Continue'}
+          title={step === 0 ? 'Get started' : step === 4 && pastHelp.length === 0 ? 'Skip' : 'Continue'}
           onPress={() => setStep((s) => s + 1)}
-          disabled={step === 1 && !name.trim()}
+          disabled={step === 1 && !name.trim() || step === 3 && !motivation}
         />
       ) : (
         <Button title="Enter Équilibre" onPress={finish} loading={saving} />

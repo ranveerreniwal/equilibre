@@ -42,6 +42,7 @@ import {
   SCREEN_KEY, DEFAULT_SCREEN,
   MIND_KEY, DEFAULT_MIND,
   TONE_KEY, DEFAULT_TONE,
+  ONBOARDING_CONTEXT_KEY, DEFAULT_ONBOARDING_CONTEXT,
 } from '../../lib/trackers';
 import { scheduleStreakNudge } from '../../lib/notifications';
 import { toneText } from '../../lib/tone';
@@ -152,6 +153,7 @@ export default function Home() {
   const [screenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
   const [mind] = useLocalState(MIND_KEY, DEFAULT_MIND);
   const [toneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
+  const [onboardingContext] = useLocalState(ONBOARDING_CONTEXT_KEY, DEFAULT_ONBOARDING_CONTEXT);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
@@ -176,8 +178,9 @@ export default function Home() {
     const completionRate7d = challengesRes.ok ? completionRateFromChallenges(challengesRes.data) : null;
     const moodAvg7d = moodsRes.ok ? moodAverageFromEntries(moodsRes.data) : null;
     const recentRelapse = recentTobaccoRelapse(tobacco.relapses, tobacco.quitDate) || recentAlcoholSlip(alcohol.weekLog);
-    setTier(computeDifficultyTier({ streak, completionRate7d, moodAvg7d, recentRelapse }));
-  }, [streak, tobacco.relapses, tobacco.quitDate, alcohol.weekLog]);
+    const freshStartAtOnboarding = onboardingContext.pastHelp.includes('fresh_start');
+    setTier(computeDifficultyTier({ streak, completionRate7d, moodAvg7d, recentRelapse }, freshStartAtOnboarding));
+  }, [streak, tobacco.relapses, tobacco.quitDate, alcohol.weekLog, onboardingContext.pastHelp]);
   useFocusEffect(useCallback(() => { loadDifficultyTier(); }, [loadDifficultyTier]));
   // All 5 while onboarding data hasn't loaded yet, or if somehow empty —
   // never silently hide every tile.

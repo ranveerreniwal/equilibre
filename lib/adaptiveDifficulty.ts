@@ -70,7 +70,13 @@ export function recentAlcoholSlip(weekLog: Record<string, 'free' | 'drink'>): bo
 // Priority-ordered: a recent relapse or a low mood always wins Gentle, even
 // over a long streak or a high completion rate — this is what "never
 // cheerful right after a relapse" means as actual logic, not just a vibe.
-export function computeDifficultyTier(s: DifficultySignals): DifficultyTier {
+//
+// freshStartAtOnboarding (lib/trackers.ts's OnboardingPastHelp
+// 'fresh_start' — the user told onboarding nothing's really worked for them
+// before) only ever matters at true cold start: streak 0, no mood or
+// completion data yet, no relapse. The instant any real signal exists, it's
+// ignored — real data always outranks a one-time onboarding answer.
+export function computeDifficultyTier(s: DifficultySignals, freshStartAtOnboarding = false): DifficultyTier {
   if (s.recentRelapse) return 'gentle';
   if (s.moodAvg7d !== null && s.moodAvg7d < LOW_MOOD_THRESHOLD) return 'gentle';
 
@@ -78,6 +84,9 @@ export function computeDifficultyTier(s: DifficultySignals): DifficultyTier {
   const completionQualifies = s.completionRate7d !== null && s.completionRate7d >= CHALLENGING_COMPLETION_MIN;
   const moodOk = s.moodAvg7d === null || s.moodAvg7d >= GOOD_MOOD_THRESHOLD;
   if (streakQualifies && completionQualifies && moodOk) return 'challenging';
+
+  const noRealSignalYet = s.streak === 0 && s.completionRate7d === null && s.moodAvg7d === null && !s.recentRelapse;
+  if (freshStartAtOnboarding && noRealSignalYet) return 'gentle';
 
   return 'standard';
 }
