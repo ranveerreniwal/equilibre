@@ -16,12 +16,24 @@ import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useLocalState, todayKey } from '../lib/localStore';
 import { SCREEN_KEY, DEFAULT_SCREEN } from '../lib/trackers';
+import { currentTimeBand } from '../lib/timeOfDay';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+// Daytime missions are genuinely outdoor — that's the point of "Touch
+// Grass." Late at night (9pm-5am) that's not a reasonable ask (curfews,
+// safety, it's dark out), so a separate indoor-friendly set swaps in
+// instead of literally telling someone to go outside at 11pm.
 const MISSIONS = [
   'Take a 15-minute walk', 'Sit outside for 10 minutes', 'Water a plant',
   'Look at the sky for 2 minutes', 'Do 10 minutes of stretching outdoors',
 ];
+const NIGHT_MISSIONS = [
+  'Look out a window for 2 minutes', 'Do 10 minutes of stretching indoors',
+  'Water a plant', 'Tidy one small corner of your room', 'Write down 3 things you can hear right now',
+];
+function missionPool(): string[] {
+  return currentTimeBand() === 'lateNight' ? NIGHT_MISSIONS : MISSIONS;
+}
 
 function last7Days(): string[] {
   const out: string[] = [];
@@ -39,7 +51,10 @@ export default function ScreenTimeScreen() {
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
   const [screenState, setScreenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
-  const [mission, setMission] = useState(MISSIONS[new Date().getDate() % MISSIONS.length]);
+  const [mission, setMission] = useState(() => {
+    const pool = missionPool();
+    return pool[new Date().getDate() % pool.length];
+  });
   const [gpsStatus, setGpsStatus] = useState('');
   const [focusOpen, setFocusOpen] = useState(false);
 
@@ -72,7 +87,8 @@ export default function ScreenTimeScreen() {
   }
 
   function newMission() {
-    setMission(MISSIONS[Math.floor(Math.random() * MISSIONS.length)]);
+    const pool = missionPool();
+    setMission(pool[Math.floor(Math.random() * pool.length)]);
     setGpsStatus('');
   }
 

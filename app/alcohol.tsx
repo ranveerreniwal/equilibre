@@ -16,6 +16,7 @@ import { usePrompt } from '../lib/usePrompt';
 import { useConfirm } from '../lib/useConfirm';
 import { useLocalState, todayKey } from '../lib/localStore';
 import { ALCOHOL_KEY, DEFAULT_ALCOHOL } from '../lib/trackers';
+import { currentTimeBand } from '../lib/timeOfDay';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -136,7 +137,7 @@ export default function AlcoholScreen() {
       <Card>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           <Pill label="Breathe" icon="breathe" onPress={() => router.push('/tabs/mind')} />
-          <Pill label="Quick distraction" icon="walk" onPress={() => show('Try a 5-min walk', 'info')} />
+          <Pill label="Quick distraction" icon="walk" onPress={() => show(currentTimeBand() === 'lateNight' ? 'Try 10 slow breaths, or tidy one small space' : 'Try a 5-min walk', 'info')} />
           <Pill label="Motivation" icon="heart" onPress={() => show('You are stronger than the urge', 'info')} />
         </View>
       </Card>

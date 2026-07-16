@@ -29,6 +29,7 @@ import {
   DifficultyTier, computeDifficultyTier, completionRateFromChallenges,
   moodAverageFromEntries, recentTobaccoRelapse, recentAlcoholSlip,
 } from '../../lib/adaptiveDifficulty';
+import { currentTimeBand } from '../../lib/timeOfDay';
 import {
   colors,
   typography,
@@ -58,31 +59,32 @@ const KIND_HINT: Record<string, string> = {
 // one gets drawn from is decided by lib/adaptiveDifficulty.ts from the
 // user's real streak/completion-rate/mood/relapse data, not randomly.
 // "standard" is exactly the original single-tier pool, unchanged.
-const CHALLENGE_POOL: Record<string, Record<DifficultyTier, string[]>> = {
+interface ChallengeItem { text: string; avoidLateNight?: boolean }
+const CHALLENGE_POOL: Record<string, Record<DifficultyTier, ChallengeItem[]>> = {
   tobacco: {
-    gentle: ['Notice one moment today you didn\'t reach for a cigarette', 'Take 3 slow breaths when you think about smoking', 'Text someone just to say hi'],
-    standard: ['Note what triggered your last craving', 'Chew gum instead today', 'Text someone when you feel the urge', 'Set aside today\'s cigarette money'],
-    challenging: ['Go the full day with zero nicotine substitute — no gum, no patch', 'Write out your hardest trigger and a specific plan for it', 'Revisit your trigger locations list and add one you missed'],
+    gentle: [{ text: 'Notice one moment today you didn\'t reach for a cigarette' }, { text: 'Take 3 slow breaths when you think about smoking' }, { text: 'Text someone just to say hi' }],
+    standard: [{ text: 'Note what triggered your last craving' }, { text: 'Chew gum instead today' }, { text: 'Text someone when you feel the urge' }, { text: 'Set aside today\'s cigarette money' }],
+    challenging: [{ text: 'Go the full day with zero nicotine substitute — no gum, no patch' }, { text: 'Write out your hardest trigger and a specific plan for it' }, { text: 'Revisit your trigger locations list and add one you missed' }],
   },
   alcohol: {
-    gentle: ['Notice how you feel before you\'d usually have a drink', 'Keep a glass of water nearby tonight', 'Text a friend instead of pouring a drink'],
-    standard: ['Order a mocktail tonight', 'Plan a drink-free day this week', 'Drink a glass of water first', 'Notice how you feel without a drink'],
-    challenging: ['Plan and commit to a full drink-free week', 'Turn down a specific invitation where you know you\'d usually drink', 'Write out what you\'d say to a friend who offers you a drink'],
+    gentle: [{ text: 'Notice how you feel before you\'d usually have a drink' }, { text: 'Keep a glass of water nearby tonight' }, { text: 'Text a friend instead of pouring a drink' }],
+    standard: [{ text: 'Order a mocktail tonight' }, { text: 'Plan a drink-free day this week' }, { text: 'Drink a glass of water first' }, { text: 'Notice how you feel without a drink' }],
+    challenging: [{ text: 'Plan and commit to a full drink-free week' }, { text: 'Turn down a specific invitation where you know you\'d usually drink' }, { text: 'Write out what you\'d say to a friend who offers you a drink' }],
   },
   mind: {
-    gentle: ['Name one feeling you have right now, no judgment', 'Sit quietly for 2 minutes', 'Write just one sentence about your day'],
-    standard: ['Write down one thing you\'re grateful for', 'Take 10 deep breaths', 'Name one feeling you had today', 'Send a kind message to someone'],
-    challenging: ['Write a full journal entry about something you\'ve been avoiding', 'Do a breathing exercise and a grounding exercise back to back', 'Reach out to someone you\'ve been meaning to reconnect with'],
+    gentle: [{ text: 'Name one feeling you have right now, no judgment' }, { text: 'Sit quietly for 2 minutes' }, { text: 'Write just one sentence about your day' }],
+    standard: [{ text: 'Write down one thing you\'re grateful for' }, { text: 'Take 10 deep breaths' }, { text: 'Name one feeling you had today' }, { text: 'Send a kind message to someone' }],
+    challenging: [{ text: 'Write a full journal entry about something you\'ve been avoiding' }, { text: 'Do a breathing exercise and a grounding exercise back to back' }, { text: 'Reach out to someone you\'ve been meaning to reconnect with' }],
   },
   study: {
-    gentle: ['Open your notes for 5 minutes, no pressure to finish anything', 'Tidy just your desk for 5 minutes', 'Pick tomorrow\'s first study topic'],
-    standard: ['Do one 25-minute focus session', 'Tidy your desk for 5 minutes', 'Review today\'s notes for 10 minutes', 'Solve 5 practice questions'],
-    challenging: ['Do two full 25-minute focus sessions back to back', 'Solve 15 practice questions', 'Teach today\'s topic out loud, like a lesson'],
+    gentle: [{ text: 'Open your notes for 5 minutes, no pressure to finish anything' }, { text: 'Tidy just your desk for 5 minutes' }, { text: 'Pick tomorrow\'s first study topic' }],
+    standard: [{ text: 'Do one 25-minute focus session' }, { text: 'Tidy your desk for 5 minutes' }, { text: 'Review today\'s notes for 10 minutes' }, { text: 'Solve 5 practice questions' }],
+    challenging: [{ text: 'Do two full 25-minute focus sessions back to back' }, { text: 'Solve 15 practice questions' }, { text: 'Teach today\'s topic out loud, like a lesson' }],
   },
   screen: {
-    gentle: ['Put your phone in another room for 10 minutes', 'Notice one moment you reached for your phone out of habit', 'Take 3 slow breaths before opening a screen'],
-    standard: ['Take a 10-min screen break', 'Step outside for fresh air', 'Go to bed 20 min earlier', 'Put your phone away during a meal'],
-    challenging: ['Go a full hour with your phone in another room', 'No screens for the first 30 minutes after waking up', 'Turn off notifications for one app all day'],
+    gentle: [{ text: 'Put your phone in another room for 10 minutes' }, { text: 'Notice one moment you reached for your phone out of habit' }, { text: 'Take 3 slow breaths before opening a screen' }],
+    standard: [{ text: 'Take a 10-min screen break' }, { text: 'Step outside for fresh air', avoidLateNight: true }, { text: 'Go to bed 20 min earlier' }, { text: 'Put your phone away during a meal' }],
+    challenging: [{ text: 'Go a full hour with your phone in another room' }, { text: 'No screens for the first 30 minutes after waking up', avoidLateNight: true }, { text: 'Turn off notifications for one app all day' }],
   },
 };
 
@@ -256,8 +258,14 @@ export default function Home() {
     // Non-AI fallback (no Anthropic key configured yet): pick from the
     // pools for the user's selected focus areas rather than calling out
     // anywhere. The server still validates the text and enforces the daily
-    // generation cap — this isn't just client-side flavor.
-    const pool = selectedAreas.flatMap((a) => CHALLENGE_POOL[a]?.[tier] ?? []);
+    // generation cap — this isn't just client-side flavor. Late-night items
+    // (e.g. "step outside") are filtered by device local time — never serve
+    // an outdoor suggestion at 11pm.
+    const timeBand = currentTimeBand();
+    const pool = selectedAreas
+      .flatMap((a) => CHALLENGE_POOL[a]?.[tier] ?? [])
+      .filter((item) => !(timeBand === 'lateNight' && item.avoidLateNight))
+      .map((item) => item.text);
     const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
     const res = await generateChallenges(shuffled);
     if (!res.ok) return show(res.error, 'error');
