@@ -132,3 +132,31 @@ export function templateQuestionsFor(taskText: string, opts: { subjects?: string
   }
   return genericFallback();
 }
+
+// Structural validation for whatever the model returns — parsed JSON is
+// never trusted just because JSON.parse succeeded. Any failure here means
+// the caller should fall back to templateQuestionsFor() instead, same as a
+// network error would. Mirrors the same rules templateQuestionsFor()'s own
+// output already satisfies (1-2 questions, at most one 'text', at least one
+// required), so a passing AI response and a template response are always
+// interchangeable to the client.
+export function isValidQuestionSet(value: unknown): value is VerificationQuestion[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 2) return false;
+  let textCount = 0;
+  let requiredCount = 0;
+  for (const q of value) {
+    if (typeof q !== 'object' || q === null) return false;
+    const { question, type, options } = q as Record<string, unknown>;
+    if (typeof question !== 'string' || question.trim().length < 1 || question.length > 80) return false;
+    if (type !== 'chips' && type !== 'emoji' && type !== 'text') return false;
+    if (type === 'text') {
+      if (options !== undefined) return false;
+      textCount++;
+    } else {
+      if (!Array.isArray(options) || options.length < 2 || options.length > 5) return false;
+      if (!options.every((o) => typeof o === 'string' && o.trim().length >= 1 && o.length <= 24)) return false;
+      requiredCount++;
+    }
+  }
+  return textCount <= 1 && requiredCount >= 1;
+}

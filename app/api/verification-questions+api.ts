@@ -4,15 +4,19 @@
 // ----------------------------------------------------------------------------
 // POST { taskText: string, subjects?: string[] } -> { questions, source }.
 //
-// Step 3 of the build: template-only for now (see
-// backend/lib/verificationTemplates.ts) — this proves the endpoint and its
-// request/response shape end-to-end before the AI layer (and the rate limit
-// that specifically guards it) is added on top in a later step. There's
-// nothing to rate-limit yet since the template is free to compute.
+// AI-generated (Claude) when a key is configured and the daily rate limit
+// (verification_question_generations, migration 0031) has room; falls back
+// to the template (backend/lib/verificationTemplates.ts) whenever: no key is
+// configured, the rate limit is used up, the API call errors, or the
+// response fails strict validation. The fallback is always the same
+// function either way — there's no separate "degraded" code path to keep in
+// sync, just one template implementation used from three different
+// triggers.
 // ============================================================================
 
 import { getAuthed, json } from '../../backend/lib/authed';
-import { templateQuestionsFor } from '../../backend/lib/verificationTemplates';
+import { callAnthropic } from '../../backend/lib/claude';
+import { templateQuestionsFor, isValidQuestionSet, VerificationQuestion } from '../../backend/lib/verificationTemplates';
 
 export async function POST(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
@@ -29,6 +33,58 @@ export async function POST(req: Request): Promise<Response> {
   if (!taskText) return json({ error: 'taskText is required.' }, 400);
   const subjects = Array.isArray(body.subjects) ? body.subjects.filter((s) => typeof s === 'string') : undefined;
 
-  const questions = templateQuestionsFor(taskText, { subjects });
-  return json({ questions, source: 'template' });
+  const fallback = () => templateQuestionsFor(taskText, { subjects });
+
+  // The rate limit guards the AI call specifically — the template is free to
+  // compute, so running out of quota just means every request gets the
+  // template instead of an error.
+  const { data: remaining } = await authed.db.rpc('verification_question_generations_remaining_today');
+  if (!remaining || remaining <= 0) {
+    return json({ questions: fallback(), source: 'template' });
+  }
+
+  // Logged before the call so a retry (or an error below) still counts
+  // against the cap — same discipline as generate_challenges (0016).
+  await authed.db.rpc('log_verification_question_generation');
+
+  const ai = await callAnthropic(
+    `Task: "${taskText}"${subjects?.length ? `\nThe user's subjects: ${subjects.join(', ')}` : ''}\n\n` +
+      'Return ONLY strict JSON matching exactly:\n' +
+      '{"questions":[{"question":string,"type":"chips"|"emoji"|"text","options"?:string[]}]}\n\n' +
+      'Rules:\n' +
+      '- 1 or 2 questions total.\n' +
+      '- At most one question may be type "text" (short optional free-text), and only if chips/emoji genuinely don\'t fit — never as the only question.\n' +
+      '- At least one question must be "chips" or "emoji" with 2-5 short options (each under 20 characters).\n' +
+      '- Prefer "emoji" for a feeling/how-it-went question.\n' +
+      '- Questions must be specific to the task text above, not generic ("did you do it?" is never acceptable).\n' +
+      '- Never imply the user might be lying. Reflective tone only ("what/how"), never accusatory ("did you really").\n' +
+      'Return ONLY the JSON object — no markdown, no commentary.',
+    {
+      system:
+        'You write short, specific verification questions for a teen habit-tracking app. When someone marks a personal task done, you generate quick reflection questions that would be easy to answer honestly if they actually did it, and awkward to fake convincingly — never accusatory, never implying doubt. You return strict JSON only.',
+      maxTokens: 300,
+      temperature: 0.6,
+    },
+  );
+
+  if (!ai.ok) {
+    return json({ questions: fallback(), source: 'template' });
+  }
+
+  let parsed: unknown;
+  try {
+    // Defensive: strip a stray ```json ... ``` fence if the model adds one
+    // despite being told not to.
+    const cleaned = ai.text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+    parsed = JSON.parse(cleaned);
+  } catch {
+    return json({ questions: fallback(), source: 'template' });
+  }
+
+  const questions = (parsed as { questions?: unknown } | null)?.questions;
+  if (!isValidQuestionSet(questions)) {
+    return json({ questions: fallback(), source: 'template' });
+  }
+
+  return json({ questions: questions as VerificationQuestion[], source: 'ai' });
 }
