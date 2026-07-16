@@ -15,7 +15,8 @@ import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useConfirm } from '../lib/useConfirm';
 import { useLocalState, getJSON, daysBetween } from '../lib/localStore';
-import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation, TOBACCO_LOCATION_LIMIT } from '../lib/trackers';
+import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation, TOBACCO_LOCATION_LIMIT, TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
+import { toneText } from '../lib/tone';
 import { moderateText } from '../lib/moderation';
 import { pickRelevantWin, PastWin } from '../lib/pastWins';
 import { tobaccoPersonalBestMessage } from '../lib/personalMilestones';
@@ -37,6 +38,7 @@ export default function TobaccoScreen() {
   const { prompt, Prompt } = usePrompt();
   const { confirm, Confirm } = useConfirm();
   const [tobacco, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
+  const [toneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
   const locations = normalizeLocations(tobacco.locations);
 
   // The map picker (app/tobacco-location-picker.tsx) writes straight into
@@ -236,7 +238,10 @@ export default function TobaccoScreen() {
             {String(Math.floor(cravingSeconds / 60)).padStart(2, '0')}:{String(cravingSeconds % 60).padStart(2, '0')}
           </Text>
           <Text style={{ fontSize: 13, color: palette.text, textAlign: 'center', lineHeight: 19 }}>
-            Cravings peak and pass, usually within a few minutes. Breathe slowly. Drink some water. You don't have to act on this feeling.
+            {toneText(toneState.tone, {
+              gentle: "Cravings peak and pass, usually within a few minutes. Breathe slowly. Drink some water. You don't have to act on this feeling.",
+              direct: "This craving peaks in minutes, then drops. Breathe. Drink water. Ride it out — don't act on it.",
+            })}
           </Text>
           {cravingWin && (
             <Text style={{ fontSize: 13, color: colors.roseDeep, textAlign: 'center', lineHeight: 19, marginTop: 8, fontWeight: '600' }}>

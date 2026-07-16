@@ -34,15 +34,22 @@ import { REWARDS } from '../../lib/rewards';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
+  TONE_KEY, DEFAULT_TONE, Tone,
 } from '../../lib/trackers';
 import { levelProgress } from '../../lib/xp';
 import { setNotifsEnabled, requestNotifPermission, reconcileNotifsEnabled } from '../../lib/notifications';
+import { useLocalState } from '../../lib/localStore';
 
 const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: string; rewardKey?: string }[] = [
   { mode: 'light', label: 'Light' },
   { mode: 'dark', label: 'Dark' },
   { mode: 'sunset', label: 'Sunset', rewardKey: 'theme_sunset' },
   { mode: 'midnight', label: 'Midnight', rewardKey: 'theme_midnight' },
+];
+
+const TONE_OPTIONS: { tone: Tone; label: string; sub: string }[] = [
+  { tone: 'gentle', label: 'Gentle', sub: 'Warm, encouraging, no pressure' },
+  { tone: 'direct', label: 'Direct', sub: 'Straightforward, no-nonsense' },
 ];
 
 // Challenges moved server-side (migrations 0015-0017) — no longer part of
@@ -66,6 +73,7 @@ export default function ProfileScreen() {
   const [inventory, setInventory] = useState<Record<string, number>>({});
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const [notifsEnabled, setNotifsEnabledState] = useState(false);
+  const [toneState, setToneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
 
   const load = useCallback(async () => {
     const stats = await loadFullBadgeStats();
@@ -194,6 +202,28 @@ export default function ProfileScreen() {
             </Pressable>
           );
         })}
+      </Card>
+
+      <Card>
+        <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text, marginBottom: 8 }}>How should Équilibre talk to you?</Text>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {TONE_OPTIONS.map((t) => {
+            const active = toneState.tone === t.tone;
+            return (
+              <Pressable
+                key={t.tone}
+                onPress={() => setToneState({ tone: t.tone })}
+                style={{
+                  flex: 1, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 14,
+                  backgroundColor: active ? palette.accent : palette.surfaceAlt,
+                }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '700', color: active ? palette.accentInk : palette.text }}>{t.label}</Text>
+                <Mini style={{ color: active ? palette.accentInk : palette.textMuted, marginTop: 2 }}>{t.sub}</Mini>
+              </Pressable>
+            );
+          })}
+        </View>
       </Card>
 
       <Button title="Parental controls" icon="shield" variant="ghost" size="sm" onPress={() => router.push('/family')} style={{ marginBottom: 14 }} />

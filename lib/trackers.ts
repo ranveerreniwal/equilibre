@@ -127,3 +127,12 @@ export const DEFAULT_PDF_PREFS: PdfPrefsState = {
   includeStats: true,
   includeWins: true,
 };
+
+// How the app talks to the user — applied via lib/tone.ts's toneText() at
+// the specific copy sites that have a gentle/direct variant written for
+// them. Defaults to gentle, matching the app's baseline voice everywhere
+// else that hasn't been given an explicit variant yet.
+export const TONE_KEY = 'eq_tone_v1';
+export type Tone = 'gentle' | 'direct';
+export interface ToneState { tone: Tone }
+export const DEFAULT_TONE: ToneState = { tone: 'gentle' };

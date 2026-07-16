@@ -15,10 +15,11 @@ import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useConfirm } from '../lib/useConfirm';
 import { useLocalState, todayKey } from '../lib/localStore';
-import { ALCOHOL_KEY, DEFAULT_ALCOHOL } from '../lib/trackers';
+import { ALCOHOL_KEY, DEFAULT_ALCOHOL, TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
 import { currentTimeBand } from '../lib/timeOfDay';
 import { pickRelevantWin } from '../lib/pastWins';
 import { shouldOfferProactiveSupport } from '../lib/triggerAwareSupport';
+import { toneText } from '../lib/tone';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -39,6 +40,7 @@ export default function AlcoholScreen() {
   const { prompt, Prompt } = usePrompt();
   const { confirm, Confirm } = useConfirm();
   const [alcohol, setAlcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
+  const [toneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
 
   const week = last7Days();
   const freeDaysCount = week.filter((d) => alcohol.weekLog[d] === 'free').length;
@@ -159,7 +161,11 @@ export default function AlcoholScreen() {
               // A real logged win beats a generic line — falls back to it
               // when the user has no wins yet (cold start, not fabricated).
               const win = await pickRelevantWin('alcohol');
-              show(win ? `You've done this before: "${win.text}"` : 'You are stronger than the urge', 'info');
+              const fallback = toneText(toneState.tone, {
+                gentle: 'You are stronger than the urge',
+                direct: 'You decide what happens next. Not the urge.',
+              });
+              show(win ? `You've done this before: "${win.text}"` : fallback, 'info');
             }}
           />
         </View>

@@ -41,8 +41,10 @@ import {
   STUDY_KEY, DEFAULT_STUDY,
   SCREEN_KEY, DEFAULT_SCREEN,
   MIND_KEY, DEFAULT_MIND,
+  TONE_KEY, DEFAULT_TONE,
 } from '../../lib/trackers';
 import { scheduleStreakNudge } from '../../lib/notifications';
+import { toneText } from '../../lib/tone';
 
 const HELPED_OPTIONS = ['Reminder', 'Willpower', "Someone's support", 'Habit'];
 const FEEL_OPTIONS = ['😊 Proud', '😌 Relieved', '😐 Okay', '😴 Tired'];
@@ -149,6 +151,7 @@ export default function Home() {
   const [study] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
   const [screenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
   const [mind] = useLocalState(MIND_KEY, DEFAULT_MIND);
+  const [toneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
@@ -409,10 +412,20 @@ export default function Home() {
           explanation for why today's set looks different, not a status
           badge shown every day. */}
       {tier === 'gentle' && (
-        <Mini style={{ marginHorizontal: 4, marginBottom: 6 }}>Gentler challenges today — go easy on yourself.</Mini>
+        <Mini style={{ marginHorizontal: 4, marginBottom: 6 }}>
+          {toneText(toneState.tone, {
+            gentle: 'Gentler challenges today — go easy on yourself.',
+            direct: 'Gentler challenges today. Ease up, then get back to it.',
+          })}
+        </Mini>
       )}
       {tier === 'challenging' && (
-        <Mini style={{ marginHorizontal: 4, marginBottom: 6 }}>You're on a roll — a few tougher challenges today.</Mini>
+        <Mini style={{ marginHorizontal: 4, marginBottom: 6 }}>
+          {toneText(toneState.tone, {
+            gentle: "You're on a roll — a few tougher challenges today.",
+            direct: "You've earned harder challenges today. Don't coast.",
+          })}
+        </Mini>
       )}
       <Card style={{ paddingVertical: 4, paddingHorizontal: 20 }}>
         {challenges.length === 0 ? (
