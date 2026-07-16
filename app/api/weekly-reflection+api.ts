@@ -10,6 +10,23 @@
 
 import { getAuthed, json } from '../../backend/lib/authed';
 import { callAnthropic } from '../../backend/lib/claude';
+import { ReflectionPayload } from '../../backend/lib/verificationTemplates';
+
+// Pulls a few real, non-skipped verification answers out of either
+// Challenges' reflection jsonb or goal_reflections.answers — same shape
+// either way (ReflectionPayload). Skipped ones and blank answers are
+// excluded; there's nothing to reflect back for those.
+function reflectionHighlights(
+  rows: { task: string; payload: ReflectionPayload | null }[],
+): { task: string; answers: { question: string; answer: string }[] }[] {
+  const out: { task: string; answers: { question: string; answer: string }[] }[] = [];
+  for (const { task, payload } of rows) {
+    if (!payload || payload.skipped || !Array.isArray(payload.answers)) continue;
+    const answers = payload.answers.filter((a) => a?.answer && String(a.answer).trim().length > 0);
+    if (answers.length) out.push({ task, answers });
+  }
+  return out;
+}
 
 export async function GET(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
@@ -28,11 +45,13 @@ export async function GET(req: Request): Promise<Response> {
   const weekAgo = weekAgoDate.toISOString();
 
   // Pull the week's shareable-with-self data (RLS: owner-only reads here).
-  const [checkins, wins, journalEntries, profile] = await Promise.all([
+  const [checkins, wins, journalEntries, profile, challenges, goalReflections] = await Promise.all([
     authed.db.from('checkins').select('mood, goal, created_at').gte('created_at', weekAgo),
     authed.db.from('wins').select('text, created_at').gte('created_at', weekAgo),
     authed.db.from('journal_entries').select('created_at').gte('created_at', weekAgo),
     authed.db.from('profiles').select('display_name, streak, xp').eq('id', authed.userId).single(),
+    authed.db.from('challenges').select('text, reflection').gte('completed_at', weekAgo).not('completed_at', 'is', null),
+    authed.db.from('goal_reflections').select('goal_text, answers, source').gte('created_at', weekAgo),
   ]);
 
   const checkinRows = (checkins.data ?? []) as { mood: number; created_at: string }[];
@@ -63,6 +82,18 @@ export async function GET(req: Request): Promise<Response> {
     .map(([date, vals]) => ({ date, avg_mood: Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 }))
     .sort((a, b) => a.date.localeCompare(b.date));
 
+  // A few real, non-skipped task-verification answers (Challenges' own
+  // reflection jsonb, or Study goals' goal_reflections — same
+  // ReflectionPayload shape either way), so the reflection can reference
+  // something specific ("you mentioned focusing on chemistry") instead of
+  // only aggregate counts. Capped at 5, same as recent_wins.
+  const challengeRows = (challenges.data ?? []) as { text: string; reflection: ReflectionPayload | null }[];
+  const goalRows = (goalReflections.data ?? []) as { goal_text: string; answers: ReflectionPayload | null }[];
+  const taskReflections = reflectionHighlights([
+    ...challengeRows.map((c) => ({ task: c.text, payload: c.reflection })),
+    ...goalRows.map((g) => ({ task: g.goal_text, payload: g.answers })),
+  ]).slice(0, 5);
+
   // Build a compact, privacy-conscious summary object for the model.
   const summary = {
     name,
@@ -72,6 +103,7 @@ export async function GET(req: Request): Promise<Response> {
     current_streak: streak,
     recent_wins: winTexts,
     recent_wins_detailed: winRows.slice(0, 5).map((w) => ({ text: w.text, created_at: w.created_at })),
+    task_reflections: taskReflections,
     moods_by_day: moodsByDay,
     week_start: weekAgoDate.toISOString(),
     week_end: now.toISOString(),
@@ -82,7 +114,10 @@ export async function GET(req: Request): Promise<Response> {
       `${JSON.stringify(summary, null, 2)}\n\n` +
       `Write a warm, encouraging 120-160 word reflection addressed to them by name. ` +
       `Acknowledge effort over outcomes, note one gentle pattern if visible, and end ` +
-      `with a soft, optional intention for next week. No bullet points, no clinical language.`,
+      `with a soft, optional intention for next week. If task_reflections has anything ` +
+      `specific and genuine to reference (what they actually did or noticed), weave in ` +
+      `one such detail naturally — otherwise skip it, don't force it. No bullet points, ` +
+      `no clinical language.`,
     {
       system:
         'You are a supportive wellbeing companion writing a weekly note to a teen. ' +
