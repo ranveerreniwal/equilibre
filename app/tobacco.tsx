@@ -17,6 +17,7 @@ import { useConfirm } from '../lib/useConfirm';
 import { useLocalState, getJSON, daysBetween } from '../lib/localStore';
 import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation, TOBACCO_LOCATION_LIMIT } from '../lib/trackers';
 import { moderateText } from '../lib/moderation';
+import { pickRelevantWin, PastWin } from '../lib/pastWins';
 
 const MILESTONES = [1, 7, 30, 90, 180, 365];
 
@@ -161,6 +162,15 @@ export default function TobaccoScreen() {
   const [cravingOpen, setCravingOpen] = useState(false);
   const [cravingSeconds, setCravingSeconds] = useState(300);
   const cravingTick = useRef<ReturnType<typeof setInterval> | null>(null);
+  // A real logged win instead of a generic line, when the user has one —
+  // cold start (no wins yet) just shows the existing generic copy, never a
+  // fabricated one.
+  const [cravingWin, setCravingWin] = useState<PastWin | null>(null);
+  function openCraving() {
+    setCravingSeconds(300);
+    setCravingOpen(true);
+    pickRelevantWin('tobacco').then(setCravingWin);
+  }
   useEffect(() => {
     if (cravingOpen) {
       cravingTick.current = setInterval(() => {
@@ -209,7 +219,7 @@ export default function TobaccoScreen() {
       </View>
 
       {!cravingOpen ? (
-        <Button title="Beat the craving (5-min)" icon="flame" onPress={() => { setCravingSeconds(300); setCravingOpen(true); }} />
+        <Button title="Beat the craving (5-min)" icon="flame" onPress={openCraving} />
       ) : (
         <Card variant="tint" style={{ alignItems: 'center' }}>
           <Mini>Craving support</Mini>
@@ -219,6 +229,11 @@ export default function TobaccoScreen() {
           <Text style={{ fontSize: 13, color: palette.text, textAlign: 'center', lineHeight: 19 }}>
             Cravings peak and pass, usually within a few minutes. Breathe slowly. Drink some water. You don't have to act on this feeling.
           </Text>
+          {cravingWin && (
+            <Text style={{ fontSize: 13, color: colors.roseDeep, textAlign: 'center', lineHeight: 19, marginTop: 8, fontWeight: '600' }}>
+              You've done this before: "{cravingWin.text}"
+            </Text>
+          )}
           <Button title="I'm through it" variant="ghost" size="sm" onPress={() => setCravingOpen(false)} style={{ marginTop: 10 }} />
         </Card>
       )}

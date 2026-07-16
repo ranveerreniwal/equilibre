@@ -23,6 +23,7 @@ import { supabase } from '../../lib/supabase';
 import { useLocalState } from '../../lib/localStore';
 import { MIND_KEY, DEFAULT_MIND, PREMIUM_KEY, DEFAULT_PREMIUM } from '../../lib/trackers';
 import { getInventory } from '../../lib/pet';
+import { pickRelevantWin } from '../../lib/pastWins';
 
 const MOODS: { icon: IconName; label: string }[] = [
   { icon: 'mood-low', label: 'low' },
@@ -88,12 +89,22 @@ export default function Mind() {
   // -1 = nothing picked yet — was defaulting to index 2 ("good"), which made
   // the screen look like a mood was already logged before any tap.
   const [selectedMood, setSelectedMood] = useState(-1);
+  // A real logged win shown after a low/struggling mood pick — never a
+  // fabricated affirmation, and simply absent if the user has no wins
+  // logged yet (cold start).
+  const [comfortWin, setComfortWin] = useState<string | null>(null);
   async function pickMood(i: number) {
     const res = await logMood(MOOD_SCORES[i]);
     if (!res.ok) return show(res.error, 'error');
     setSelectedMood(i);
     setMindState((prev) => ({ ...prev, lastMoodLabel: MOODS[i].label, lastMoodAt: Date.now(), moodCount: prev.moodCount + 1 }));
     show(`+${XP.mood} XP`, 'success');
+    if (i <= 1) {
+      const win = await pickRelevantWin('mind');
+      setComfortWin(win?.text ?? null);
+    } else {
+      setComfortWin(null);
+    }
   }
 
   // ---- breathing (4-7-8) -----------------------------------------------------
@@ -280,6 +291,13 @@ export default function Mind() {
           })}
         </View>
       </Card>
+
+      {comfortWin && (
+        <Card variant="tint" style={{ borderColor: palette.accent }}>
+          <Mini style={{ marginBottom: 4 }}>You've done hard things before</Mini>
+          <Text style={{ color: palette.text, fontWeight: '600', lineHeight: 20 }}>"{comfortWin}"</Text>
+        </Card>
+      )}
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Button title="Breathe (1 min)" icon="breathe" size="sm" onPress={startBreathing} style={{ flex: 1 }} />

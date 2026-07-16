@@ -17,6 +17,7 @@ import { useConfirm } from '../lib/useConfirm';
 import { useLocalState, todayKey } from '../lib/localStore';
 import { ALCOHOL_KEY, DEFAULT_ALCOHOL } from '../lib/trackers';
 import { currentTimeBand } from '../lib/timeOfDay';
+import { pickRelevantWin } from '../lib/pastWins';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -138,7 +139,16 @@ export default function AlcoholScreen() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
           <Pill label="Breathe" icon="breathe" onPress={() => router.push('/tabs/mind')} />
           <Pill label="Quick distraction" icon="walk" onPress={() => show(currentTimeBand() === 'lateNight' ? 'Try 10 slow breaths, or tidy one small space' : 'Try a 5-min walk', 'info')} />
-          <Pill label="Motivation" icon="heart" onPress={() => show('You are stronger than the urge', 'info')} />
+          <Pill
+            label="Motivation"
+            icon="heart"
+            onPress={async () => {
+              // A real logged win beats a generic line — falls back to it
+              // when the user has no wins yet (cold start, not fabricated).
+              const win = await pickRelevantWin('alcohol');
+              show(win ? `You've done this before: "${win.text}"` : 'You are stronger than the urge', 'info');
+            }}
+          />
         </View>
       </Card>
 
