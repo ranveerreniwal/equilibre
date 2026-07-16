@@ -18,6 +18,7 @@ import { useLocalState, todayKey } from '../lib/localStore';
 import { ALCOHOL_KEY, DEFAULT_ALCOHOL } from '../lib/trackers';
 import { currentTimeBand } from '../lib/timeOfDay';
 import { pickRelevantWin } from '../lib/pastWins';
+import { shouldOfferProactiveSupport } from '../lib/triggerAwareSupport';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -44,6 +45,10 @@ export default function AlcoholScreen() {
   const drinkDaysCount = week.filter((d) => alcohol.weekLog[d] === 'drink').length;
   const moneySaved = freeDaysCount * alcohol.costPerDrink;
   const calsAvoided = freeDaysCount * alcohol.calsPerDrink;
+  // Gentle, proactive — only surfaces when today's real weekday has a
+  // genuine, well-sampled history of being harder, and only in the
+  // afternoon/evening window that history actually points to.
+  const proactiveSupport = shouldOfferProactiveSupport(alcohol.weekLog);
 
   function markToday(outcome: 'free' | 'drink') {
     const key = todayKey();
@@ -89,6 +94,14 @@ export default function AlcoholScreen() {
         </View>
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Alcohol</Text>
       </View>
+
+      {proactiveSupport && (
+        <Card variant="tint" style={{ borderColor: palette.accent, marginBottom: 14 }}>
+          <Text style={{ color: palette.text, fontSize: 13.5, lineHeight: 19 }}>
+            {proactiveSupport.label} evenings have been harder before — your coping tools are right here if you want them.
+          </Text>
+        </Card>
+      )}
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
         <StatBox label="Saved" value={`₹${moneySaved.toLocaleString()}`} />
