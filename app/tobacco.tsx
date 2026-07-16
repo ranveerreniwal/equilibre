@@ -20,6 +20,8 @@ import { toneText } from '../lib/tone';
 import { moderateText } from '../lib/moderation';
 import { pickRelevantWin, PastWin } from '../lib/pastWins';
 import { tobaccoPersonalBestMessage } from '../lib/personalMilestones';
+import { Lungs } from '../lib/recovery/Lungs';
+import { TOBACCO_MILESTONES, currentTobaccoMilestones } from '../lib/recovery/tobaccoTimeline';
 
 const MILESTONES = [1, 7, 30, 90, 180, 365];
 
@@ -56,6 +58,22 @@ export default function TobaccoScreen() {
   // A real personal record (first clean week, or beyond their own previous
   // best) — distinct from the generic round-number milestones above.
   const personalBestMessage = tobaccoPersonalBestMessage(days, tobacco.bestStreakDays);
+  // Exact elapsed time, not the calendar-floor `days` above — the earliest
+  // recovery milestones (20 min, 12h, 48h) need real sub-day precision to
+  // ever visibly animate at all.
+  const daysSmokeFreeExact = tobacco.quitDate ? Math.max(0, (Date.now() - new Date(tobacco.quitDate).getTime()) / 86400000) : 0;
+  const { reached: reachedMilestone, next: nextRecoveryMilestone } = currentTobaccoMilestones(daysSmokeFreeExact);
+
+  function formatMilestoneEta(targetDays: number, currentDays: number): string {
+    const remaining = targetDays - currentDays;
+    if (remaining <= 0) return '';
+    if (remaining < 1) {
+      const hours = Math.max(1, Math.ceil(remaining * 24));
+      return `in ${hours} hour${hours === 1 ? '' : 's'}`;
+    }
+    const wholeDays = Math.ceil(remaining);
+    return `in ${wholeDays} day${wholeDays === 1 ? '' : 's'}`;
+  }
 
   function milestoneLabel(m: number): string {
     if (m < 30) return `${m} day${m === 1 ? '' : 's'}`;
@@ -256,6 +274,46 @@ export default function TobaccoScreen() {
         <Button title="Log smoke-free day" icon="check" variant="ghost" size="sm" onPress={logSmokeFreeDay} style={{ flex: 1 }} />
         <Button title="Had one" variant="ghost" size="sm" onPress={relapse} style={{ flex: 1 }} />
       </View>
+
+      <SectionLabel>Your recovery</SectionLabel>
+      <Card style={{ alignItems: 'center' }}>
+        <Lungs daysSmokeFree={daysSmokeFreeExact} size={140} />
+        {reachedMilestone ? (
+          <Text style={{ fontSize: 13.5, color: palette.text, textAlign: 'center', marginTop: 10, lineHeight: 19, fontWeight: '600' }}>
+            {reachedMilestone.label}
+          </Text>
+        ) : (
+          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19 }}>
+            Your recovery starts the moment you quit.
+          </Text>
+        )}
+        {nextRecoveryMilestone && (
+          <Mini style={{ marginTop: 4, textAlign: 'center' }}>
+            Next: {nextRecoveryMilestone.label} {formatMilestoneEta(nextRecoveryMilestone.days, daysSmokeFreeExact)}
+          </Mini>
+        )}
+        <View style={{ width: '100%', marginTop: 16, gap: 9 }}>
+          {TOBACCO_MILESTONES.map((m) => {
+            const done = daysSmokeFreeExact >= m.days;
+            return (
+              <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{
+                  width: 18, height: 18, borderRadius: 9, borderWidth: 1.5,
+                  borderColor: done ? colors.rose : palette.border,
+                  backgroundColor: done ? colors.rose : 'transparent',
+                  alignItems: 'center', justifyContent: 'center',
+                }}>
+                  {done && <Icon name="check-sm" size={10} color="#fff" strokeWidth={2.4} />}
+                </View>
+                <Text style={{ fontSize: 12.5, color: done ? palette.text : palette.textMuted, flex: 1 }}>{m.label}</Text>
+              </View>
+            );
+          })}
+        </View>
+        <Mini style={{ marginTop: 12, textAlign: 'center' }}>
+          Based on published smoking-cessation research (American Cancer Society, CDC, NHS Smokefree).
+        </Mini>
+      </Card>
 
       <SectionLabel>Trigger locations</SectionLabel>
       <Card>
