@@ -500,6 +500,19 @@ export async function listRecentMoods(days: number): Promise<ActionResult<number
   return { ok: true, data: (data ?? []).map((r) => r.mood as number) };
 }
 
+// For lib/patternInsights.ts — same window as listRecentMoods but keeps the
+// timestamp on each entry, needed to match mood entries to journal days.
+export async function listRecentMoodEntries(days: number): Promise<ActionResult<{ mood: number; created_at: string }[]>> {
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const { data, error } = await supabase
+    .from('checkins')
+    .select('mood, created_at')
+    .gte('created_at', since)
+    .order('created_at', { ascending: false });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data ?? [] };
+}
+
 export async function addManualChallenge(text: string): Promise<ActionResult> {
   const { error } = await supabase.rpc('add_manual_challenge', { p_text: text });
   if (error) return { ok: false, error: error.message };

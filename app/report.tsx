@@ -22,6 +22,8 @@ import {
 } from '../lib/trackers';
 import { exportWeeklyPdf, getPdfLockRemainingMs, formatLockRemaining } from '../lib/pdf';
 import { apiGet } from '../lib/api';
+import { listRecentMoodEntries, listJournal } from '../lib/actions';
+import { detectPatterns } from '../lib/patternInsights';
 
 const ALL_AREA_KEYS = ['tobacco', 'alcohol', 'mind', 'study', 'screen'];
 
@@ -57,6 +59,7 @@ export default function ReportScreen() {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [pdfPrefs, setPdfPrefs] = useLocalState(PDF_PREFS_KEY, DEFAULT_PDF_PREFS);
   const [pdfLockMs, setPdfLockMs] = useState(0);
+  const [patterns, setPatterns] = useState<string[]>([]);
 
   function togglePdfSection(key: keyof typeof pdfPrefs) {
     const onCount = Object.values(pdfPrefs).filter(Boolean).length;
@@ -73,6 +76,22 @@ export default function ReportScreen() {
     setPdfLockMs(await getPdfLockRemainingMs());
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Pattern insights (lib/patternInsights.ts) — a 30-day window so there's
+  // a real chance of clearing each detector's data threshold; the weekly
+  // report itself still only shows the trailing 7 days everywhere else.
+  const loadPatterns = useCallback(async () => {
+    const [moodsRes, journalRes] = await Promise.all([
+      listRecentMoodEntries(30),
+      listJournal(),
+    ]);
+    setPatterns(detectPatterns({
+      moods: moodsRes.ok ? moodsRes.data : [],
+      journalEntries: journalRes.ok ? journalRes.data : [],
+      alcoholWeekLog: alcohol.weekLog,
+    }));
+  }, [alcohol.weekLog]);
+  useFocusEffect(useCallback(() => { loadPatterns(); }, [loadPatterns]));
 
   const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const tobaccoPct = Math.min(100, Math.round((tobaccoDays / 30) * 100));
@@ -164,6 +183,17 @@ export default function ReportScreen() {
         <Mini style={{ marginBottom: 6 }}>Insight</Mini>
         <Text style={{ fontSize: 14, lineHeight: 20, color: palette.text }}>{insight()}</Text>
       </Card>
+
+      {/* Only appears once a real pattern clears its data threshold — never
+          padded with something generic when there's nothing to show yet. */}
+      {patterns.length > 0 && (
+        <Card variant="tint" style={{ borderColor: palette.accent }}>
+          <Mini style={{ marginBottom: 6 }}>What we're noticing</Mini>
+          {patterns.map((p, i) => (
+            <Text key={i} style={{ fontSize: 14, lineHeight: 20, color: palette.text, marginTop: i > 0 ? 8 : 0 }}>{p}</Text>
+          ))}
+        </Card>
+      )}
 
       <SectionLabel>Customize your PDF</SectionLabel>
       <Card style={{ paddingVertical: 4, paddingHorizontal: 20, marginBottom: 14 }}>
