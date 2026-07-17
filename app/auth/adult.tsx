@@ -6,10 +6,11 @@
 // ============================================================================
 
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, Input, ErrorText } from '../../lib/ui';
+import { Icon } from '../../lib/icons';
 import { Logo } from '../../lib/Logo';
 import { login, adultSignUp, forgotPassword } from '../../lib/auth';
 
@@ -23,6 +24,7 @@ export default function AdultAuth() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,6 +43,7 @@ export default function AdultAuth() {
       const r = await login(email.trim(), password);
       if (!r.ok) { setBusy(false); setError(r.error); }
     } else if (mode === 'signup') {
+      if (!agreed) { setBusy(false); setError('Please agree to the Terms of Service and Privacy Policy to continue.'); return; }
       const r = await adultSignUp(email.trim(), password, name.trim());
       if (!r.ok) { setBusy(false); setError(r.error); }
     } else {
@@ -82,10 +85,38 @@ export default function AdultAuth() {
           <Input placeholder="Password (min 6 characters)" value={password} onChangeText={setPassword} password />
         )}
 
+        {mode === 'signup' && (
+          <Pressable
+            onPress={() => setAgreed((a) => !a)}
+            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14, alignSelf: 'flex-start' }}
+          >
+            <View style={{
+              width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, marginTop: 1,
+              borderColor: agreed ? palette.accent : palette.border,
+              backgroundColor: agreed ? palette.accent : 'transparent',
+              alignItems: 'center', justifyContent: 'center',
+            }}>
+              {agreed && <Icon name="check-sm" size={12} color={palette.accentInk} strokeWidth={2.4} />}
+            </View>
+            <Text style={{ flex: 1, fontSize: 12.5, color: palette.textMuted, lineHeight: 18 }}>
+              I agree to the{' '}
+              <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/terms')}>Terms of Service</Text>
+              {' '}and{' '}
+              <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/privacy')}>Privacy Policy</Text>.
+            </Text>
+          </Pressable>
+        )}
+
         <ErrorText>{error}</ErrorText>
         {info ? <Text style={{ color: palette.good, fontSize: 13, marginTop: 4 }}>{info}</Text> : null}
 
-        <Button title={cta[mode]} onPress={submit} loading={busy} style={{ marginTop: 8 }} />
+        <Button
+          title={cta[mode]}
+          onPress={submit}
+          loading={busy}
+          disabled={mode === 'signup' && !agreed}
+          style={{ marginTop: 8 }}
+        />
 
         {mode === 'login' && (
           <>

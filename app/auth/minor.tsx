@@ -9,10 +9,11 @@
 // ============================================================================
 
 import React, { useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, Input, ErrorText } from '../../lib/ui';
+import { Icon } from '../../lib/icons';
 import { Logo } from '../../lib/Logo';
 import { minorCodeSignUp, minorEmailSignUp, isUnder18 } from '../../lib/auth';
 
@@ -29,6 +30,7 @@ export default function MinorAuth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -39,6 +41,7 @@ export default function MinorAuth() {
     const y = parseInt(year, 10);
     if (!y || y < thisYear - 100 || y > thisYear) return 'Enter a valid birth year.';
     if (!isUnder18(y)) return 'This path is for under-18 accounts. Use the 18+ option.';
+    if (!agreed) return 'Please agree to the Terms of Service and Privacy Policy to continue.';
     return null;
   }
 
@@ -111,12 +114,33 @@ export default function MinorAuth() {
               <Input placeholder="Guardian code (e.g. EQ7X2A)" value={code} onChangeText={(t) => setCode(t.toUpperCase())} autoCapitalize="characters" maxLength={10} />
             )}
 
+            <Pressable
+              onPress={() => setAgreed((a) => !a)}
+              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14, alignSelf: 'flex-start' }}
+            >
+              <View style={{
+                width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, marginTop: 1,
+                borderColor: agreed ? palette.accent : palette.border,
+                backgroundColor: agreed ? palette.accent : 'transparent',
+                alignItems: 'center', justifyContent: 'center',
+              }}>
+                {agreed && <Icon name="check-sm" size={12} color={palette.accentInk} strokeWidth={2.4} />}
+              </View>
+              <Text style={{ flex: 1, fontSize: 12.5, color: palette.textMuted, lineHeight: 18 }}>
+                I agree to the{' '}
+                <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/terms')}>Terms of Service</Text>
+                {' '}and{' '}
+                <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/privacy')}>Privacy Policy</Text>.
+              </Text>
+            </Pressable>
+
             <ErrorText>{error}</ErrorText>
 
             <Button
               title={mode === 'code' ? 'Link & create account' : 'Create account'}
               onPress={mode === 'code' ? submitCode : submitEmail}
               loading={busy}
+              disabled={!agreed}
               style={{ marginTop: 8 }}
             />
             <Button title="Back" variant="ghost" onPress={() => { setError(''); setMode('choose'); }} />

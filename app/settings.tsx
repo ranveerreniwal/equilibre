@@ -115,6 +115,8 @@ export default function Settings() {
       <Text variant="label" style={{ marginTop: 8, marginBottom: 10 }}>More</Text>
       <Button title="🏅 Badges" variant="ghost" onPress={() => router.push('/badges')} />
       <Button title="📖 Wisdom & quotes" variant="ghost" onPress={() => router.push('/quotes')} />
+      <Button title="Privacy Policy" variant="ghost" onPress={() => router.push('/privacy')} />
+      <Button title="Terms of Service" variant="ghost" onPress={() => router.push('/terms')} />
 
       {/* Logout */}
       <Button title="Sign out" onPress={onLogout} style={{ marginTop: 20 }} />
