@@ -10,18 +10,29 @@
     "newArchEnabled": true,
     "plugins": [
       "expo-router",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Équilibre uses location only when a young person has explicitly turned on location sharing with their guardian. It is off by default and can be turned off at any time."
+          "locationWhenInUsePermission": "Équilibre asks for your location only for things you start yourself — marking a trigger spot on a map, checking in on a Touch Grass mission, or (if turned on) sharing it with a linked guardian. Off by default, never collected in the background, and always revocable."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Équilibre uses your photos so you can attach proof to a study goal.",
-          "cameraPermission": "Équilibre uses your camera so you can take a photo to attach to a study goal."
+          "photosPermission": "Équilibre uses your photos so you can attach a photo to a letter to your future self.",
+          "cameraPermission": "Équilibre uses your camera so you can take a photo to attach to a letter to your future self."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": false
         }
       ],
       "expo-notifications"

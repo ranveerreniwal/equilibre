@@ -43,17 +43,19 @@
       <key>NSAllowsLocalNetworking</key>
       <true/>
     </dict>
-    <key>NSFaceIDUsageDescription</key>
-    <string>Allow $(PRODUCT_NAME) to access your Face ID biometric data.</string>
-    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-    <string>Équilibre uses location only when a young person has explicitly turned on location sharing with their guardian. It is off by default and can be turned off at any time.</string>
-    <key>NSLocationAlwaysUsageDescription</key>
-    <string>Allow $(PRODUCT_NAME) to access your location</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Équilibre uses your camera so you can take a photo to attach to a letter to your future self.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>Allow $(PRODUCT_NAME) to access your location</string>
+    <string>Équilibre asks for your location only for things you start yourself — marking a trigger spot on a map, checking in on a Touch Grass mission, or (if turned on) sharing it with a linked guardian. Off by default, never collected in the background, and always revocable.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>Équilibre uses your photos so you can attach a photo to a letter to your future self.</string>
     <key>NSUserActivityTypes</key>
     <array>
       <string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>
+    </array>
+    <key>UIBackgroundModes</key>
+    <array>
+      <string>audio</string>
     </array>
     <key>UILaunchStoryboardName</key>
     <string>SplashScreen</string>
