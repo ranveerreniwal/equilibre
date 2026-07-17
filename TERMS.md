@@ -29,14 +29,18 @@ this needs a real decision, not a guess, especially if you intend to collect dat
 users under 13 (COPPA, US) or under 16 (GDPR, EU/UK), which trigger extra legal
 requirements this draft does not attempt to satisfy.]
 
-If a parent/guardian links their account to yours, they can see your display name and
-current streak, and can set a screen-time goal, bedtime, and whether Deep Focus is
-required — nothing else. See the Privacy Policy for exactly what is and isn't shared.
+If a parent/guardian links their account to yours, they can see whichever of your
+streak, check-ins, and location you've chosen to share (you control each one
+separately, and location is off by default), and can set a screen-time goal, bedtime,
+and whether Deep Focus is required — nothing else. See the Privacy Policy for exactly
+what is and isn't shared.
 
 ## 3. Your account
 
 You're responsible for keeping your login credentials secure and for activity that
 happens under your account. Tell us if you believe your account has been compromised.
+You can permanently delete your account at any time from Settings → Danger zone —
+see the Privacy Policy's Data Deletion section for what that does.
 
 ## 4. Community guidelines
 
