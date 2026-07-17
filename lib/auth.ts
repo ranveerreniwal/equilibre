@@ -16,6 +16,7 @@
 
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
+import { apiPost } from './api';
 
 export type AuthResult =
   | { ok: true }
@@ -201,6 +202,18 @@ export async function minorCodeSignUp(
 
 export async function logout(): Promise<void> {
   await supabase.auth.signOut();
+}
+
+// Permanent, server-side (app/api/delete-account+api.ts) — deletes the
+// auth.users row, which cascades through every table this user owns. Signs
+// out locally afterward regardless, since the session is dead either way
+// once the account is gone.
+export async function deleteMyAccount(): Promise<AuthResult> {
+  const res = await apiPost<{ ok?: true; error?: string }>('/api/delete-account', {});
+  if (!res) return { ok: false, error: 'Could not reach the server. Check your connection and try again.' };
+  if (res.error) return { ok: false, error: res.error };
+  await supabase.auth.signOut();
+  return { ok: true };
 }
 
 // ----------------------------------------------------------------------------

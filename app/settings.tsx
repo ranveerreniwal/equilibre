@@ -12,8 +12,10 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Button, BackButton } from '../lib/ui';
 import { useFeedback } from '../lib/useFeedback';
+import { usePrompt } from '../lib/usePrompt';
+import { useConfirm } from '../lib/useConfirm';
 import { useProfile } from '../lib/useProfile';
-import { logout } from '../lib/auth';
+import { logout, deleteMyAccount } from '../lib/auth';
 import { exportWeeklyPdf } from '../lib/pdf';
 
 export default function Settings() {
@@ -21,7 +23,10 @@ export default function Settings() {
   const router = useRouter();
   const { profile } = useProfile();
   const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
+  const { confirm, Confirm } = useConfirm();
   const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   async function onExport() {
     setExporting(true);
@@ -35,9 +40,39 @@ export default function Settings() {
     router.replace('/auth');
   }
 
+  // Two real steps for something this irreversible: an explicit warning,
+  // then typing a confirmation phrase — not just a single tap away.
+  function onDeleteAccount() {
+    confirm(
+      'Delete your account?',
+      'This permanently deletes your account and everything tied to it — journal entries, check-ins, wins, letters, community posts, guardian links, all of it. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Continue', style: 'destructive', onPress: confirmDeletePhrase },
+      ],
+    );
+  }
+
+  function confirmDeletePhrase() {
+    prompt(
+      'Type DELETE to confirm',
+      'This is the last step — your account will be deleted immediately.',
+      async (text) => {
+        if (text?.trim().toUpperCase() !== 'DELETE') return;
+        setDeleting(true);
+        const res = await deleteMyAccount();
+        setDeleting(false);
+        if (!res.ok) return show(res.error, 'error');
+        router.replace('/auth');
+      },
+    );
+  }
+
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Prompt />
+      <Confirm />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
         <BackButton onPress={() => router.back()} />
         <Text variant="title">Settings</Text>
@@ -83,6 +118,19 @@ export default function Settings() {
 
       {/* Logout */}
       <Button title="Sign out" onPress={onLogout} style={{ marginTop: 20 }} />
+
+      {/* Danger zone */}
+      <Text variant="label" style={{ marginTop: 24, marginBottom: 10 }}>Danger zone</Text>
+      <Button
+        title="Delete my account"
+        variant="ghost"
+        danger
+        onPress={onDeleteAccount}
+        loading={deleting}
+      />
+      <Text variant="muted" style={{ fontSize: 11, marginTop: 6, textAlign: 'center' }}>
+        Permanently deletes your account and everything tied to it. Cannot be undone.
+      </Text>
     </ScrollView>
   );
 }
