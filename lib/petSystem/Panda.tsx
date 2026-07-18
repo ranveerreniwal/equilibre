@@ -20,17 +20,19 @@ const AnimatedG = Animated.createAnimatedComponent(G);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 const MOUTH_PATHS = {
-  sad: 'M66 110 Q80 102 94 110',
-  happy: 'M64 102 Q80 120 96 102',
-  content: 'M68 106 Q80 114 92 106',
-  sleepy: 'M68 108 L92 108',
+  sad: 'M66 118 Q80 110 94 118',
+  happy: 'M64 110 Q80 128 96 110',
+  content: 'M68 114 Q80 122 92 114',
+  sleepy: 'M68 116 L92 116',
 } as const;
 
 export const Panda = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Panda({ mood, sad = false, size = 170 }, ref) {
     const white = '#FFFDF9';
-    const cream = '#FFF8EE';
+    const belly = '#F5EEE3';
+    const outline = '#E9DCD8';
     const black = '#242424';
+    const earShade = '#3B3B3B';
     const ink = '#161616';
 
     const idle = useIdleLoops(mood, sad, /* hasTail */ true);
@@ -46,8 +48,8 @@ export const Panda = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?
     const tailAnimatedProps = useAnimatedProps(() => ({
       transform: `rotate(${idle.tailWag.value * 5} 80 168)`,
     }));
-    const eyeAnimatedPropsL = useAnimatedProps(() => idle.eyeAnimatedPropsFor(58, 62, idle.eyeOpenL));
-    const eyeAnimatedPropsR = useAnimatedProps(() => idle.eyeAnimatedPropsFor(102, 62, idle.eyeOpenR));
+    const eyeAnimatedPropsL = useAnimatedProps(() => idle.eyeAnimatedPropsFor(50, 60, idle.eyeOpenL));
+    const eyeAnimatedPropsR = useAnimatedProps(() => idle.eyeAnimatedPropsFor(110, 60, idle.eyeOpenR));
     const mouthSadProps = useAnimatedProps(() => ({ opacity: idle.mouthSad.value }));
     const mouthHappyProps = useAnimatedProps(() => ({ opacity: idle.mouthHappy.value }));
     const mouthContentProps = useAnimatedProps(() => ({ opacity: idle.mouthContent.value }));
@@ -62,35 +64,48 @@ export const Panda = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?
               <Ellipse cx={80} cy={170} rx={8} ry={7} fill={black} />
             </AnimatedG>
 
-            {/* body */}
-            <Ellipse cx={80} cy={130} rx={44} ry={40} fill={white} />
+            {/* body — a soft belly shadow breaks up the otherwise flat
+                white ellipse, and a faint outline keeps the silhouette
+                readable against a pale card instead of reading as a blob */}
+            <Ellipse cx={80} cy={130} rx={44} ry={40} fill={white} stroke={outline} strokeWidth={1.5} />
+            <Ellipse cx={80} cy={148} rx={22} ry={16} fill={belly} />
 
-            {/* paws — black legs, same peeking-from-underneath treatment
-                as the fox's */}
-            <Path d="M56 160 Q67 161 67 169 Q67 177 56 177 Q45 177 45 169 Q45 161 56 160 Z" fill={black} />
-            <Path d="M104 160 Q115 161 115 169 Q115 177 104 177 Q93 177 93 169 Q93 161 104 160 Z" fill={black} />
+            {/* paws — stockier than the fox's (real pandas have thick,
+                block-like legs, not slender ones), same peeking-from-
+                underneath treatment */}
+            <Path d="M48 156 Q66 156 68 170 Q69 182 55 182 Q41 182 42 170 Q44 156 48 156 Z" fill={black} />
+            <Path d="M112 156 Q94 156 92 170 Q91 182 105 182 Q119 182 118 170 Q116 156 112 156 Z" fill={black} />
 
-            {/* ears — drawn before the head so the head circle covers
-                their lower half, reading as sitting behind it */}
-            <Circle cx={46} cy={28} r={15} fill={black} />
-            <Circle cx={114} cy={28} r={15} fill={black} />
-
-            {/* head — round, not a wedge; pandas read as round-faced */}
-            <Circle cx={80} cy={62} r={40} fill={white} />
-
-            {/* muzzle — a faint tonal bump for silhouette, same idea as
-                the fox's cream patch but far more subtle since the head is
-                already white */}
-            <Ellipse cx={80} cy={90} rx={24} ry={17} fill={cream} />
-
-            {/* eye patches — the signature panda marking: two black
-                teardrops, each rotated outward from vertical */}
-            <G transform="rotate(-14 58 62)">
-              <Ellipse cx={58} cy={62} rx={13} ry={17} fill={black} />
+            {/* ears — drawn before the head so the head shape covers their
+                lower half; a subtle inner shade gives them some depth
+                instead of reading as flat black discs */}
+            <G>
+              <Circle cx={42} cy={24} r={17} fill={black} />
+              <Circle cx={42} cy={26} r={8} fill={earShade} />
+              <Circle cx={118} cy={24} r={17} fill={black} />
+              <Circle cx={118} cy={26} r={8} fill={earShade} />
             </G>
-            <G transform="rotate(14 102 62)">
-              <Ellipse cx={102} cy={62} rx={13} ry={17} fill={black} />
-            </G>
+
+            {/* head — a rounded, slightly tapered wedge (wide at the
+                cheeks, narrower at the chin) rather than a perfect circle,
+                the same lesson the fox's head redesign already taught:
+                a circle reads as a toy, a gently tapered shape reads as a
+                face */}
+            <Path
+              d="M80 22 Q120 24 126 60 Q130 92 100 106 Q80 114 60 106 Q30 92 34 60 Q40 24 80 22 Z"
+              fill={white}
+              stroke={outline}
+              strokeWidth={1.5}
+            />
+
+            {/* muzzle — a faint tonal bump under the nose for silhouette */}
+            <Ellipse cx={80} cy={96} rx={20} ry={14} fill={belly} />
+
+            {/* eye patches — the signature panda marking: two tapered
+                teardrops (not rotated circles), wide at the brow and
+                narrowing down toward the muzzle */}
+            <Path d="M44 44 Q64 42 66 62 Q67 78 54 86 Q44 90 38 78 Q32 64 36 52 Q38 46 44 44 Z" fill={black} />
+            <Path d="M116 44 Q96 42 94 62 Q93 78 106 86 Q116 90 122 78 Q128 64 124 52 Q122 46 116 44 Z" fill={black} />
 
             {/* eyes — small sclera + pupil inside each patch so they stay
                 readable against the black marking; blink via scale, same
@@ -105,7 +120,7 @@ export const Panda = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?
             </AnimatedG>
 
             {/* nose */}
-            <Ellipse cx={80} cy={92} rx={5} ry={3.5} fill={black} />
+            <Ellipse cx={80} cy={98} rx={5} ry={3.5} fill={black} />
 
             {/* mouth — four fixed shapes cross-faded by opacity */}
             <AnimatedPath d={MOUTH_PATHS.sad} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" animatedProps={mouthSadProps} />
