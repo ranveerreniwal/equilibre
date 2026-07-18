@@ -78,7 +78,16 @@ export function useTrickEngine() {
 
   function playTrick(trick: PetTrick, stopIdleLoops: () => void, resumeIdleLoops: () => void) {
     stopIdleLoops();
-    const onSettle = () => runOnJS(settle)(resumeIdleLoops);
+    // Must carry its own 'worklet' directive: it's called from inside the
+    // withSpring/withTiming completion callbacks below, which run on the UI
+    // thread. Without this, Reanimated can't call it synchronously there —
+    // this exact bug ("Tried to synchronously call a non-worklet function
+    // `onSettle`") shipped across every species built on this engine before
+    // being caught, since it only reproduces when a trick actually settles.
+    const onSettle = () => {
+      'worklet';
+      runOnJS(settle)(resumeIdleLoops);
+    };
 
     // Flash-in/fade-out, timed to land at a trick's peak moment.
     const burst = (delayMs: number) => {
