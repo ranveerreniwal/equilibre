@@ -576,27 +576,27 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
       >
         <Animated.View style={{ transform: [{ rotate: swayRotate }, { scaleX: breatheScaleX }, { scaleY: breatheScaleY }] }}>
           <Svg width={size} height={size} viewBox="0 0 160 176">
-            {/* tail — anchored at the back of the body, wags independently.
-                Two shapes: one fur mass + one cream tip. Tip pulled in
-                closer to the mass and shrunk slightly (was 9x16 well
-                separated from a 19x32 mass — read as two touching blobs
-                rather than one tail tapering to a tip). */}
+            {/* tail — a single tapered path (thick base near the body,
+                sweeping up to a rounded point), not two overlapping
+                ellipses — those read as two touching circles, not one
+                tail. Cream tip is a small shape nested at the actual point
+                instead of a second same-size blob. */}
             <AnimatedG transform={tailTransform}>
-              <Ellipse cx={28} cy={142} rx={18} ry={34} fill={furFox} />
-              <Ellipse cx={20} cy={114} rx={8} ry={13} fill={patch} />
+              <Path d="M45 170 Q52 146 40 120 Q33 98 16 96 Q0 98 4 122 Q6 149 20 169 Q30 179 45 170 Z" fill={furFox} />
+              <Ellipse cx={17} cy={107} rx={7} ry={11} fill={patch} />
             </AnimatedG>
 
             {/* body */}
             <Ellipse cx={80} cy={128} rx={42} ry={38} fill={furFox} />
             <Ellipse cx={80} cy={140} rx={19} ry={21} fill={patch} />
 
-            {/* legs — previously just two "feet" ellipses floating a couple
-                pixels clear of the body with nothing visibly bridging them,
-                which read as stuck-on stickers rather than legs. One taller
-                shape per side now, overlapping up under the body edge so it
-                visibly emerges from it, down to the ground. */}
-            <Ellipse cx={56} cy={160} rx={10} ry={16} fill={sock} />
-            <Ellipse cx={104} cy={160} rx={10} ry={16} fill={sock} />
+            {/* legs — tapered paths (wider thigh at top, narrower ankle,
+                small rounded paw at the bottom), not uniform ellipses —
+                a plain oval reads as a circle stuck to the body, not a
+                leg. Overlaps up under the body edge so it visibly emerges
+                from the silhouette, down to the ground. */}
+            <Path d="M48 148 Q56 142 64 148 L62 168 Q61 178 56 178 Q51 178 50 168 Z" fill={sock} />
+            <Path d="M96 148 Q104 142 112 148 L110 168 Q109 178 104 178 Q99 178 98 168 Z" fill={sock} />
 
             {/* head — a tapered wedge, not a circle. Two earlier attempts
                 (a round head + chin patch, then a head wedge built from all
