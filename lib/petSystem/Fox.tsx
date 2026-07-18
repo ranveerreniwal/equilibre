@@ -39,11 +39,13 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 // than swapping `d` directly, since SVG path data can't be interpolated by
 // RN's Animated system. This was the one real "snap between mood states"
 // bug: a plain non-animated <Path> instantly swapping its `d` string.
+// Shifted down +4 from the original set to match the redesigned muzzle's
+// (slightly lower) nose position — see the head <G> below.
 const MOUTH_PATHS = {
-  sad: 'M64 100 Q80 92 96 100',
-  happy: 'M62 92 Q80 110 98 92',
-  content: 'M66 96 Q80 104 94 96',
-  sleepy: 'M66 98 L94 98',
+  sad: 'M64 104 Q80 96 96 104',
+  happy: 'M62 96 Q80 114 98 96',
+  content: 'M66 100 Q80 108 94 100',
+  sleepy: 'M66 102 L94 102',
 } as const;
 type Expression = keyof typeof MOUTH_PATHS;
 
@@ -596,7 +598,15 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
               <Path d="M36 46 Q28 16 53 29 Q61 38 56 61 Z" fill={furDeep} />
               <Path d="M124 46 Q132 16 107 29 Q99 38 104 61 Z" fill={furDeep} />
               <Circle cx={80} cy={68} r={38} fill={furFox} />
-              <Ellipse cx={80} cy={90} rx={22} ry={16} fill={patch} />
+
+              {/* muzzle — a gently tapered patch, not the full oval it was
+                  before, but sized to still read as a chin/snout rather
+                  than a mask (first attempt at this was too large — see
+                  git history). No tear-streak markings — tried them
+                  alongside the bigger muzzle and the combination read as
+                  unsettling rather than realistic; a smaller, better-
+                  proportioned muzzle alone is doing the real work here. */}
+              <Path d="M62 80 Q80 74 98 80 Q100 92 94 100 Q87 106 80 106 Q73 106 66 100 Q60 92 62 80 Z" fill={patch} />
 
               {/* eyes (native-driver blink via scale, not ry) */}
               <AnimatedG transform={eyeTransformL}>
@@ -606,10 +616,11 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
                 <Ellipse cx={96} cy={62} rx={6} ry={7} fill={ink} />
               </AnimatedG>
 
-              {/* nose */}
-              <Ellipse cx={80} cy={82} rx={5} ry={3.5} fill={ink} />
+              {/* nose — sits just below where the muzzle tapers in */}
+              <Ellipse cx={80} cy={86} rx={5} ry={3.5} fill={ink} />
 
-              {/* mouth — four fixed shapes, cross-faded by opacity rather
+              {/* mouth — repositioned to sit on the muzzle tip below the
+                  nose; four fixed shapes, cross-faded by opacity rather
                   than swapped, since path data itself can't be animated */}
               <AnimatedPath d={MOUTH_PATHS.sad} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" opacity={mouthSad} />
               <AnimatedPath d={MOUTH_PATHS.happy} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" opacity={mouthHappy} />
