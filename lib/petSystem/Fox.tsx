@@ -39,13 +39,13 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 // than swapping `d` directly, since SVG path data can't be interpolated by
 // RN's Animated system. This was the one real "snap between mood states"
 // bug: a plain non-animated <Path> instantly swapping its `d` string.
-// Shifted down +4 from the original set to match the redesigned muzzle's
-// (slightly lower) nose position — see the head <G> below.
+// Shifted -4 to sit just below the nose at its current position (cy=88) on
+// the straight-jaw wedge head — see the head <G> below.
 const MOUTH_PATHS = {
-  sad: 'M64 104 Q80 96 96 104',
-  happy: 'M62 96 Q80 114 98 96',
-  content: 'M66 100 Q80 108 94 100',
-  sleepy: 'M66 102 L94 102',
+  sad: 'M64 106 Q80 98 96 106',
+  happy: 'M62 98 Q80 116 98 98',
+  content: 'M66 102 Q80 110 94 102',
+  sleepy: 'M66 104 L94 104',
 } as const;
 type Expression = keyof typeof MOUTH_PATHS;
 
@@ -559,8 +559,8 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
     const tailTransform = tailWag.interpolate({ inputRange: [-1, 1], outputRange: ['rotate(-18 34 140)', 'rotate(18 34 140)'] });
     // Eyes scale around their own center — a transform, so it can run on the
     // native driver, unlike animating the ellipse's ry directly.
-    const eyeTransformL = eyeOpenL.interpolate({ inputRange: [0, 1], outputRange: ['translate(64 62) scale(1 0) translate(-64 -62)', 'translate(64 62) scale(1 1) translate(-64 -62)'] });
-    const eyeTransformR = eyeOpenR.interpolate({ inputRange: [0, 1], outputRange: ['translate(96 62) scale(1 0) translate(-96 -62)', 'translate(96 62) scale(1 1) translate(-96 -62)'] });
+    const eyeTransformL = eyeOpenL.interpolate({ inputRange: [0, 1], outputRange: ['translate(62 58) scale(1 0) translate(-62 -58)', 'translate(62 58) scale(1 1) translate(-62 -58)'] });
+    const eyeTransformR = eyeOpenR.interpolate({ inputRange: [0, 1], outputRange: ['translate(98 58) scale(1 0) translate(-98 -58)', 'translate(98 58) scale(1 1) translate(-98 -58)'] });
 
     return (
       <Animated.View
@@ -592,32 +592,36 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
             <Ellipse cx={56} cy={168} rx={10} ry={7} fill={sock} />
             <Ellipse cx={104} cy={168} rx={10} ry={7} fill={sock} />
 
-            {/* head — ears sharpened to a real fox's pointed triangular
-                silhouette (was a rounder teardrop that read as a bear). */}
+            {/* head — a tapered wedge, not a circle. Two earlier attempts
+                (a round head + chin patch, then a head wedge built from all
+                smooth curves) both still read soft/round or let the white
+                patch dominate once actually rendered — curve math is hard
+                to eyeball correctly by hand. This version uses straight
+                lines for the jaw (right into the nose point) instead of
+                more curves, which reads as an unambiguous point rather
+                than a guess at how round a bezier will look. Ears
+                unchanged; they already sat correctly at the brow-width
+                this still matches at the top. */}
             <G>
               <Path d="M36 46 Q28 16 53 29 Q61 38 56 61 Z" fill={furDeep} />
               <Path d="M124 46 Q132 16 107 29 Q99 38 104 61 Z" fill={furDeep} />
-              <Circle cx={80} cy={68} r={38} fill={furFox} />
+              <Path d="M80 26 Q120 30 122 58 L80 108 L38 58 Q40 30 80 26 Z" fill={furFox} />
 
-              {/* muzzle — a gently tapered patch, not the full oval it was
-                  before, but sized to still read as a chin/snout rather
-                  than a mask (first attempt at this was too large — see
-                  git history). No tear-streak markings — tried them
-                  alongside the bigger muzzle and the combination read as
-                  unsettling rather than realistic; a smaller, better-
-                  proportioned muzzle alone is doing the real work here. */}
-              <Path d="M62 80 Q80 74 98 80 Q100 92 94 100 Q87 106 80 106 Q73 106 66 100 Q60 92 62 80 Z" fill={patch} />
+              {/* muzzle — smaller than the last attempt (which let the
+                  white dominate the face); a real fox's white is a modest
+                  chin/lower-snout area, not most of the face. */}
+              <Path d="M64 80 Q80 75 96 80 Q94 92 87 100 Q80 106 80 106 Q80 106 73 100 Q66 92 64 80 Z" fill={patch} />
 
               {/* eyes (native-driver blink via scale, not ry) */}
               <AnimatedG transform={eyeTransformL}>
-                <Ellipse cx={64} cy={62} rx={6} ry={7} fill={ink} />
+                <Ellipse cx={62} cy={58} rx={6} ry={7} fill={ink} />
               </AnimatedG>
               <AnimatedG transform={eyeTransformR}>
-                <Ellipse cx={96} cy={62} rx={6} ry={7} fill={ink} />
+                <Ellipse cx={98} cy={58} rx={6} ry={7} fill={ink} />
               </AnimatedG>
 
-              {/* nose — sits just below where the muzzle tapers in */}
-              <Ellipse cx={80} cy={86} rx={5} ry={3.5} fill={ink} />
+              {/* nose — on the smaller muzzle */}
+              <Ellipse cx={80} cy={88} rx={5} ry={3.5} fill={ink} />
 
               {/* mouth — repositioned to sit on the muzzle tip below the
                   nose; four fixed shapes, cross-faded by opacity rather
