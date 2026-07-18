@@ -6,17 +6,25 @@
 // its own Animated.createAnimatedComponent(...) SVG element driven by its
 // own Animated.Value, so parts can move independently of each other.
 //
-// Motion-quality pass: every channel here is either spring-physics or a
-// proper eased curve — nothing moves at constant (linear) speed, blinking
-// is transform-based (native driver, not a JS-thread ry animation), and
-// breathing does genuine squash/stretch (inverse X/Y) rather than uniform
-// scale. See git history for the pre-pass version if useful context.
+// Motion-quality pass 2: the first pass (see git history) put easing/spring
+// on every channel but still had two real problems — (a) idle channels
+// hard-`setValue()`-reset whenever mood changed, causing a visible jump-cut
+// mid-breath/mid-wag instead of an eased cross-fade, and (b) wiggle/sadReact
+// teleported straight to their displaced rotation with no wind-up before the
+// spring pulled them back. Both are fixed below: mood changes now ease the
+// current value down before the new loop starts, and springBack() eases
+// into the displacement first. Squash/stretch on breathing is also more
+// pronounced now — the old range (1.0-1.045) barely read as motion.
+//
+// Colors are real fox coloring (rust/orange, cream face, black legs/ear
+// backs), not the app's pink/rose brand palette — the mascot doesn't need to
+// match app chrome, it needs to read as the actual animal. Still fixed, not
+// theme-derived: it sits on a Card whose background already adapts, and this
+// palette has enough contrast against both a light and a near-black card.
 //
 // This is intentionally NOT yet generalized into a shared multi-animal
 // "trick controller" — that abstraction should be designed from what's
 // actually common across two or more real animals, not guessed in advance.
-// Once a second animal exists (build step 6) the truly shared pieces here
-// (the trick timing curves, the blink/breathe loop shape) get extracted.
 // ============================================================================
 
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
@@ -25,9 +33,40 @@ import Svg, { Ellipse, Circle, Path, G } from 'react-native-svg';
 import { PetMood } from './moodEngine';
 
 const AnimatedG = Animated.createAnimatedComponent(G);
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-export type FoxTrick = 'jump' | 'spin' | 'wiggle' | 'dance';
-export const FOX_TRICKS: FoxTrick[] = ['jump', 'spin', 'wiggle', 'dance'];
+// Fixed per-expression mouth shapes — cross-faded via opacity (below) rather
+// than swapping `d` directly, since SVG path data can't be interpolated by
+// RN's Animated system. This was the one real "snap between mood states"
+// bug: a plain non-animated <Path> instantly swapping its `d` string.
+const MOUTH_PATHS = {
+  sad: 'M64 100 Q80 92 96 100',
+  happy: 'M62 92 Q80 110 98 92',
+  content: 'M66 96 Q80 104 94 96',
+  sleepy: 'M66 98 L94 98',
+} as const;
+type Expression = keyof typeof MOUTH_PATHS;
+
+// Tuned once, used everywhere a trick settles back to rest — was a scatter
+// of ad-hoc friction 3-5 values (RN's own default is friction 7 / tension
+// 40), loose enough to read as jittery rather than a confident settle.
+// Kept as one shared pair rather than per-trick tuning, both for
+// consistency and because "which trick needs a different settle feel" is a
+// question to answer from watching real playback, not guessed in advance.
+const SETTLE_FRICTION = 7;
+const SETTLE_TENSION = 60;
+
+export type FoxTrick =
+  | 'jump' | 'spin' | 'wiggle' | 'dance'
+  | 'bounce' | 'shake' | 'nod' | 'peek' | 'stretch' | 'twirl' | 'wobble'
+  | 'bow' | 'shimmy' | 'pounce' | 'backflip' | 'heartbeat' | 'figureEight'
+  | 'victoryHop' | 'spiral';
+export const FOX_TRICKS: FoxTrick[] = [
+  'jump', 'spin', 'wiggle', 'dance',
+  'bounce', 'shake', 'nod', 'peek', 'stretch', 'twirl', 'wobble',
+  'bow', 'shimmy', 'pounce', 'backflip', 'heartbeat', 'figureEight',
+  'victoryHop', 'spiral',
+];
 
 export interface FoxHandle {
   playTrick: (trick: FoxTrick) => void;
@@ -38,26 +77,23 @@ const EYE_OPEN = 1;
 const EYE_CLOSED = 0.05;
 const EYE_HALF = 0.45; // sleepy/sad "droopy" resting state, not a blink
 
-// A loose, springy oscillation used for wiggle/sadReact — displace instantly,
-// then let physics (not hand-timed steps) pull it back through a few natural
-// overshoots. This is what point-of-reference "shake" motion actually is.
+// Quick eased wind-up into the displaced position, THEN let spring physics
+// pull it back through a few natural overshoots — the wind-up is what makes
+// this read as anticipation rather than a teleport-and-recoil.
 function springBack(value: Animated.Value, from: number, friction: number, tension: number, onDone?: () => void) {
-  value.setValue(from);
-  Animated.spring(value, { toValue: 0, friction, tension, useNativeDriver: true }).start(onDone);
+  Animated.sequence([
+    Animated.timing(value, { toValue: from, duration: 90, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+    Animated.spring(value, { toValue: 0, friction, tension, useNativeDriver: true }),
+  ]).start(onDone);
 }
 
 export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Fox({ mood, sad = false, size = 170 }, ref) {
-    // Fixed, not theme-derived: the fox is a mascot illustration, not app
-    // chrome — it sits on a Card whose background already adapts, so it
-    // only needs to read clearly against either card color, not invert
-    // itself. A warm cream patch + fixed dark ink both do that reliably
-    // against the medium-bright fur in both themes.
-    const furFox = '#FF9EC1';
-    const furDeep = '#FF5C93';
-    const patch = '#FFF6FA';
-    const sock = '#5C2E3D';
-    const ink = '#3A1420';
+    const furFox = '#E8703A';  // rust-orange body/head
+    const furDeep = '#B84A1E'; // deeper rust — ear backs
+    const patch = '#FFF8EE';   // cream face/chest/belly
+    const sock = '#241812';    // near-black legs
+    const ink = '#2A1005';     // eyes/nose/mouth
 
     // ---- idle: breathe + blink (the two required idle behaviors) ----------
     const breathe = useRef(new Animated.Value(0)).current;
@@ -66,7 +102,15 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
     const tailWag = useRef(new Animated.Value(0)).current;
     const bodySway = useRef(new Animated.Value(0)).current; // sleepy-only slow lean
 
+    // ---- mouth: cross-faded expression, not a swapped `d` string -----------
+    const initialExpression: Expression = sad ? 'sad' : mood;
+    const mouthSad = useRef(new Animated.Value(initialExpression === 'sad' ? 1 : 0)).current;
+    const mouthHappy = useRef(new Animated.Value(initialExpression === 'happy' ? 1 : 0)).current;
+    const mouthContent = useRef(new Animated.Value(initialExpression === 'content' ? 1 : 0)).current;
+    const mouthSleepy = useRef(new Animated.Value(initialExpression === 'sleepy' ? 1 : 0)).current;
+
     // ---- trick / reaction channels -----------------------------------------
+    const bodyX = useRef(new Animated.Value(0)).current;
     const bodyY = useRef(new Animated.Value(0)).current;
     const bodyRotate = useRef(new Animated.Value(0)).current;
     const bodyScaleX = useRef(new Animated.Value(1)).current;
@@ -80,30 +124,36 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
     useEffect(() => () => { mountedRef.current = false; }, []);
 
     // Breathing: real squash/stretch (Y grows more than X shrinks), a little
-    // faster/deeper when happy — this is what makes idle read as "alive"
-    // rather than a size pulse.
+    // faster/deeper when happy. On a mood change, ease the current value down
+    // to 0 first instead of snapping — the loop restarts from a value the eye
+    // never sees jump.
     useEffect(() => {
       breatheLoopRef.current?.stop();
-      breathe.setValue(0);
-      const duration = mood === 'happy' ? 1000 : mood === 'content' ? 1300 : 1700;
-      breatheLoopRef.current = Animated.loop(
-        Animated.sequence([
-          Animated.timing(breathe, { toValue: 1, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-          Animated.timing(breathe, { toValue: 0, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        ]),
-      );
-      breatheLoopRef.current.start();
-      return () => breatheLoopRef.current?.stop();
+      const duration = mood === 'happy' ? 900 : mood === 'content' ? 1200 : 1600;
+      const settleThenLoop = Animated.timing(breathe, { toValue: 0, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true });
+      settleThenLoop.start(() => {
+        breatheLoopRef.current = Animated.loop(
+          Animated.sequence([
+            Animated.timing(breathe, { toValue: 1, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(breathe, { toValue: 0, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+          ]),
+        );
+        breatheLoopRef.current.start();
+      });
+      return () => { settleThenLoop.stop(); breatheLoopRef.current?.stop(); };
     }, [mood]);
 
     // Blinking: organic random-ish timing, not a fixed loop. Driven through a
     // scaleY transform (native driver) rather than animating the eye's own
-    // ry (a JS-thread-only shape prop). Sleepy/sad rest with half-closed
-    // eyes between blinks instead of fully open.
+    // ry (a JS-thread-only shape prop). The resting openness itself eases
+    // across a mood change (e.g. open -> half for sleepy) instead of
+    // snapping — only the blink itself is a fast, deliberate snap-shut.
     useEffect(() => {
       const restVal = sad || mood === 'sleepy' ? EYE_HALF : EYE_OPEN;
-      eyeOpenL.setValue(restVal);
-      eyeOpenR.setValue(restVal);
+      Animated.parallel([
+        Animated.timing(eyeOpenL, { toValue: restVal, duration: 240, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        Animated.timing(eyeOpenR, { toValue: restVal, duration: 240, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+      ]).start();
 
       function scheduleBlink() {
         const delay = 2400 + Math.random() * 3200;
@@ -125,11 +175,14 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
       return () => { if (blinkTimeoutRef.current) clearTimeout(blinkTimeoutRef.current); };
     }, [mood, sad]);
 
-    // Tail: gentle wag when content/happy, still when sleepy or sad.
+    // Tail: gentle wag when content/happy, still when sleepy or sad. Eases to
+    // rest before (re)starting the loop, same reasoning as breathing above.
     useEffect(() => {
       tailLoopRef.current?.stop();
-      tailWag.setValue(0);
-      if (!sad && mood !== 'sleepy') {
+      const shouldWag = !sad && mood !== 'sleepy';
+      const settle = Animated.timing(tailWag, { toValue: 0, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true });
+      settle.start(() => {
+        if (!shouldWag) return;
         const duration = mood === 'happy' ? 420 : 650;
         tailLoopRef.current = Animated.loop(
           Animated.sequence([
@@ -138,15 +191,32 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
           ]),
         );
         tailLoopRef.current.start();
-      }
-      return () => tailLoopRef.current?.stop();
+      });
+      return () => { settle.stop(); tailLoopRef.current?.stop(); };
+    }, [mood, sad]);
+
+    // Mouth: cross-fade to the new expression rather than swapping `d` —
+    // all four channels animate every time, so the outgoing shape fades out
+    // while the incoming one fades in simultaneously, not sequentially.
+    useEffect(() => {
+      const expr: Expression = sad ? 'sad' : mood;
+      const duration = 260;
+      const easing = Easing.inOut(Easing.quad);
+      Animated.parallel([
+        Animated.timing(mouthSad, { toValue: expr === 'sad' ? 1 : 0, duration, easing, useNativeDriver: true }),
+        Animated.timing(mouthHappy, { toValue: expr === 'happy' ? 1 : 0, duration, easing, useNativeDriver: true }),
+        Animated.timing(mouthContent, { toValue: expr === 'content' ? 1 : 0, duration, easing, useNativeDriver: true }),
+        Animated.timing(mouthSleepy, { toValue: expr === 'sleepy' ? 1 : 0, duration, easing, useNativeDriver: true }),
+      ]).start();
     }, [mood, sad]);
 
     // Sleepy droop: slow whole-body lean, only when sleepy and not mid-trick.
     useEffect(() => {
       swayLoopRef.current?.stop();
-      bodySway.setValue(0);
-      if (mood === 'sleepy' && !sad) {
+      const shouldSway = mood === 'sleepy' && !sad;
+      const settle = Animated.timing(bodySway, { toValue: 0, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true });
+      settle.start(() => {
+        if (!shouldSway) return;
         swayLoopRef.current = Animated.loop(
           Animated.sequence([
             Animated.timing(bodySway, { toValue: 1, duration: 1800, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
@@ -154,8 +224,8 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
           ]),
         );
         swayLoopRef.current.start();
-      }
-      return () => swayLoopRef.current?.stop();
+      });
+      return () => { settle.stop(); swayLoopRef.current?.stop(); };
     }, [mood, sad]);
 
     function stopIdleLoops() {
@@ -174,6 +244,7 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
         stopIdleLoops();
         const ease = Easing.inOut(Easing.quad);
         const settle = () => {
+          bodyX.setValue(0);
           bodyY.setValue(0);
           bodyRotate.setValue(0);
           bodyScaleX.setValue(1);
@@ -203,8 +274,8 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
           ]).start(() => {
             // follow-through: spring settle with a little natural overshoot
             Animated.parallel([
-              Animated.spring(bodyScaleY, { toValue: 1, friction: 4, tension: 60, useNativeDriver: true }),
-              Animated.spring(bodyScaleX, { toValue: 1, friction: 4, tension: 60, useNativeDriver: true }),
+              Animated.spring(bodyScaleY, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyScaleX, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
             ]).start(settle);
           });
         } else if (trick === 'spin') {
@@ -220,10 +291,10 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
             ]),
           ]).start(() => {
             // follow-through: spring the last few degrees home
-            Animated.spring(bodyRotate, { toValue: 360, friction: 5, tension: 50, useNativeDriver: true }).start(settle);
+            Animated.spring(bodyRotate, { toValue: 360, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }).start(settle);
           });
         } else if (trick === 'wiggle') {
-          springBack(bodyRotate, -16, 3, 42, settle);
+          springBack(bodyRotate, -16, SETTLE_FRICTION, SETTLE_TENSION, settle);
         } else if (trick === 'dance') {
           const beat = (rot: number, y: number, duration: number) => Animated.parallel([
             Animated.timing(bodyRotate, { toValue: rot, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
@@ -233,26 +304,253 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
             beat(-13, -9, 200), beat(13, 0, 200), beat(-11, -9, 200), beat(11, 0, 200),
           ]).start(() => {
             Animated.parallel([
-              Animated.spring(bodyRotate, { toValue: 0, friction: 5, tension: 55, useNativeDriver: true }),
-              Animated.spring(bodyY, { toValue: 0, friction: 5, tension: 55, useNativeDriver: true }),
+              Animated.spring(bodyRotate, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyY, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+            ]).start(settle);
+          });
+        } else if (trick === 'bounce') {
+          const hop = (height: number, dur: number) => Animated.sequence([
+            Animated.parallel([
+              Animated.timing(bodyY, { toValue: -height, duration: dur * 0.45, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleY, { toValue: 1.08, duration: dur * 0.45, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            ]),
+            Animated.parallel([
+              Animated.timing(bodyY, { toValue: 0, duration: dur * 0.55, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleY, { toValue: 0.94, duration: dur * 0.55, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+            ]),
+          ]);
+          Animated.sequence([
+            Animated.timing(bodyScaleY, { toValue: 0.85, duration: 100, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            hop(30, 260), hop(20, 220), hop(12, 190),
+          ]).start(() => {
+            Animated.spring(bodyScaleY, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }).start(settle);
+          });
+        } else if (trick === 'shake') {
+          Animated.sequence([
+            Animated.timing(bodyRotate, { toValue: 10, duration: 70, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.timing(bodyRotate, { toValue: -10, duration: 90, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+            Animated.timing(bodyRotate, { toValue: 8, duration: 90, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+            Animated.timing(bodyRotate, { toValue: -6, duration: 90, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+          ]).start(() => {
+            Animated.spring(bodyRotate, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }).start(settle);
+          });
+        } else if (trick === 'nod') {
+          const dip = (dur: number) => Animated.sequence([
+            Animated.timing(bodyY, { toValue: 10, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(bodyY, { toValue: 0, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+          ]);
+          Animated.sequence([dip(180), dip(180)]).start(() => {
+            Animated.spring(bodyY, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }).start(settle);
+          });
+        } else if (trick === 'peek') {
+          Animated.sequence([
+            Animated.parallel([
+              Animated.timing(bodyX, { toValue: -14, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyRotate, { toValue: -8, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            ]),
+            Animated.delay(160),
+            Animated.parallel([
+              Animated.timing(bodyX, { toValue: 14, duration: 360, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyRotate, { toValue: 8, duration: 360, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+            ]),
+            Animated.delay(160),
+          ]).start(() => {
+            Animated.parallel([
+              Animated.spring(bodyX, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyRotate, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+            ]).start(settle);
+          });
+        } else if (trick === 'stretch') {
+          Animated.sequence([
+            Animated.timing(bodyScaleY, { toValue: 0.9, duration: 150, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.parallel([
+              Animated.timing(bodyScaleY, { toValue: 1.22, duration: 380, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+              Animated.timing(bodyScaleX, { toValue: 0.86, duration: 380, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+            ]),
+            Animated.delay(220),
+          ]).start(() => {
+            Animated.parallel([
+              Animated.spring(bodyScaleY, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyScaleX, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+            ]).start(settle);
+          });
+        } else if (trick === 'twirl') {
+          Animated.sequence([
+            Animated.timing(bodyRotate, { toValue: -14, duration: 100, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.parallel([
+              Animated.timing(bodyRotate, { toValue: 700, duration: 620, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+              Animated.sequence([
+                Animated.timing(bodyY, { toValue: -10, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+                Animated.timing(bodyY, { toValue: 0, duration: 320, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+              ]),
+            ]),
+          ]).start(() => {
+            Animated.spring(bodyRotate, { toValue: 720, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }).start(settle);
+          });
+        } else if (trick === 'wobble') {
+          const w = (rot: number, sx: number, dur: number) => Animated.parallel([
+            Animated.timing(bodyRotate, { toValue: rot, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(bodyScaleX, { toValue: sx, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+          ]);
+          Animated.sequence([
+            w(-10, 1.06, 160), w(10, 0.95, 160), w(-7, 1.04, 160), w(7, 0.97, 160),
+          ]).start(() => {
+            Animated.parallel([
+              Animated.spring(bodyRotate, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyScaleX, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+            ]).start(settle);
+          });
+        } else if (trick === 'bow') {
+          Animated.sequence([
+            Animated.parallel([
+              Animated.timing(bodyRotate, { toValue: 22, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyY, { toValue: 14, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleY, { toValue: 0.92, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            ]),
+            Animated.delay(240),
+          ]).start(() => {
+            Animated.parallel([
+              Animated.spring(bodyRotate, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyY, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyScaleY, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+            ]).start(settle);
+          });
+        } else if (trick === 'shimmy') {
+          const pulse = (sx: number, dur: number) => Animated.timing(bodyScaleX, { toValue: sx, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true });
+          Animated.sequence([
+            pulse(1.1, 90), pulse(0.92, 90), pulse(1.08, 90), pulse(0.94, 90), pulse(1.05, 90), pulse(0.97, 90),
+          ]).start(() => {
+            Animated.spring(bodyScaleX, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }).start(settle);
+          });
+        } else if (trick === 'pounce') {
+          Animated.sequence([
+            Animated.parallel([
+              Animated.timing(bodyScaleY, { toValue: 0.8, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleX, { toValue: 1.12, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            ]),
+            Animated.parallel([
+              Animated.timing(bodyX, { toValue: 22, duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyY, { toValue: -10, duration: 180, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleY, { toValue: 1.05, duration: 180, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleX, { toValue: 0.94, duration: 180, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+            ]),
+            Animated.parallel([
+              Animated.timing(bodyY, { toValue: 0, duration: 160, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleY, { toValue: 0.9, duration: 160, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+            ]),
+          ]).start(() => {
+            Animated.parallel([
+              Animated.spring(bodyX, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyScaleY, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyScaleX, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+            ]).start(settle);
+          });
+        } else if (trick === 'backflip') {
+          Animated.sequence([
+            Animated.parallel([
+              Animated.timing(bodyScaleY, { toValue: 0.78, duration: 130, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleX, { toValue: 1.16, duration: 130, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            ]),
+            Animated.parallel([
+              Animated.timing(bodyY, { toValue: -54, duration: 300, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyRotate, { toValue: -360, duration: 480, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+              Animated.timing(bodyScaleY, { toValue: 1.1, duration: 200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleX, { toValue: 0.92, duration: 200, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+            ]),
+            Animated.parallel([
+              Animated.timing(bodyY, { toValue: 0, duration: 260, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleY, { toValue: 0.85, duration: 260, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyScaleX, { toValue: 1.12, duration: 260, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+            ]),
+          ]).start(() => {
+            Animated.parallel([
+              Animated.spring(bodyScaleY, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyScaleX, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyRotate, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+            ]).start(settle);
+          });
+        } else if (trick === 'heartbeat') {
+          const thump = (scale: number, dur: number) => Animated.parallel([
+            Animated.timing(bodyScaleX, { toValue: scale, duration: dur, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.timing(bodyScaleY, { toValue: scale, duration: dur, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+          ]);
+          const release = (dur: number) => Animated.parallel([
+            Animated.timing(bodyScaleX, { toValue: 1, duration: dur, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+            Animated.timing(bodyScaleY, { toValue: 1, duration: dur, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+          ]);
+          Animated.sequence([
+            thump(1.12, 100), release(90), Animated.delay(60), thump(1.16, 110),
+          ]).start(() => {
+            Animated.parallel([
+              Animated.spring(bodyScaleX, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyScaleY, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+            ]).start(settle);
+          });
+        } else if (trick === 'figureEight') {
+          const seg = (rot: number, x: number, dur: number) => Animated.parallel([
+            Animated.timing(bodyRotate, { toValue: rot, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+            Animated.timing(bodyX, { toValue: x, duration: dur, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+          ]);
+          Animated.sequence([
+            seg(14, -16, 220), seg(-14, 16, 300), seg(10, -10, 260), seg(0, 0, 220),
+          ]).start(() => {
+            Animated.parallel([
+              Animated.spring(bodyRotate, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyX, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+            ]).start(settle);
+          });
+        } else if (trick === 'victoryHop') {
+          const hop = (height: number, rot: number, dur: number) => Animated.sequence([
+            Animated.parallel([
+              Animated.timing(bodyY, { toValue: -height, duration: dur * 0.5, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyRotate, { toValue: rot, duration: dur * 0.5, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            ]),
+            Animated.parallel([
+              Animated.timing(bodyY, { toValue: 0, duration: dur * 0.5, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyRotate, { toValue: 0, duration: dur * 0.5, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+            ]),
+          ]);
+          Animated.sequence([
+            hop(16, -8, 220), hop(24, 8, 220), hop(34, 0, 260),
+          ]).start(() => {
+            Animated.spring(bodyY, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }).start(settle);
+          });
+        } else if (trick === 'spiral') {
+          Animated.sequence([
+            Animated.timing(bodyScaleY, { toValue: 0.85, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+            Animated.parallel([
+              Animated.timing(bodyY, { toValue: -40, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyRotate, { toValue: 180, duration: 400, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+              Animated.timing(bodyScaleX, { toValue: 0.88, duration: 260, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+            ]),
+            Animated.parallel([
+              Animated.timing(bodyY, { toValue: 0, duration: 280, easing: Easing.in(Easing.quad), useNativeDriver: true }),
+              Animated.timing(bodyRotate, { toValue: 360, duration: 280, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
+            ]),
+          ]).start(() => {
+            Animated.parallel([
+              Animated.spring(bodyScaleY, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyScaleX, { toValue: 1, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
+              Animated.spring(bodyRotate, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
             ]).start(settle);
           });
         }
       },
       sadReact() {
         stopIdleLoops();
-        springBack(bodyRotate, -9, 4.5, 70);
+        springBack(bodyRotate, -9, SETTLE_FRICTION, SETTLE_TENSION);
         Animated.sequence([
           Animated.timing(bodyY, { toValue: 5, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-          Animated.spring(bodyY, { toValue: 0, friction: 5, tension: 55, useNativeDriver: true }),
+          Animated.spring(bodyY, { toValue: 0, friction: SETTLE_FRICTION, tension: SETTLE_TENSION, useNativeDriver: true }),
         ]).start(resumeIdleLoops);
       },
     }));
 
     // Squash/stretch breathing: Y grows more than X shrinks — an inverse
-    // relationship, not a uniform pulse.
-    const breatheScaleY = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.045] });
-    const breatheScaleX = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 0.985] });
+    // relationship, not a uniform pulse. Wider range than pass 1 so it
+    // actually reads as motion at a glance, not just on close inspection.
+    const breatheScaleY = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] });
+    const breatheScaleX = breathe.interpolate({ inputRange: [0, 1], outputRange: [1, 0.965] });
     const swayRotate = bodySway.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-4deg'] });
     // SVG <G transform> takes a transform-list string, not an RN transform
     // array — interpolate the raw -1..1 wag value straight to that string.
@@ -262,18 +560,11 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
     const eyeTransformL = eyeOpenL.interpolate({ inputRange: [0, 1], outputRange: ['translate(64 62) scale(1 0) translate(-64 -62)', 'translate(64 62) scale(1 1) translate(-64 -62)'] });
     const eyeTransformR = eyeOpenR.interpolate({ inputRange: [0, 1], outputRange: ['translate(96 62) scale(1 0) translate(-96 -62)', 'translate(96 62) scale(1 1) translate(-96 -62)'] });
 
-    const mouthPath = sad
-      ? 'M64 100 Q80 92 96 100'
-      : mood === 'happy'
-        ? 'M62 92 Q80 110 98 92'
-        : mood === 'content'
-          ? 'M66 96 Q80 104 94 96'
-          : 'M66 98 L94 98';
-
     return (
       <Animated.View
         style={{
           transform: [
+            { translateX: bodyX },
             { translateY: bodyY },
             { rotate: bodyRotate.interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] }) },
             { scaleX: bodyScaleX },
@@ -299,10 +590,11 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
             <Ellipse cx={56} cy={168} rx={10} ry={7} fill={sock} />
             <Ellipse cx={104} cy={168} rx={10} ry={7} fill={sock} />
 
-            {/* head */}
+            {/* head — ears sharpened to a real fox's pointed triangular
+                silhouette (was a rounder teardrop that read as a bear). */}
             <G>
-              <Path d="M38 44 Q34 30 48 34 Q58 40 56 62 Z" fill={furDeep} />
-              <Path d="M122 44 Q126 30 112 34 Q102 40 104 62 Z" fill={furDeep} />
+              <Path d="M36 46 Q28 16 53 29 Q61 38 56 61 Z" fill={furDeep} />
+              <Path d="M124 46 Q132 16 107 29 Q99 38 104 61 Z" fill={furDeep} />
               <Circle cx={80} cy={68} r={38} fill={furFox} />
               <Ellipse cx={80} cy={90} rx={22} ry={16} fill={patch} />
 
@@ -317,8 +609,12 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
               {/* nose */}
               <Ellipse cx={80} cy={82} rx={5} ry={3.5} fill={ink} />
 
-              {/* mouth */}
-              <Path d={mouthPath} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+              {/* mouth — four fixed shapes, cross-faded by opacity rather
+                  than swapped, since path data itself can't be animated */}
+              <AnimatedPath d={MOUTH_PATHS.sad} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" opacity={mouthSad} />
+              <AnimatedPath d={MOUTH_PATHS.happy} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" opacity={mouthHappy} />
+              <AnimatedPath d={MOUTH_PATHS.content} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" opacity={mouthContent} />
+              <AnimatedPath d={MOUTH_PATHS.sleepy} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" opacity={mouthSleepy} />
             </G>
           </Svg>
         </Animated.View>

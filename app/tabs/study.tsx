@@ -433,7 +433,9 @@ export default function Study() {
         <Fox ref={petRef} mood={mood} size={130} />
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>{petName}</Text>
         <Mini style={{ marginTop: 2 }}>Level {petLevel} · {MOOD_LABEL[mood]}</Mini>
-        {mood === 'happy' && (
+        {/* Gated to happy in production — __DEV__ bypasses it in dev builds
+            only, so tricks stay testable without needing to fake mood. */}
+        {(mood === 'happy' || __DEV__) && (
           <Button title="Do a trick" variant="ghost" size="sm" onPress={doTrick} style={{ width: 140, marginTop: 10 }} />
         )}
       </Card>
