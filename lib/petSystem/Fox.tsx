@@ -577,20 +577,26 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
         <Animated.View style={{ transform: [{ rotate: swayRotate }, { scaleX: breatheScaleX }, { scaleY: breatheScaleY }] }}>
           <Svg width={size} height={size} viewBox="0 0 160 176">
             {/* tail — anchored at the back of the body, wags independently.
-                Two shapes, not three: one fur mass + one cream tip, tucked
-                low enough that the head/body draw order in front of it
-                never swallows more than a sliver. */}
+                Two shapes: one fur mass + one cream tip. Tip pulled in
+                closer to the mass and shrunk slightly (was 9x16 well
+                separated from a 19x32 mass — read as two touching blobs
+                rather than one tail tapering to a tip). */}
             <AnimatedG transform={tailTransform}>
-              <Ellipse cx={30} cy={140} rx={19} ry={32} fill={furFox} />
-              <Ellipse cx={16} cy={116} rx={9} ry={16} fill={patch} />
+              <Ellipse cx={28} cy={142} rx={18} ry={34} fill={furFox} />
+              <Ellipse cx={20} cy={114} rx={8} ry={13} fill={patch} />
             </AnimatedG>
 
             {/* body */}
             <Ellipse cx={80} cy={128} rx={42} ry={38} fill={furFox} />
             <Ellipse cx={80} cy={140} rx={19} ry={21} fill={patch} />
-            {/* feet */}
-            <Ellipse cx={56} cy={168} rx={10} ry={7} fill={sock} />
-            <Ellipse cx={104} cy={168} rx={10} ry={7} fill={sock} />
+
+            {/* legs — previously just two "feet" ellipses floating a couple
+                pixels clear of the body with nothing visibly bridging them,
+                which read as stuck-on stickers rather than legs. One taller
+                shape per side now, overlapping up under the body edge so it
+                visibly emerges from it, down to the ground. */}
+            <Ellipse cx={56} cy={160} rx={10} ry={16} fill={sock} />
+            <Ellipse cx={104} cy={160} rx={10} ry={16} fill={sock} />
 
             {/* head — a tapered wedge, not a circle. Two earlier attempts
                 (a round head + chin patch, then a head wedge built from all
