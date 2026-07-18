@@ -47,6 +47,10 @@ const MOUTH_PATHS = {
 } as const;
 type Expression = keyof typeof MOUTH_PATHS;
 
+// A small 4-point star, centered on its own origin so each instance below
+// only needs a `transform="translate(x y)"` to place it.
+const SPARKLE_PATH = 'M0 -9 L2.4 -2.4 L9 0 L2.4 2.4 L0 9 L-2.4 2.4 L-9 0 L-2.4 -2.4 Z';
+
 // Tuned once, used everywhere a trick settles back to rest. Reanimated
 // springs are damping/stiffness/mass, not RN Animated's legacy
 // friction/tension — this is the worklet-world equivalent of the tightened
@@ -99,6 +103,11 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
     const bodyRotate = useSharedValue(0);
     const bodyScaleX = useSharedValue(1);
     const bodyScaleY = useSharedValue(1);
+    // A quick flash-in/fade-out burst, fired at the peak of the showcase
+    // tricks (jump, backflip, spin, pounce) — the "juice" that a body
+    // moving through correct anticipation/follow-through still doesn't
+    // supply on its own at this render size.
+    const sparkleBurst = useSharedValue(0);
 
     const idleActiveRef = useRef(true);
     const blinkTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -249,119 +258,145 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
       playTrick(trick: FoxTrick) {
         stopIdleLoops();
 
+        // Flash-in/fade-out, timed to land at a trick's peak moment.
+        const burst = (delayMs: number) => {
+          sparkleBurst.value = withDelay(
+            delayMs,
+            withSequence(
+              withTiming(1, { duration: 70, easing: EASE_OUT }),
+              withTiming(0, { duration: 420, easing: EASE_OUT }),
+            ),
+          );
+        };
+
         if (trick === 'pounce') {
-          // anticipation: crouch back
+          // Bigger crouch, a real committed lunge forward, bigger air.
           bodyScaleY.value = withSequence(
-            withTiming(0.8, { duration: 140, easing: EASE_OUT }),
-            withTiming(1.05, { duration: 180, easing: EASE_INOUT }),
-            withTiming(0.9, { duration: 160, easing: EASE_IN }),
+            withTiming(0.68, { duration: 130, easing: EASE_OUT }),
+            withTiming(1.2, { duration: 170, easing: EASE_INOUT }),
+            withTiming(0.82, { duration: 150, easing: EASE_IN }),
             withSpring(1, SETTLE_SPRING, (finished) => { if (finished) runOnJS(settle)(); }),
           );
           bodyScaleX.value = withSequence(
-            withTiming(1.12, { duration: 140, easing: EASE_OUT }),
-            withTiming(0.94, { duration: 180, easing: EASE_INOUT }),
+            withTiming(1.28, { duration: 130, easing: EASE_OUT }),
+            withTiming(0.82, { duration: 170, easing: EASE_INOUT }),
             withSpring(1, SETTLE_SPRING),
           );
           bodyX.value = withSequence(
-            withDelay(140, withTiming(22, { duration: 180, easing: EASE_OUT })),
+            withDelay(130, withTiming(42, { duration: 190, easing: EASE_OUT })),
             withSpring(0, SETTLE_SPRING),
           );
           bodyY.value = withSequence(
-            withDelay(140, withTiming(-10, { duration: 180, easing: EASE_OUT })),
+            withDelay(130, withTiming(-32, { duration: 190, easing: EASE_OUT })),
             withTiming(0, { duration: 160, easing: EASE_IN }),
           );
+          burst(130);
         } else if (trick === 'spin') {
+          // Faster, with a real hop off the ground — a spin that stays flat
+          // just reads as "rotate," not "excited."
           bodyRotate.value = withSequence(
-            withTiming(-16, { duration: 110, easing: EASE_OUT }), // wind-up
-            withTiming(344, { duration: 480, easing: Easing.inOut(Easing.cubic) }),
+            withTiming(-24, { duration: 90, easing: EASE_OUT }), // wind-up
+            withTiming(340, { duration: 360, easing: Easing.inOut(Easing.cubic) }),
             withSpring(360, SETTLE_SPRING, (finished) => { if (finished) runOnJS(settle)(); }),
           );
           bodyY.value = withSequence(
-            withDelay(110, withTiming(-14, { duration: 280, easing: EASE_OUT })),
-            withTiming(0, { duration: 260, easing: EASE_IN }),
+            withDelay(90, withTiming(-26, { duration: 210, easing: EASE_OUT })),
+            withTiming(0, { duration: 200, easing: EASE_IN }),
           );
+          bodyScaleY.value = withSequence(
+            withDelay(90, withTiming(1.1, { duration: 210, easing: EASE_OUT })),
+            withTiming(1, { duration: 200, easing: EASE_IN }),
+          );
+          burst(280);
         } else if (trick === 'shake') {
+          // More shakes, bigger swing, faster — a shake that's shy about it
+          // isn't funny.
           bodyRotate.value = withSequence(
-            withTiming(10, { duration: 70, easing: EASE_OUT }),
-            withTiming(-10, { duration: 90, easing: EASE_INOUT }),
-            withTiming(8, { duration: 90, easing: EASE_INOUT }),
-            withTiming(-6, { duration: 90, easing: EASE_INOUT }),
+            withTiming(18, { duration: 60, easing: EASE_OUT }),
+            withTiming(-18, { duration: 75, easing: EASE_INOUT }),
+            withTiming(15, { duration: 75, easing: EASE_INOUT }),
+            withTiming(-12, { duration: 75, easing: EASE_INOUT }),
+            withTiming(8, { duration: 75, easing: EASE_INOUT }),
             withSpring(0, SETTLE_SPRING, (finished) => { if (finished) runOnJS(settle)(); }),
           );
         } else if (trick === 'jump') {
+          // Real height — the old 36px barely cleared its own shadow.
           bodyScaleY.value = withSequence(
-            withTiming(0.82, { duration: 130, easing: EASE_OUT }), // crouch
-            withTiming(1.12, { duration: 210, easing: EASE_INOUT }), // launch stretch
-            withTiming(0.88, { duration: 240, easing: EASE_INOUT }), // land squash
+            withTiming(0.76, { duration: 120, easing: EASE_OUT }), // crouch
+            withTiming(1.22, { duration: 190, easing: EASE_INOUT }), // launch stretch
+            withTiming(0.8, { duration: 220, easing: EASE_INOUT }), // land squash
             withSpring(1, SETTLE_SPRING, (finished) => { if (finished) runOnJS(settle)(); }),
           );
           bodyScaleX.value = withSequence(
-            withTiming(1.14, { duration: 130, easing: EASE_OUT }),
-            withTiming(0.9, { duration: 210, easing: EASE_INOUT }),
-            withTiming(1.1, { duration: 240, easing: EASE_INOUT }),
+            withTiming(1.22, { duration: 120, easing: EASE_OUT }),
+            withTiming(0.82, { duration: 190, easing: EASE_INOUT }),
+            withTiming(1.18, { duration: 220, easing: EASE_INOUT }),
             withSpring(1, SETTLE_SPRING),
           );
           bodyY.value = withSequence(
-            withDelay(130, withTiming(-36, { duration: 210, easing: EASE_OUT })),
-            withTiming(0, { duration: 240, easing: EASE_IN }),
+            withDelay(120, withTiming(-56, { duration: 190, easing: EASE_OUT })),
+            withTiming(0, { duration: 220, easing: EASE_IN }),
           );
+          burst(310);
         } else if (trick === 'bow') {
           bodyRotate.value = withSequence(
-            withTiming(22, { duration: 260, easing: EASE_OUT }),
-            withDelay(240, withSpring(0, SETTLE_SPRING, (finished) => { if (finished) runOnJS(settle)(); })),
+            withTiming(28, { duration: 230, easing: EASE_OUT }),
+            withDelay(260, withSpring(0, SETTLE_SPRING, (finished) => { if (finished) runOnJS(settle)(); })),
           );
           bodyY.value = withSequence(
-            withTiming(14, { duration: 260, easing: EASE_OUT }),
-            withDelay(240, withSpring(0, SETTLE_SPRING)),
+            withTiming(18, { duration: 230, easing: EASE_OUT }),
+            withDelay(260, withSpring(0, SETTLE_SPRING)),
           );
           bodyScaleY.value = withSequence(
-            withTiming(0.92, { duration: 260, easing: EASE_OUT }),
-            withDelay(240, withSpring(1, SETTLE_SPRING)),
+            withTiming(0.88, { duration: 230, easing: EASE_OUT }),
+            withDelay(260, withSpring(1, SETTLE_SPRING)),
           );
         } else if (trick === 'stretch') {
           bodyScaleY.value = withSequence(
-            withTiming(0.9, { duration: 150, easing: EASE_OUT }),
-            withTiming(1.22, { duration: 380, easing: Easing.inOut(Easing.cubic) }),
-            withDelay(220, withSpring(1, SETTLE_SPRING, (finished) => { if (finished) runOnJS(settle)(); })),
+            withTiming(0.86, { duration: 140, easing: EASE_OUT }),
+            withTiming(1.3, { duration: 400, easing: Easing.inOut(Easing.cubic) }),
+            withDelay(240, withSpring(1, SETTLE_SPRING, (finished) => { if (finished) runOnJS(settle)(); })),
           );
           bodyScaleX.value = withSequence(
-            withTiming(0.86, { duration: 380, easing: Easing.inOut(Easing.cubic) }),
-            withDelay(220, withSpring(1, SETTLE_SPRING)),
+            withTiming(0.8, { duration: 400, easing: Easing.inOut(Easing.cubic) }),
+            withDelay(240, withSpring(1, SETTLE_SPRING)),
           );
         } else if (trick === 'dance') {
+          // Six beats instead of four, bigger swing, a real hop under each
+          // beat so it reads as dancing, not just rocking side to side.
           const beat = (rot: number, duration: number) => withTiming(rot, { duration, easing: EASE_SIN });
+          const hop = (y: number, duration: number) => withTiming(y, { duration, easing: EASE_SIN });
           bodyRotate.value = withSequence(
-            beat(-13, 200), beat(13, 200), beat(-11, 200), beat(11, 200),
+            beat(-20, 170), beat(20, 170), beat(-18, 170), beat(18, 170), beat(-14, 170), beat(14, 170),
             withSpring(0, SETTLE_SPRING, (finished) => { if (finished) runOnJS(settle)(); }),
           );
           bodyY.value = withSequence(
-            withTiming(-9, { duration: 200, easing: EASE_SIN }),
-            withTiming(0, { duration: 200, easing: EASE_SIN }),
-            withTiming(-9, { duration: 200, easing: EASE_SIN }),
-            withTiming(0, { duration: 200, easing: EASE_SIN }),
+            hop(-14, 170), hop(0, 170), hop(-14, 170), hop(0, 170), hop(-10, 170), hop(0, 170),
             withSpring(0, SETTLE_SPRING),
           );
         } else if (trick === 'backflip') {
+          // The showpiece — biggest air, tightest flip, sparkle at the peak.
           bodyScaleY.value = withSequence(
-            withTiming(0.78, { duration: 130, easing: EASE_OUT }),
-            withTiming(1.1, { duration: 200, easing: EASE_INOUT }),
-            withTiming(0.85, { duration: 260, easing: EASE_IN }),
+            withTiming(0.7, { duration: 120, easing: EASE_OUT }),
+            withTiming(1.15, { duration: 180, easing: EASE_INOUT }),
+            withTiming(0.8, { duration: 240, easing: EASE_IN }),
             withSpring(1, SETTLE_SPRING, (finished) => { if (finished) runOnJS(settle)(); }),
           );
           bodyScaleX.value = withSequence(
-            withTiming(1.16, { duration: 130, easing: EASE_OUT }),
-            withTiming(0.92, { duration: 200, easing: EASE_INOUT }),
-            withTiming(1.12, { duration: 260, easing: EASE_IN }),
+            withTiming(1.24, { duration: 120, easing: EASE_OUT }),
+            withTiming(0.88, { duration: 180, easing: EASE_INOUT }),
+            withTiming(1.16, { duration: 240, easing: EASE_IN }),
             withSpring(1, SETTLE_SPRING),
           );
           bodyY.value = withSequence(
-            withDelay(130, withTiming(-54, { duration: 300, easing: EASE_OUT })),
-            withTiming(0, { duration: 260, easing: EASE_IN }),
+            withDelay(120, withTiming(-80, { duration: 280, easing: EASE_OUT })),
+            withTiming(0, { duration: 240, easing: EASE_IN }),
           );
           bodyRotate.value = withSequence(
-            withDelay(130, withTiming(-360, { duration: 480, easing: Easing.inOut(Easing.cubic) })),
+            withDelay(120, withTiming(-360, { duration: 420, easing: Easing.inOut(Easing.cubic) })),
             withSpring(0, SETTLE_SPRING),
           );
+          burst(340);
         }
       },
       sadReact() {
@@ -412,6 +447,9 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
     const mouthHappyProps = useAnimatedProps(() => ({ opacity: mouthHappy.value }));
     const mouthContentProps = useAnimatedProps(() => ({ opacity: mouthContent.value }));
     const mouthSleepyProps = useAnimatedProps(() => ({ opacity: mouthSleepy.value }));
+    // Showcase-trick flourish: opacity-only flash so it reads as a burst of
+    // light around the fox rather than a shape that visibly pops in size.
+    const sparkleAnimatedProps = useAnimatedProps(() => ({ opacity: sparkleBurst.value }));
 
     return (
       <Animated.View style={outerAnimatedStyle}>
@@ -473,6 +511,16 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
               <AnimatedPath d={MOUTH_PATHS.content} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" animatedProps={mouthContentProps} />
               <AnimatedPath d={MOUTH_PATHS.sleepy} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" animatedProps={mouthSleepyProps} />
             </G>
+
+            {/* showcase-trick sparkle burst — hidden (opacity 0) outside of
+                jump/backflip/spin/pounce, flashed on at their peak moment */}
+            <AnimatedG animatedProps={sparkleAnimatedProps}>
+              <Path d={SPARKLE_PATH} transform="translate(24 44)" fill="#FFD866" />
+              <Path d={SPARKLE_PATH} transform="translate(138 52) scale(0.75)" fill="#FFFFFF" />
+              <Path d={SPARKLE_PATH} transform="translate(18 118) scale(0.6)" fill="#FFFFFF" />
+              <Path d={SPARKLE_PATH} transform="translate(142 122) scale(0.85)" fill="#FFD866" />
+              <Path d={SPARKLE_PATH} transform="translate(80 12) scale(0.65)" fill="#FFD866" />
+            </AnimatedG>
           </Svg>
         </Animated.View>
       </Animated.View>
