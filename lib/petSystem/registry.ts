@@ -16,6 +16,7 @@ import { Owl } from './Owl';
 import { Cat } from './Cat';
 import { Dog } from './Dog';
 import { Rabbit } from './Rabbit';
+import { Penguin } from './Penguin';
 import { PetMood } from './moodEngine';
 import { ForwardRefExoticComponent, RefAttributes } from 'react';
 
@@ -46,6 +47,7 @@ export const PET_REGISTRY: Partial<Record<SpeciesId, PetComponent>> = {
   cat: Cat as unknown as PetComponent,
   dog: Dog as unknown as PetComponent,
   rabbit: Rabbit as unknown as PetComponent,
+  penguin: Penguin as unknown as PetComponent,
 };
 
 export function isSpeciesBuilt(id: string): id is SpeciesId {
