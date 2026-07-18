@@ -590,18 +590,14 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
             <Ellipse cx={80} cy={128} rx={42} ry={38} fill={furFox} />
             <Ellipse cx={80} cy={140} rx={19} ry={21} fill={patch} />
 
-            {/* legs — a narrow shaft (thigh to ankle) plus a distinctly
-                wider, rounder paw beneath it. A single one-direction taper
-                (wide top to narrow bottom, two attempts ago) is still just
-                half a real leg — the paw flares back out wider than the
-                ankle, which is what actually reads as "a paw resting on
-                the ground" rather than a peg. Paw tightened slightly from
-                the first shaft+paw pass (was a bit too round/bulbous
-                relative to the shaft) and its bottom flattened a touch —
-                less balloon, more foot actually planted on the ground. */}
-            <Path d="M56 143 Q62 144 61 155 Q60 161 56 162 Q52 161 51 155 Q50 144 56 143 Z" fill={sock} />
+            {/* paws — no separate leg shaft. The fox is sitting with a
+                round body, so real anatomy would have the legs mostly
+                tucked out of sight under the belly anyway; a thin shaft
+                bridging body to paw rendered as a stray line at this
+                size, not a leg. Paws alone, overlapping up into the
+                body's bottom edge so they read as peeking out from
+                underneath rather than floating. */}
             <Path d="M56 160 Q67 161 67 169 Q67 177 56 177 Q45 177 45 169 Q45 161 56 160 Z" fill={sock} />
-            <Path d="M104 143 Q110 144 109 155 Q108 161 104 162 Q100 161 99 155 Q98 144 104 143 Z" fill={sock} />
             <Path d="M104 160 Q115 161 115 169 Q115 177 104 177 Q93 177 93 169 Q93 161 104 160 Z" fill={sock} />
 
             {/* head — a tapered wedge, not a circle. Two earlier attempts
