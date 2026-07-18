@@ -592,14 +592,17 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
 
             {/* legs — a narrow shaft (thigh to ankle) plus a distinctly
                 wider, rounder paw beneath it. A single one-direction taper
-                (wide top to narrow bottom, the last two attempts) is still
-                just half a real leg — the paw flares back out wider than
-                the ankle, which is the part that actually reads as "a
-                paw resting on the ground" rather than a peg. */}
-            <Path d="M56 143 Q62 144 61 156 Q60 163 56 165 Q52 163 51 156 Q50 144 56 143 Z" fill={sock} />
-            <Path d="M56 158 Q68 159 68 170 Q68 180 56 180 Q44 180 44 170 Q44 159 56 158 Z" fill={sock} />
-            <Path d="M104 143 Q110 144 109 156 Q108 163 104 165 Q100 163 99 156 Q98 144 104 143 Z" fill={sock} />
-            <Path d="M104 158 Q116 159 116 170 Q116 180 104 180 Q92 180 92 170 Q92 159 104 158 Z" fill={sock} />
+                (wide top to narrow bottom, two attempts ago) is still just
+                half a real leg — the paw flares back out wider than the
+                ankle, which is what actually reads as "a paw resting on
+                the ground" rather than a peg. Paw tightened slightly from
+                the first shaft+paw pass (was a bit too round/bulbous
+                relative to the shaft) and its bottom flattened a touch —
+                less balloon, more foot actually planted on the ground. */}
+            <Path d="M56 143 Q62 144 61 155 Q60 161 56 162 Q52 161 51 155 Q50 144 56 143 Z" fill={sock} />
+            <Path d="M56 160 Q67 161 67 169 Q67 177 56 177 Q45 177 45 169 Q45 161 56 160 Z" fill={sock} />
+            <Path d="M104 143 Q110 144 109 155 Q108 161 104 162 Q100 161 99 155 Q98 144 104 143 Z" fill={sock} />
+            <Path d="M104 160 Q115 161 115 169 Q115 177 104 177 Q93 177 93 169 Q93 161 104 160 Z" fill={sock} />
 
             {/* head — a tapered wedge, not a circle. Two earlier attempts
                 (a round head + chin patch, then a head wedge built from all
