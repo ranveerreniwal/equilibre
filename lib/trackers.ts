@@ -56,8 +56,8 @@ export interface StudyGoal { id: string; text: string; done: boolean; dueDate?: 
 export interface Flashcard { id: string; front: string; back: string; }
 export interface StudyState {
   goals: StudyGoal[];
-  // Unused as of the pet rebuild (build step 2) — species picker + rename
-  // come back in build step 6, once the multi-animal architecture exists.
+  // Build step 6: species picker + rename, once a second animal (Panda)
+  // proved the multi-animal architecture out. See lib/petSystem/registry.ts.
   petSpecies: string;
   petNames: Record<string, string>; // per-species custom name
   // Keyed by 'YYYY-MM-DD' (todayKey()), same pattern as ScreenState.logs —

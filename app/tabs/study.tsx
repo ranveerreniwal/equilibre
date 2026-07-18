@@ -23,7 +23,8 @@ import { useLocalState, todayKey } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
 import { awardStudyXp, saveGoalReflection, XP } from '../../lib/actions';
-import { Fox, FoxHandle, FoxTrick, FOX_TRICKS } from '../../lib/petSystem/Fox';
+import { PetHandle, PetTrick, PET_TRICKS } from '../../lib/petSystem/motion';
+import { SPECIES_ORDER, SPECIES_INFO, PET_REGISTRY, isSpeciesBuilt } from '../../lib/petSystem/registry';
 import { moodForActivity, MOOD_LABEL } from '../../lib/petSystem/moodEngine';
 import { levelForXp } from '../../lib/xp';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
@@ -63,17 +64,36 @@ export default function Study() {
   const { profile } = useProfile();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
 
-  // Rebuilt pet system, step 2: Fox only — species picker and rename come
-  // back in step 6 once the multi-animal architecture is proven.
-  const petName = 'Fox';
+  // Build step 6: species picker + rename, now that a second animal (Panda)
+  // proved the multi-animal architecture out. petSpecies falls back to
+  // 'fox' if it's ever unset or points at a species not yet built.
+  const species = isSpeciesBuilt(study.petSpecies) ? study.petSpecies : 'fox';
+  const PetComponent = PET_REGISTRY[species]!;
+  const petName = study.petNames[species] || SPECIES_INFO[species].name;
+  function choosePet(id: string) {
+    if (!isSpeciesBuilt(id)) return;
+    setStudy((prev) => ({ ...prev, petSpecies: id }));
+  }
+  function renamePet() {
+    prompt(
+      'Rename your pet',
+      `Give ${petName} a new name.`,
+      (text) => {
+        if (!text?.trim()) return;
+        setStudy((prev) => ({ ...prev, petNames: { ...prev.petNames, [species]: text.trim().slice(0, 20) } }));
+      },
+      'plain-text',
+      petName,
+    );
+  }
   // Real activity, not lifetime XP: a real completed session today + the
   // real server streak, nothing invented.
   const studyMinutesToday = study.focusMinutesByDay[todayKey()] ?? 0;
   const mood = moodForActivity(studyMinutesToday, profile?.streak ?? 0);
-  const petRef = useRef<FoxHandle>(null);
-  const lastTrickRef = useRef<FoxTrick | null>(null);
+  const petRef = useRef<PetHandle>(null);
+  const lastTrickRef = useRef<PetTrick | null>(null);
   function doTrick() {
-    const choices = FOX_TRICKS.filter((t) => t !== lastTrickRef.current);
+    const choices = PET_TRICKS.filter((t) => t !== lastTrickRef.current);
     const trick = choices[Math.floor(Math.random() * choices.length)];
     lastTrickRef.current = trick;
     petRef.current?.playTrick(trick);
@@ -250,7 +270,7 @@ export default function Study() {
   }
   const [confirmingEarly, setConfirmingEarly] = useState(false);
   const [finishingEarly, setFinishingEarly] = useState(false);
-  const lockPetRef = useRef<FoxHandle>(null);
+  const lockPetRef = useRef<PetHandle>(null);
   function requestFinishEarly() {
     setConfirmingEarly(true);
   }
@@ -430,7 +450,7 @@ export default function Study() {
 
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Your study pet</Mini>
-        <Fox ref={petRef} mood={mood} size={130} />
+        <PetComponent ref={petRef} mood={mood} size={130} />
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>{petName}</Text>
         <Mini style={{ marginTop: 2 }}>Level {petLevel} · {MOOD_LABEL[mood]}</Mini>
         {/* Gated to happy in production — __DEV__ bypasses it in dev builds
@@ -438,6 +458,19 @@ export default function Study() {
         {(mood === 'happy' || __DEV__) && (
           <Button title="Do a trick" variant="ghost" size="sm" onPress={doTrick} style={{ width: 140, marginTop: 10 }} />
         )}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, width: '100%' }} contentContainerStyle={{ paddingHorizontal: 4, gap: 8 }}>
+          {SPECIES_ORDER.map((id) => (
+            <Pill
+              key={id}
+              label={`${SPECIES_INFO[id].emoji} ${study.petNames[id] || SPECIES_INFO[id].name}${isSpeciesBuilt(id) ? '' : ' (soon)'}`}
+              active={id === species}
+              locked={!isSpeciesBuilt(id)}
+              disabled={!isSpeciesBuilt(id)}
+              onPress={() => choosePet(id)}
+            />
+          ))}
+          <Pill label="✏️ Rename" onPress={renamePet} />
+        </ScrollView>
       </Card>
 
       <Card>
@@ -619,7 +652,7 @@ export default function Study() {
         <View style={styles.lockOverlay}>
           {confirmingEarly ? (
             <>
-              <Fox ref={lockPetRef} mood="sleepy" sad size={110} />
+              <PetComponent ref={lockPetRef} mood="sleepy" sad size={110} />
               <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 21, color: '#fff', marginTop: 14, textAlign: 'center', maxWidth: 280 }}>
                 Are you sure? You'd disappoint {petName}.
               </Text>
