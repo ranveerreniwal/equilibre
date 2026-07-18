@@ -590,13 +590,16 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
             <Ellipse cx={80} cy={128} rx={42} ry={38} fill={furFox} />
             <Ellipse cx={80} cy={140} rx={19} ry={21} fill={patch} />
 
-            {/* legs — tapered paths (wider thigh at top, narrower ankle,
-                small rounded paw at the bottom), not uniform ellipses —
-                a plain oval reads as a circle stuck to the body, not a
-                leg. Overlaps up under the body edge so it visibly emerges
-                from the silhouette, down to the ground. */}
-            <Path d="M48 148 Q56 142 64 148 L62 168 Q61 178 56 178 Q51 178 50 168 Z" fill={sock} />
-            <Path d="M96 148 Q104 142 112 148 L110 168 Q109 178 104 178 Q99 178 98 168 Z" fill={sock} />
+            {/* legs — a narrow shaft (thigh to ankle) plus a distinctly
+                wider, rounder paw beneath it. A single one-direction taper
+                (wide top to narrow bottom, the last two attempts) is still
+                just half a real leg — the paw flares back out wider than
+                the ankle, which is the part that actually reads as "a
+                paw resting on the ground" rather than a peg. */}
+            <Path d="M56 143 Q62 144 61 156 Q60 163 56 165 Q52 163 51 156 Q50 144 56 143 Z" fill={sock} />
+            <Path d="M56 158 Q68 159 68 170 Q68 180 56 180 Q44 180 44 170 Q44 159 56 158 Z" fill={sock} />
+            <Path d="M104 143 Q110 144 109 156 Q108 163 104 165 Q100 163 99 156 Q98 144 104 143 Z" fill={sock} />
+            <Path d="M104 158 Q116 159 116 170 Q116 180 104 180 Q92 180 92 170 Q92 159 104 158 Z" fill={sock} />
 
             {/* head — a tapered wedge, not a circle. Two earlier attempts
                 (a round head + chin patch, then a head wedge built from all
