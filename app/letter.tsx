@@ -230,10 +230,17 @@ export default function LetterScreen() {
               >
                 {SEALED_PLACEHOLDER}
               </Text>
+              {/* rgba equivalents of light.bg/dark.bg (theme.ts) — a flat
+                  palette.bg reference can't carry the veil's own opacity,
+                  so the values are hand-matched to the real palette here
+                  instead. Previously the dark branch used
+                  rgba(10,14,31,...), which decodes to #0A0E1F — that's the
+                  Midnight theme's bg, not ordinary dark mode's #0F0A0C, so
+                  the veil visibly mismatched the rest of the dark surface. */}
               <View
                 style={[
                   styles.sealedVeil,
-                  { backgroundColor: isDark ? 'rgba(10,14,31,0.78)' : 'rgba(255,246,250,0.82)' },
+                  { backgroundColor: isDark ? 'rgba(15,10,12,0.78)' : 'rgba(255,246,250,0.82)' },
                 ]}
               >
                 <Icon name="lock" size={22} color={colors.roseDeep} strokeWidth={1.8} />
