@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input, ErrorText } from '../../lib/ui';
+import { Text, Button, Input, ErrorText, BackButton } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { Logo } from '../../lib/Logo';
 import { login, adultSignUp, forgotPassword } from '../../lib/auth';
@@ -127,7 +127,13 @@ export default function AdultAuth() {
         {mode !== 'login' && (
           <Button title="Back to sign in" variant="ghost" onPress={() => { setError(''); setInfo(''); setMode('login'); }} />
         )}
-        <Button title="Back" variant="ghost" onPress={() => router.back()} style={{ opacity: 0.7 }} />
+        {/* Every other screen in the app uses this same circular icon for
+            "go back" -- this form previously used a full-width text
+            button instead, a different affordance for the exact same
+            action, on the very first screen a new user sees. */}
+        <View style={{ marginTop: 12 }}>
+          <BackButton onPress={() => router.back()} />
+        </View>
       </View>
     </ScrollView>
   );
