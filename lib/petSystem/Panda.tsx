@@ -113,16 +113,26 @@ export const Panda = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?
 
             {/* eyes — a small cream "window" + pupil, not a full white
                 sclera (which read as a normal eyeball glued onto the patch
-                rather than part of it). Blink via scale, same native-driver
-                approach as the fox. */}
+                rather than part of it). A catchlight on the pupil is what
+                was actually missing for "personality" — a flat solid pupil
+                reads as dead/emotionless no matter how well the rest of the
+                face is drawn; Dog already does this, Panda didn't. Blink
+                via scale, same native-driver approach as the fox. */}
             <AnimatedG animatedProps={eyeAnimatedPropsL}>
               <Ellipse cx={56} cy={63} rx={4.5} ry={5.5} fill="#F2F2F0" />
               <Ellipse cx={56} cy={64} rx={2.4} ry={2.9} fill={ink} />
+              <Circle cx={55} cy={62.3} r={0.9} fill="#FFFFFF" />
             </AnimatedG>
             <AnimatedG animatedProps={eyeAnimatedPropsR}>
               <Ellipse cx={104} cy={63} rx={4.5} ry={5.5} fill="#F2F2F0" />
               <Ellipse cx={104} cy={64} rx={2.4} ry={2.9} fill={ink} />
+              <Circle cx={103} cy={62.3} r={0.9} fill="#FFFFFF" />
             </AnimatedG>
+
+            {/* blush — soft cheek color, the other classic personality cue
+                a flat black/white/cream palette is otherwise missing */}
+            <Ellipse cx={46} cy={90} rx={8} ry={5} fill="#F2A9BC" opacity={0.5} />
+            <Ellipse cx={114} cy={90} rx={8} ry={5} fill="#F2A9BC" opacity={0.5} />
 
             {/* nose */}
             <Ellipse cx={80} cy={98} rx={5} ry={3.5} fill={black} />
