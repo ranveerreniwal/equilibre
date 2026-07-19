@@ -48,8 +48,8 @@ export const Panda = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?
     const tailAnimatedProps = useAnimatedProps(() => ({
       transform: `rotate(${idle.tailWag.value * 5} 80 168)`,
     }));
-    const eyeAnimatedPropsL = useAnimatedProps(() => idle.eyeAnimatedPropsFor(50, 60, idle.eyeOpenL));
-    const eyeAnimatedPropsR = useAnimatedProps(() => idle.eyeAnimatedPropsFor(110, 60, idle.eyeOpenR));
+    const eyeAnimatedPropsL = useAnimatedProps(() => idle.eyeAnimatedPropsFor(56, 63, idle.eyeOpenL));
+    const eyeAnimatedPropsR = useAnimatedProps(() => idle.eyeAnimatedPropsFor(104, 63, idle.eyeOpenR));
     const mouthSadProps = useAnimatedProps(() => ({ opacity: idle.mouthSad.value }));
     const mouthHappyProps = useAnimatedProps(() => ({ opacity: idle.mouthHappy.value }));
     const mouthContentProps = useAnimatedProps(() => ({ opacity: idle.mouthContent.value }));
@@ -101,22 +101,27 @@ export const Panda = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?
             {/* muzzle — a faint tonal bump under the nose for silhouette */}
             <Ellipse cx={80} cy={96} rx={20} ry={14} fill={belly} />
 
-            {/* eye patches — the signature panda marking: two tapered
-                teardrops (not rotated circles), wide at the brow and
-                narrowing down toward the muzzle */}
-            <Path d="M44 44 Q64 42 66 62 Q67 78 54 86 Q44 90 38 78 Q32 64 36 52 Q38 46 44 44 Z" fill={black} />
-            <Path d="M116 44 Q96 42 94 62 Q93 78 106 86 Q116 90 122 78 Q128 64 124 52 Q122 46 116 44 Z" fill={black} />
+            {/* eye patches — the signature panda marking. First attempt was
+                too large and too high, crowding out the white forehead and
+                reading as one black mask instead of two distinct patches —
+                real pandas have generous white space above (forehead),
+                between (nose bridge), and below (cheek) the patches, which
+                is what actually reads as "panda" rather than "raccoon."
+                Modest rotated ovals, tilted outward, sitting mid-face. */}
+            <Ellipse cx={56} cy={68} rx={15} ry={22} fill={black} transform="rotate(-12 56 68)" />
+            <Ellipse cx={104} cy={68} rx={15} ry={22} fill={black} transform="rotate(12 104 68)" />
 
-            {/* eyes — small sclera + pupil inside each patch so they stay
-                readable against the black marking; blink via scale, same
-                native-driver approach as the fox */}
+            {/* eyes — a small cream "window" + pupil, not a full white
+                sclera (which read as a normal eyeball glued onto the patch
+                rather than part of it). Blink via scale, same native-driver
+                approach as the fox. */}
             <AnimatedG animatedProps={eyeAnimatedPropsL}>
-              <Ellipse cx={58} cy={62} rx={5} ry={6} fill="#F2F2F0" />
-              <Ellipse cx={58} cy={63} rx={2.4} ry={2.8} fill={ink} />
+              <Ellipse cx={56} cy={63} rx={4.5} ry={5.5} fill="#F2F2F0" />
+              <Ellipse cx={56} cy={64} rx={2.4} ry={2.9} fill={ink} />
             </AnimatedG>
             <AnimatedG animatedProps={eyeAnimatedPropsR}>
-              <Ellipse cx={102} cy={62} rx={5} ry={6} fill="#F2F2F0" />
-              <Ellipse cx={102} cy={63} rx={2.4} ry={2.8} fill={ink} />
+              <Ellipse cx={104} cy={63} rx={4.5} ry={5.5} fill="#F2F2F0" />
+              <Ellipse cx={104} cy={64} rx={2.4} ry={2.9} fill={ink} />
             </AnimatedG>
 
             {/* nose */}
