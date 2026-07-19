@@ -93,6 +93,10 @@ export const Owl = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: 
               <Circle cx={99} cy={63} r={2.2} fill="#FFFFFF" />
             </AnimatedG>
 
+            {/* blush — on the facial disc, below-outside the eyes */}
+            <Ellipse cx={50} cy={78} rx={7} ry={4} fill="#F2A9BC" opacity={0.45} />
+            <Ellipse cx={110} cy={78} rx={7} ry={4} fill="#F2A9BC" opacity={0.45} />
+
             {/* beak — small, short, a rounded diamond rather than a sharp
                 triangle for a softer cartoon read; no separate mouth, the
                 beak is the mouth */}

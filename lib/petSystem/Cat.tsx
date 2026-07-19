@@ -10,7 +10,7 @@
 
 import React, { forwardRef, useImperativeHandle } from 'react';
 import Animated, { useAnimatedProps } from 'react-native-reanimated';
-import Svg, { Ellipse, Path, G, Line } from 'react-native-svg';
+import Svg, { Ellipse, Path, G, Line, Circle } from 'react-native-svg';
 import { PetMood } from './moodEngine';
 import { useTrickEngine, useIdleLoops, PetTrick, PetHandle, SPARKLE_PATH } from './motion';
 
@@ -102,11 +102,17 @@ export const Cat = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: 
             <AnimatedG animatedProps={eyeAnimatedPropsL}>
               <Path d="M47 60 Q59 51 71 60 Q59 69 47 60 Z" fill={iris} />
               <Ellipse cx={59} cy={60} rx={2.4} ry={7.5} fill={ink} />
+              <Circle cx={57.5} cy={55} r={1} fill="#FFFFFF" />
             </AnimatedG>
             <AnimatedG animatedProps={eyeAnimatedPropsR}>
               <Path d="M89 60 Q101 51 113 60 Q101 69 89 60 Z" fill={iris} />
               <Ellipse cx={101} cy={60} rx={2.4} ry={7.5} fill={ink} />
+              <Circle cx={99.5} cy={55} r={1} fill="#FFFFFF" />
             </AnimatedG>
+
+            {/* blush — on the whisker pads, beside the nose */}
+            <Ellipse cx={62} cy={90} rx={6} ry={4} fill="#F2A9BC" opacity={0.5} />
+            <Ellipse cx={98} cy={90} rx={6} ry={4} fill="#F2A9BC" opacity={0.5} />
 
             {/* nose — small and triangular, not oval like a dog's or
                 fox's */}

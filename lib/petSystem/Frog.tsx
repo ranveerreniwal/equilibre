@@ -71,6 +71,10 @@ export const Frog = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?:
             <Circle cx={72} cy={48} r={1.6} fill={ink} />
             <Circle cx={88} cy={48} r={1.6} fill={ink} />
 
+            {/* blush — on the cheeks, between the eyes and the grin */}
+            <Ellipse cx={38} cy={76} rx={8} ry={5} fill="#F2A9BC" opacity={0.45} />
+            <Ellipse cx={122} cy={76} rx={8} ry={5} fill="#F2A9BC" opacity={0.45} />
+
             {/* mouth — wide, near full-width grin, cross-faded by opacity */}
             <AnimatedPath d={MOUTH_PATHS.sad} stroke={ink} strokeWidth={2.8} fill="none" strokeLinecap="round" animatedProps={mouthSadProps} />
             <AnimatedPath d={MOUTH_PATHS.happy} stroke={ink} strokeWidth={2.8} fill="none" strokeLinecap="round" animatedProps={mouthHappyProps} />

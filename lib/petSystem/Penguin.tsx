@@ -59,14 +59,19 @@ export const Penguin = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; siz
             <Path d="M98 156 Q89 154 85 163 Q83 170 94 170 Q103 170 103 163 Q102 158 98 156 Z" fill={beakColor} />
 
             {/* eyes — small, set against the black head, so they need
-                their own light backing to stay readable */}
+                their own light backing to stay readable. No blush on this
+                one — the head is solid black right down to the beak, so
+                pink wouldn't be visible anywhere near the face; the
+                catchlight is the personality cue that actually works here. */}
             <AnimatedG animatedProps={eyeAnimatedPropsL}>
               <Circle cx={62} cy={52} r={5} fill="#F5F5F0" />
               <Circle cx={62} cy={53} r={2.8} fill={ink} />
+              <Circle cx={60.5} cy={51.5} r={1} fill="#FFFFFF" />
             </AnimatedG>
             <AnimatedG animatedProps={eyeAnimatedPropsR}>
               <Circle cx={98} cy={52} r={5} fill="#F5F5F0" />
               <Circle cx={98} cy={53} r={2.8} fill={ink} />
+              <Circle cx={96.5} cy={51.5} r={1} fill="#FFFFFF" />
             </AnimatedG>
 
             {/* beak — small and pointed, carries all expression; no

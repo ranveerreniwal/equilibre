@@ -94,6 +94,10 @@ export const Dog = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: 
               <Circle cx={97.5} cy={59.5} r={1.8} fill="#FFFFFF" />
             </AnimatedG>
 
+            {/* blush — on the muzzle, beside the nose */}
+            <Ellipse cx={64} cy={86} rx={6} ry={4} fill="#F2A9BC" opacity={0.5} />
+            <Ellipse cx={96} cy={86} rx={6} ry={4} fill="#F2A9BC" opacity={0.5} />
+
             {/* nose — bigger and more prominent than the fox's */}
             <Ellipse cx={80} cy={104} rx={6} ry={4.5} fill={ink} />
 

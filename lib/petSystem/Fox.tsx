@@ -493,13 +493,23 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
                   face. */}
               <Path d="M64 80 Q80 75 96 80 Q94 92 87 100 Q80 106 80 106 Q80 106 73 100 Q66 92 64 80 Z" fill={patch} />
 
-              {/* eyes (native-driver blink via scale, not ry) */}
+              {/* eyes (native-driver blink via scale, not ry). A catchlight
+                  is the one thing missing for personality — a flat solid
+                  pupil reads as dead no matter how good the rest of the
+                  face is. */}
               <AnimatedG animatedProps={eyeAnimatedPropsL}>
                 <Ellipse cx={62} cy={58} rx={6} ry={7} fill={ink} />
+                <Circle cx={60} cy={56} r={1.3} fill="#FFFFFF" />
               </AnimatedG>
               <AnimatedG animatedProps={eyeAnimatedPropsR}>
                 <Ellipse cx={98} cy={58} rx={6} ry={7} fill={ink} />
+                <Circle cx={96} cy={56} r={1.3} fill="#FFFFFF" />
               </AnimatedG>
+
+              {/* blush — a deeper rose tone rather than bright pink, since
+                  it sits on rust-orange fur, not white/cream */}
+              <Ellipse cx={53} cy={80} rx={7} ry={4} fill="#D6486B" opacity={0.35} />
+              <Ellipse cx={107} cy={80} rx={7} ry={4} fill="#D6486B" opacity={0.35} />
 
               {/* nose — on the muzzle */}
               <Ellipse cx={80} cy={88} rx={5} ry={3.5} fill={ink} />

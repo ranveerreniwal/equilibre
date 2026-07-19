@@ -96,6 +96,10 @@ export const Rabbit = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size
               <Circle cx={95.5} cy={63.5} r={1.9} fill="#FFFFFF" />
             </AnimatedG>
 
+            {/* blush */}
+            <Ellipse cx={54} cy={84} rx={6} ry={4} fill="#F2A9BC" opacity={0.5} />
+            <Ellipse cx={106} cy={84} rx={6} ry={4} fill="#F2A9BC" opacity={0.5} />
+
             {/* nose — small and triangular */}
             <Path d="M76 90 L84 90 L80 96 Z" fill={pink} />
 
