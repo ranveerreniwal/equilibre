@@ -1,13 +1,14 @@
 // ============================================================================
 // app/settings.tsx — profile, theme, weekly PDF, more, logout.
 // ----------------------------------------------------------------------------
-// Dark mode toggle (persisted via ThemeProvider), the weekly reflection PDF
-// export, entry points to the extra screens (Badges, Quotes, Sounds), and sign
-// out. Kept simple and calm.
+// Profile summary, a link to the theme picker (on the You tab — see that
+// screen for why it isn't duplicated here), the weekly reflection PDF
+// export, entry points to the extra screens (Badges, Quotes, Sounds), and
+// sign out. Kept simple and calm.
 // ============================================================================
 
 import React, { useState } from 'react';
-import { ScrollView, View, Switch, StyleSheet, Platform } from 'react-native';
+import { ScrollView, View, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Button, BackButton } from '../lib/ui';
@@ -19,7 +20,7 @@ import { logout, deleteMyAccount } from '../lib/auth';
 import { exportWeeklyPdf } from '../lib/pdf';
 
 export default function Settings() {
-  const { palette, isDark, toggle } = useTheme();
+  const { palette } = useTheme();
   const router = useRouter();
   const { profile } = useProfile();
   const { show, Feedback } = useFeedback();
@@ -88,19 +89,12 @@ export default function Settings() {
         <Text variant="muted" style={{ fontSize: 12, marginTop: 2 }}>{profile?.xp ?? 0} XP · {profile?.streak ?? 0}-day streak</Text>
       </View>
 
-      {/* Dark mode */}
-      <View style={[styles.row, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: '700', color: palette.text }}>Dark mode</Text>
-          <Text variant="muted" style={{ fontSize: 12 }}>High-contrast, easy on the eyes</Text>
-        </View>
-        <Switch
-          value={isDark}
-          onValueChange={toggle}
-          trackColor={{ true: palette.accent, false: palette.border }}
-          thumbColor={Platform.OS === 'android' ? palette.surface : undefined}
-        />
-      </View>
+      {/* Theme (dark mode + purchasable Sunset/Midnight) lives on the You
+          tab, where it can sit next to the reward-shop ownership state that
+          gates Sunset/Midnight — this used to be duplicated here as a
+          simple on/off toggle, which just meant two controls for the same
+          setting in two different places. */}
+      <Button title="Theme" variant="ghost" onPress={() => router.push('/tabs/profile')} />
 
       {/* Weekly PDF */}
       <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>

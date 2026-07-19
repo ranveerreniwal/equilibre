@@ -62,7 +62,7 @@ function levelInfo(xp: number) {
 }
 
 export default function ProfileScreen() {
-  const { palette, isDark, mode, setMode, toggle } = useTheme();
+  const { palette, mode, setMode } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
@@ -163,14 +163,6 @@ export default function ProfileScreen() {
       </View>
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Icon name="moon" size={20} color={colors.roseDeep} />
-          <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Dark mode</Text>
-        </View>
-        <Switch value={isDark} onValueChange={toggle} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
-      </Card>
-
-      <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
           <Icon name="clock-circle" size={20} color={colors.roseDeep} />
           <View style={{ flex: 1 }}>
@@ -181,27 +173,33 @@ export default function ProfileScreen() {
         <Switch value={notifsEnabled} onValueChange={onToggleNotifs} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
       </Card>
 
-      <Card style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {THEME_OPTIONS.map((t) => {
-          const owned = t.rewardKey ? (inventory[t.rewardKey] ?? 0) > 0 : true;
-          const active = mode === t.mode;
-          return (
-            <Pressable
-              key={t.mode}
-              disabled={!owned}
-              onPress={() => setMode(t.mode)}
-              style={{
-                paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
-                backgroundColor: active ? palette.accent : palette.surfaceAlt,
-                opacity: owned ? 1 : 0.4,
-              }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: '700', color: active ? palette.accentInk : palette.accent }}>
-                {t.label}{!owned ? ' 🔒' : ''}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+          <Icon name="moon" size={20} color={colors.roseDeep} />
+          <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Theme</Text>
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {THEME_OPTIONS.map((t) => {
+            const owned = t.rewardKey ? (inventory[t.rewardKey] ?? 0) > 0 : true;
+            const active = mode === t.mode;
+            return (
+              <Pressable
+                key={t.mode}
+                disabled={!owned}
+                onPress={() => setMode(t.mode)}
+                style={{
+                  paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
+                  backgroundColor: active ? palette.accent : palette.surfaceAlt,
+                  opacity: owned ? 1 : 0.4,
+                }}
+              >
+                <Text style={{ fontSize: 12, fontWeight: '700', color: active ? palette.accentInk : palette.accent }}>
+                  {t.label}{!owned ? ' 🔒' : ''}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </Card>
 
       <Card>
