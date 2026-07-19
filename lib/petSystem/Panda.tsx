@@ -108,8 +108,8 @@ export const Panda = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?
                 between (nose bridge), and below (cheek) the patches, which
                 is what actually reads as "panda" rather than "raccoon."
                 Modest rotated ovals, tilted outward, sitting mid-face. */}
-            <Ellipse cx={56} cy={68} rx={15} ry={22} fill={black} transform="rotate(-12 56 68)" />
-            <Ellipse cx={104} cy={68} rx={15} ry={22} fill={black} transform="rotate(12 104 68)" />
+            <Ellipse cx={56} cy={66} rx={15} ry={17} fill={black} transform="rotate(-12 56 66)" />
+            <Ellipse cx={104} cy={66} rx={15} ry={17} fill={black} transform="rotate(12 104 66)" />
 
             {/* eyes — a small cream "window" + pupil, not a full white
                 sclera (which read as a normal eyeball glued onto the patch
