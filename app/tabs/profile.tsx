@@ -276,7 +276,7 @@ export default function ProfileScreen() {
               {owned ? (
                 <Mini style={{ color: colors.good }}>Owned</Mini>
               ) : (
-                <Button title={`🌸 ${a.cost}`} size="sm" loading={busyItem === a.key} onPress={() => buy(a.key, a.cost)} style={{ width: 90 }} />
+                <Button title={`🌸 ${a.cost}`} variant="ghost" size="sm" loading={busyItem === a.key} onPress={() => buy(a.key, a.cost)} style={{ width: 90 }} />
               )}
             </View>
           );
@@ -296,7 +296,7 @@ export default function ProfileScreen() {
               {owned ? (
                 <Mini style={{ color: colors.good }}>Owned</Mini>
               ) : (
-                <Button title={`🌸 ${r.cost}`} size="sm" loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} style={{ width: 90 }} />
+                <Button title={`🌸 ${r.cost}`} variant="ghost" size="sm" loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} style={{ width: 90 }} />
               )}
             </View>
           );
