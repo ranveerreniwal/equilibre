@@ -333,7 +333,7 @@ export function Pill({
       ]}
     >
       {icon && <Icon name={icon} size={13} color={fg} strokeWidth={1.7} />}
-      <RNText style={{ color: fg, fontWeight: '700', fontSize: 12, marginLeft: icon ? 6 : 0 }}>{label}</RNText>
+      <RNText style={{ color: fg, fontFamily: typography.sansBold, fontSize: 12, marginLeft: icon ? 6 : 0 }}>{label}</RNText>
     </Pressable>
   );
 }

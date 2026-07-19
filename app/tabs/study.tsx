@@ -458,7 +458,7 @@ export default function Study() {
         {(mood === 'happy' || __DEV__) && (
           <Button title="Do a trick" variant="ghost" size="sm" onPress={doTrick} style={{ width: 140, marginTop: 10 }} />
         )}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 14, width: '100%' }} contentContainerStyle={{ paddingHorizontal: 4, gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 14, gap: 8 }}>
           {SPECIES_ORDER.map((id) => (
             <Pill
               key={id}
@@ -469,8 +469,8 @@ export default function Study() {
               onPress={() => choosePet(id)}
             />
           ))}
-          <Pill label="✏️ Rename" onPress={renamePet} />
-        </ScrollView>
+        </View>
+        <Button title="✏️ Rename" variant="ghost" size="sm" onPress={renamePet} style={{ marginTop: 10, width: 140 }} />
       </Card>
 
       <Card>
