@@ -12,7 +12,7 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, View, StyleSheet, Linking, Pressable } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, Button, Input, BackButton } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
 import { useFeedback } from '../lib/useFeedback';
 import { saveJournal, listJournal, XP } from '../lib/actions';
 import { apiGet } from '../lib/api';
@@ -123,6 +123,10 @@ export default function Journal() {
           </Text>
         </Card>
       ))}
+
+      {entries.length === 0 && (
+        <Mini style={{ textAlign: 'center', marginTop: 20 }}>Your past entries will show up here — write your first one above.</Mini>
+      )}
     </ScrollView>
   );
 }

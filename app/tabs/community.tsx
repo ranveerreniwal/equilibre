@@ -345,7 +345,11 @@ export default function Community() {
         );
       })}
 
-      {feed.length === 0 && <Mini style={{ textAlign: 'center', marginTop: 20 }}>No posts yet. Be the first to share something kind.</Mini>}
+      {feed.length === 0 ? (
+        <Mini style={{ textAlign: 'center', marginTop: 20 }}>No posts yet. Be the first to share something kind.</Mini>
+      ) : (
+        <Mini style={{ textAlign: 'center', marginTop: 20 }}>You're all caught up. Check back later for more.</Mini>
+      )}
     </ScrollView>
   );
 }

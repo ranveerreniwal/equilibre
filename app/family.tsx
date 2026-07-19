@@ -18,7 +18,9 @@ import { ScrollView, View, StyleSheet, Switch, Pressable, Platform } from 'react
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, Button, Input, BackButton } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
+import { Icon } from '../lib/icons';
+import { colors } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useProfile } from '../lib/useProfile';
@@ -250,11 +252,20 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
 
   if (linkMode === 'independent') {
     return (
-      <Card style={{ marginTop: 12 }}>
-        <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 6 }}>Private account</Text>
-        <Text variant="muted">
+      <Card style={{ marginTop: 12, alignItems: 'center', paddingVertical: 28 }}>
+        <View style={{
+          width: 48, height: 48, borderRadius: 24, backgroundColor: palette.surfaceAlt,
+          alignItems: 'center', justifyContent: 'center', marginBottom: 14,
+        }}>
+          <Icon name="shield" size={22} color={colors.roseDeep} />
+        </View>
+        <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 6, textAlign: 'center' }}>Private account</Text>
+        <Text variant="muted" style={{ textAlign: 'center', lineHeight: 19 }}>
           Your account is completely private. No guardian is linked, and no one can see your data.
         </Text>
+        <Mini style={{ marginTop: 16, textAlign: 'center' }}>
+          That covers your streak, check-ins, journal, and location — none of it is ever shared without a guardian link, and you never have to add one.
+        </Mini>
       </Card>
     );
   }
