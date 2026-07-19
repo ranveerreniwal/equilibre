@@ -325,6 +325,10 @@ export function Pill({
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
+      // paddingVertical:8 alone gives ~32pt visual height -- hitSlop brings
+      // the effective tap target up to the 44pt minimum, same reasoning as
+      // BackButton/CheckItem's checkbox elsewhere in this file.
+      hitSlop={7}
       style={({ pressed }) => [
         styles.pill,
         { backgroundColor: active ? palette.accent : palette.surfaceAlt },
@@ -333,7 +337,16 @@ export function Pill({
       ]}
     >
       {icon && <Icon name={icon} size={13} color={fg} strokeWidth={1.7} />}
-      <RNText style={{ color: fg, fontFamily: typography.sansBold, fontSize: 12, marginLeft: icon ? 6 : 0 }}>{label}</RNText>
+      {/* Pill is fed genuinely unbounded free text in a couple of places
+          (trigger-location names, renamed pet species) -- numberOfLines +
+          maxWidth keep one long label from ballooning the whole row. */}
+      <RNText
+        numberOfLines={1}
+        ellipsizeMode="tail"
+        style={{ color: fg, fontFamily: typography.sansBold, fontSize: 12, marginLeft: icon ? 6 : 0, maxWidth: 220 }}
+      >
+        {label}
+      </RNText>
     </Pressable>
   );
 }
