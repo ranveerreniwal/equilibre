@@ -455,6 +455,6 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 20 },
 });

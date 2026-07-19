@@ -180,21 +180,24 @@ export default function ScreenTimeScreen() {
       <SectionLabel>Your recovery</SectionLabel>
       <Card style={{ alignItems: 'center' }}>
         <Moon daysBelowAverage={reducedUseStreak} size={140} />
+        {/* paddingHorizontal (beyond Card's own inset) keeps long centered
+            lines clear of the persistent crisis-access button fixed at the
+            screen's bottom-right */}
         {reachedTechMilestone ? (
-          <Text style={{ fontSize: 13.5, color: palette.text, textAlign: 'center', marginTop: 10, lineHeight: 19, fontWeight: '600' }}>
+          <Text style={{ fontSize: 13.5, color: palette.text, textAlign: 'center', marginTop: 10, lineHeight: 19, fontWeight: '600', paddingHorizontal: 24 }}>
             {reachedTechMilestone.label}
           </Text>
         ) : rollingAvg == null ? (
-          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19 }}>
+          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19, paddingHorizontal: 24 }}>
             Log a few more days to see your average, then keep today below it.
           </Text>
         ) : (
-          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19 }}>
+          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19, paddingHorizontal: 24 }}>
             Stay below your average today to start your streak.
           </Text>
         )}
         {nextTechMilestone && (
-          <Mini style={{ marginTop: 4, textAlign: 'center' }}>
+          <Mini style={{ marginTop: 4, textAlign: 'center', paddingHorizontal: 24 }}>
             Next: {nextTechMilestone.label} {formatMilestoneEta(nextTechMilestone.days, reducedUseStreak)}
           </Mini>
         )}
@@ -246,7 +249,7 @@ export default function ScreenTimeScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
   catLogo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   lockOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 30, backgroundColor: '#1A0E14' },

@@ -278,17 +278,20 @@ export default function TobaccoScreen() {
       <SectionLabel>Your recovery</SectionLabel>
       <Card style={{ alignItems: 'center' }}>
         <Lungs daysSmokeFree={daysSmokeFreeExact} size={140} />
+        {/* paddingHorizontal (beyond Card's own inset) keeps long centered
+            lines clear of the persistent crisis-access button fixed at the
+            screen's bottom-right */}
         {reachedMilestone ? (
-          <Text style={{ fontSize: 13.5, color: palette.text, textAlign: 'center', marginTop: 10, lineHeight: 19, fontWeight: '600' }}>
+          <Text style={{ fontSize: 13.5, color: palette.text, textAlign: 'center', marginTop: 10, lineHeight: 19, fontWeight: '600', paddingHorizontal: 24 }}>
             {reachedMilestone.label}
           </Text>
         ) : (
-          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19 }}>
+          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19, paddingHorizontal: 24 }}>
             Your recovery starts the moment you quit.
           </Text>
         )}
         {nextRecoveryMilestone && (
-          <Mini style={{ marginTop: 4, textAlign: 'center' }}>
+          <Mini style={{ marginTop: 4, textAlign: 'center', paddingHorizontal: 24 }}>
             Next: {nextRecoveryMilestone.label} {formatMilestoneEta(nextRecoveryMilestone.days, daysSmokeFreeExact)}
           </Mini>
         )}
@@ -343,7 +346,7 @@ export default function TobaccoScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
   catLogo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });

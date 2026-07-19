@@ -166,17 +166,20 @@ export default function AlcoholScreen() {
       <SectionLabel>Your recovery</SectionLabel>
       <Card style={{ alignItems: 'center' }}>
         <Liver daysAlcoholFree={alcoholFreeStreak} size={140} />
+        {/* paddingHorizontal (beyond Card's own inset) keeps long centered
+            lines clear of the persistent crisis-access button fixed at the
+            screen's bottom-right */}
         {reachedAlcoholMilestone ? (
-          <Text style={{ fontSize: 13.5, color: palette.text, textAlign: 'center', marginTop: 10, lineHeight: 19, fontWeight: '600' }}>
+          <Text style={{ fontSize: 13.5, color: palette.text, textAlign: 'center', marginTop: 10, lineHeight: 19, fontWeight: '600', paddingHorizontal: 24 }}>
             {reachedAlcoholMilestone.label}
           </Text>
         ) : (
-          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19 }}>
+          <Text style={{ fontSize: 13.5, color: palette.textMuted, textAlign: 'center', marginTop: 10, lineHeight: 19, paddingHorizontal: 24 }}>
             Log a drink-free day to start your recovery streak.
           </Text>
         )}
         {nextAlcoholMilestone && (
-          <Mini style={{ marginTop: 4, textAlign: 'center' }}>
+          <Mini style={{ marginTop: 4, textAlign: 'center', paddingHorizontal: 24 }}>
             Next: {nextAlcoholMilestone.label} {formatMilestoneEta(nextAlcoholMilestone.days, alcoholFreeStreak)}
           </Mini>
         )}
@@ -246,7 +249,7 @@ export default function AlcoholScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
   catLogo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });

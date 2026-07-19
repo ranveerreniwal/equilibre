@@ -21,6 +21,7 @@
 
 import React, { useState } from 'react';
 import { View, Pressable, Modal, Linking, StyleSheet } from 'react-native';
+import { useSegments } from 'expo-router';
 import { useTheme } from './ThemeProvider';
 import { Text, Button } from './ui';
 import { Icon } from './icons';
@@ -29,6 +30,14 @@ import { HELPLINES, GLOBAL_HELPLINE_DIRECTORY } from './crisis';
 export function CrisisAccess() {
   const { palette } = useTheme();
   const [open, setOpen] = useState(false);
+  // Design audit fix: a fixed bottom:100 (chosen to clear the tab bar) sat
+  // needlessly high on every pushed/detail screen, which has no tab bar to
+  // clear — that's why it kept landing on top of real content (a card's
+  // trailing line, a stat row) on screens like Settings/Tobacco. Only the
+  // 5 tab-root screens actually need the tab-bar clearance; every other
+  // screen can sit much closer to the true bottom edge.
+  const segments = useSegments();
+  const onTabs = segments[0] === 'tabs';
 
   function callHelpline(contact: string) {
     const digits = contact.replace(/\D/g, '');
@@ -45,7 +54,10 @@ export function CrisisAccess() {
       <Pressable
         onPress={() => setOpen(true)}
         hitSlop={10}
-        style={[styles.fab, { backgroundColor: palette.surface, borderColor: palette.border }]}
+        style={[
+          styles.fab,
+          { backgroundColor: palette.surface, borderColor: palette.border, bottom: onTabs ? 100 : 28 },
+        ]}
       >
         <Icon name="lifering" size={20} color={palette.textMuted} />
       </Pressable>
@@ -94,7 +106,6 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: 18,
-    bottom: 100,
     width: 46,
     height: 46,
     borderRadius: 23,

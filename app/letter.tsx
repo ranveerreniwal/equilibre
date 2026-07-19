@@ -253,7 +253,7 @@ export default function LetterScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
   sealedWrap: { borderRadius: 10, overflow: 'hidden' },
   sealedVeil: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,

@@ -46,7 +46,10 @@ export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
   const todayStr = dayKey(new Date());
 
   return (
-    <View>
+    // paddingRight clears the persistent crisis-access button fixed at the
+    // screen's bottom-right — without it, the last (Saturday) column of any
+    // 5-row month sits directly under the icon.
+    <View style={{ paddingRight: 44 }}>
       <Text style={{ fontFamily: typography.sansSemiBold, fontSize: 13, fontWeight: '700', color: palette.text, marginBottom: 10 }}>
         {monthLabel}
       </Text>

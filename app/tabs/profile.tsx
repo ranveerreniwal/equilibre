@@ -247,7 +247,10 @@ export default function ProfileScreen() {
           premium feature is free for now. app/premium.tsx and PREMIUM_KEY
           are untouched, so this can come back by re-adding this banner. */}
 
-      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+      {/* paddingRight clears the persistent crisis-access button fixed at
+          the screen's bottom-right, which otherwise sits on top of the
+          rightmost stat's value */}
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14, paddingRight: 44 }}>
         <StatBox label="Streak" value={profile?.streak ?? 0} sub="days" />
         <StatBox label="Check-ins" value={checkinCount} sub="total" />
         <StatBox label="Badges" value={badgeCount} sub={`of ${BADGES.length}`} />
@@ -316,6 +319,6 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
 });

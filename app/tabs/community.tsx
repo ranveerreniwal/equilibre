@@ -351,6 +351,6 @@ export default function Community() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
   banBanner: { borderRadius: 12, padding: 14, marginBottom: 12 },
 });

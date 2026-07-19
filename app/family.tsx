@@ -336,5 +336,5 @@ function ConsentRow({ label, desc, value, onChange }: {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
 });

@@ -392,7 +392,10 @@ export default function Mind() {
             );
           })}
         </View>
-        <Mini>Gentle looping ambience — plays even while you browse other tabs.</Mini>
+        {/* paddingRight clears the persistent crisis-access button, which
+            sits fixed at the screen's bottom-right on every screen and
+            would otherwise clip this line's last word */}
+        <Mini style={{ paddingRight: 50 }}>Gentle looping ambience — plays even while you browse other tabs.</Mini>
       </Card>
 
       <SectionLabel>Wins jar</SectionLabel>
@@ -467,7 +470,7 @@ export default function Mind() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
   catLogo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });

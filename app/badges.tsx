@@ -189,7 +189,7 @@ export default function Badges() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 40 },
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
   prestigeBanner: { alignItems: 'center', borderRadius: 18, borderWidth: 1.5, padding: 16, marginBottom: 16 },
   seasonalBadge: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: 1.5, padding: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
