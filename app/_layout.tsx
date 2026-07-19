@@ -28,6 +28,7 @@ import { ThemeProvider, useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { scheduleInactivityNudge } from '../lib/notifications';
 import { CrisisAccess } from '../lib/CrisisAccess';
+import { Logo } from '../lib/Logo';
 import type { Session } from '@supabase/supabase-js';
 
 // Lets app/onboarding.tsx tell the Gate directly "focus_areas is saved now"
@@ -109,7 +110,8 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         <Stack screenOptions={{ headerShown: false }} />
         {showOverlay && (
           <View style={[StyleSheet.absoluteFillObject, styles.overlay, { backgroundColor: palette.bg }]}>
-            <ActivityIndicator color={palette.accent} size="large" />
+            <Logo size={56} />
+            <ActivityIndicator color={palette.accent} size="small" style={{ marginTop: 22 }} />
           </View>
         )}
         {canRedirect && !session && !inAuth && <Redirect href="/auth" />}
