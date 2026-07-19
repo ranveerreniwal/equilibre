@@ -285,23 +285,23 @@ export default function Community() {
             </View>
             <Text style={{ fontSize: 13.5, lineHeight: 20, color: palette.text }}>{p.body}</Text>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 }}>
-              <Pressable onPress={() => onToggleLike(p)} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 8 }}>
+              <Pressable onPress={() => onToggleLike(p)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <Icon name="heart" size={14} color={isLiked ? colors.roseDeep : palette.textMuted} filled={isLiked} />
                 <Mini color={isLiked ? colors.roseDeep : undefined}>{likeCount}</Mini>
               </Pressable>
               {!composerDisabled && (
-                <Pressable onPress={() => { setReplyTo(replyTo === p.id ? null : p.id); setReplyBody(''); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Pressable onPress={() => { setReplyTo(replyTo === p.id ? null : p.id); setReplyBody(''); }} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <Icon name="chat" size={14} color={palette.textMuted} />
                   <Mini>Reply</Mini>
                 </Pressable>
               )}
               {profile && p.author_id === profile.id ? (
-                <Pressable onPress={() => confirmDeletePost(p)} style={{ marginLeft: 'auto' }}>
+                <Pressable onPress={() => confirmDeletePost(p)} hitSlop={10} style={{ marginLeft: 'auto' }}>
                   <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Delete</Mini>
                 </Pressable>
               ) : (
-                <Pressable onPress={() => reportPost(p)} style={{ marginLeft: 'auto' }}>
+                <Pressable onPress={() => reportPost(p)} hitSlop={10} style={{ marginLeft: 'auto' }}>
                   <Mini>Report</Mini>
                 </Pressable>
               )}
@@ -316,11 +316,11 @@ export default function Community() {
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                         <Text style={{ fontSize: 11, fontWeight: '700', color: colors.roseDeep, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{ralias.name}</Text>
                         {profile && r.author_id === profile.id ? (
-                          <Pressable onPress={() => confirmDeleteReply(p, r)} style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
+                          <Pressable onPress={() => confirmDeleteReply(p, r)} hitSlop={10} style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
                             <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Delete</Mini>
                           </Pressable>
                         ) : (
-                          <Pressable onPress={() => reportReply(r)} style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
+                          <Pressable onPress={() => reportReply(r)} hitSlop={10} style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
                             <Mini>Report</Mini>
                           </Pressable>
                         )}
