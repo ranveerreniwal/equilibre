@@ -50,6 +50,16 @@ export async function GET(req: Request): Promise<Response> {
     return json({ prompt: fallbackPrompt(), source: 'library' });
   }
 
+  // Daily cap on the Claude call itself (migration 0036) — same pattern as
+  // verification-questions (0031). The library fallback below is free to
+  // compute, so running out of quota just means a rotating prompt instead
+  // of an AI-generated one, not an error.
+  const { data: remaining } = await authed.db.rpc('journal_prompt_generations_remaining_today');
+  if (!remaining || remaining <= 0) {
+    return json({ prompt: fallbackPrompt(), source: 'library' });
+  }
+  await authed.db.rpc('log_journal_prompt_generation');
+
   const ai = await callAnthropic(
     `Yesterday a teenager wrote this private journal entry:\n\n"""${last}"""\n\n` +
       `Write ONE short, warm, non-judgmental follow-up question (max 20 words) ` +

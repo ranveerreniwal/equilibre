@@ -29,19 +29,24 @@ drop policy if exists codes_owner_all on public.guardian_codes;
 
 -- Split from the old single "for all" policy so INSERT can carry the extra
 -- adult-only check without affecting select/update/delete, which only ever
--- needed ownership.
+-- needed ownership. Each drop-then-create so this migration is safe to
+-- re-run regardless of whether it already partially applied.
+drop policy if exists codes_owner_select on public.guardian_codes;
 create policy codes_owner_select on public.guardian_codes
   for select using (guardian_id = auth.uid());
 
+drop policy if exists codes_owner_insert on public.guardian_codes;
 create policy codes_owner_insert on public.guardian_codes
   for insert with check (
     guardian_id = auth.uid()
     and exists (select 1 from public.profiles where id = auth.uid() and account_type = 'adult')
   );
 
+drop policy if exists codes_owner_update on public.guardian_codes;
 create policy codes_owner_update on public.guardian_codes
   for update using (guardian_id = auth.uid()) with check (guardian_id = auth.uid());
 
+drop policy if exists codes_owner_delete on public.guardian_codes;
 create policy codes_owner_delete on public.guardian_codes
   for delete using (guardian_id = auth.uid());
 

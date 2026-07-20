@@ -310,7 +310,8 @@ export async function listFeed(): Promise<ActionResult<PostRow[]>> {
         .from('replies')
         .select('id, post_id, author_id, body, created_at, author:profiles(display_name)')
         .in('post_id', ids)
-        .order('created_at', { ascending: true }),
+        .order('created_at', { ascending: true })
+        .limit(500),
       supabase.rpc('post_like_counts', { p_post_ids: ids }),
       supabase.from('post_likes').select('post_id').in('post_id', ids),
     ]);

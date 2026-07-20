@@ -18,9 +18,19 @@ import { getAuthed, json } from '../../backend/lib/authed';
 import { callAnthropic } from '../../backend/lib/claude';
 import { templateQuestionsFor, isValidQuestionSet, VerificationQuestion } from '../../backend/lib/verificationTemplates';
 
+// Reject absurdly large request bodies before JSON.parse ever runs — a real
+// task description is a sentence, not a novel, so a generous cap here is
+// only useful for burning CPU/memory on an oversized parse.
+const MAX_REQUEST_BYTES = 16 * 1024; // 16KB
+
 export async function POST(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
+
+  const contentLength = Number(req.headers.get('content-length') ?? '0');
+  if (contentLength > MAX_REQUEST_BYTES) {
+    return json({ error: 'Request too large.' }, 413);
+  }
 
   let body: { taskText?: string; subjects?: string[] };
   try {
@@ -29,9 +39,11 @@ export async function POST(req: Request): Promise<Response> {
     return json({ error: 'Invalid request body.' }, 400);
   }
 
-  const taskText = body.taskText?.trim();
+  const taskText = body.taskText?.trim().slice(0, 500);
   if (!taskText) return json({ error: 'taskText is required.' }, 400);
-  const subjects = Array.isArray(body.subjects) ? body.subjects.filter((s) => typeof s === 'string') : undefined;
+  const subjects = Array.isArray(body.subjects)
+    ? body.subjects.filter((s) => typeof s === 'string').slice(0, 20)
+    : undefined;
 
   const fallback = () => templateQuestionsFor(taskText, { subjects });
 

@@ -45,13 +45,17 @@ export async function GET(req: Request): Promise<Response> {
   const weekAgo = weekAgoDate.toISOString();
 
   // Pull the week's shareable-with-self data (RLS: owner-only reads here).
+  // Explicit .limit() on every query as defense-in-depth: nothing rate-
+  // limits creating checkins/wins/journal_entries directly today, so a
+  // flooded table could otherwise make this single request pull thousands
+  // of rows. A real week never approaches these caps.
   const [checkins, wins, journalEntries, profile, challenges, goalReflections] = await Promise.all([
-    authed.db.from('checkins').select('mood, goal, created_at').gte('created_at', weekAgo),
-    authed.db.from('wins').select('text, created_at').gte('created_at', weekAgo),
-    authed.db.from('journal_entries').select('created_at').gte('created_at', weekAgo),
+    authed.db.from('checkins').select('mood, goal, created_at').gte('created_at', weekAgo).limit(500),
+    authed.db.from('wins').select('text, created_at').gte('created_at', weekAgo).limit(500),
+    authed.db.from('journal_entries').select('created_at').gte('created_at', weekAgo).limit(500),
     authed.db.from('profiles').select('display_name, streak, xp').eq('id', authed.userId).single(),
-    authed.db.from('challenges').select('text, reflection').gte('completed_at', weekAgo).not('completed_at', 'is', null),
-    authed.db.from('goal_reflections').select('goal_text, answers, source').gte('created_at', weekAgo),
+    authed.db.from('challenges').select('text, reflection').gte('completed_at', weekAgo).not('completed_at', 'is', null).limit(200),
+    authed.db.from('goal_reflections').select('goal_text, answers, source').gte('created_at', weekAgo).limit(200),
   ]);
 
   const checkinRows = (checkins.data ?? []) as { mood: number; created_at: string }[];
@@ -109,6 +113,24 @@ export async function GET(req: Request): Promise<Response> {
     week_end: now.toISOString(),
   };
 
+  const templateFallback = () =>
+    `Hi ${name},\n\n` +
+    `This week you checked in ${summary.check_ins_this_week} time(s)` +
+    (avgMood ? `, with an average mood around ${avgMood}/10` : '') +
+    `, and kept a ${streak}-day streak going. ` +
+    (winTexts.length ? `You noted wins like "${winTexts[0]}". ` : '') +
+    `However small it felt, showing up counts. Be as kind to yourself next week as you'd be to a friend.`;
+
+  // Daily cap on the Claude call itself (migration 0036) — same pattern as
+  // verification-questions (0031). The template fallback is free to
+  // compute, so running out of quota just means a templated note instead of
+  // an AI-generated one, not an error.
+  const { data: remaining } = await authed.db.rpc('weekly_reflection_generations_remaining_today');
+  if (!remaining || remaining <= 0) {
+    return json({ reflection: templateFallback(), source: 'template', summary });
+  }
+  await authed.db.rpc('log_weekly_reflection_generation');
+
   const ai = await callAnthropic(
     `Here is a teenager's wellness summary for the past week (JSON):\n\n` +
       `${JSON.stringify(summary, null, 2)}\n\n` +
@@ -129,14 +151,7 @@ export async function GET(req: Request): Promise<Response> {
 
   if (!ai.ok) {
     // Graceful fallback: a template note so the PDF still generates.
-    const fallback =
-      `Hi ${name},\n\n` +
-      `This week you checked in ${summary.check_ins_this_week} time(s)` +
-      (avgMood ? `, with an average mood around ${avgMood}/10` : '') +
-      `, and kept a ${streak}-day streak going. ` +
-      (winTexts.length ? `You noted wins like "${winTexts[0]}". ` : '') +
-      `However small it felt, showing up counts. Be as kind to yourself next week as you'd be to a friend.`;
-    return json({ reflection: fallback, source: 'template', summary });
+    return json({ reflection: templateFallback(), source: 'template', summary });
   }
 
   return json({ reflection: ai.text, source: 'ai', summary });

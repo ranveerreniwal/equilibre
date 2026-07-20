@@ -31,17 +31,16 @@ export async function POST(req: Request): Promise<Response> {
     return json({ error: 'Coordinates out of range.' }, 400);
   }
 
-  // Insert as self (RLS: loc_owner_write requires user_id = auth.uid()).
-  const { error } = await authed.db.from('child_locations').insert({
-    user_id: authed.userId,
-    lat: p.lat,
-    lng: p.lng,
-    accuracy_m: p.accuracy ?? null,
+  // record_location() (migration 0038) inserts as self, rate-limits writes,
+  // and prunes to the last 50 points per user, all atomically — the raw
+  // table has no client-facing INSERT policy anymore.
+  const { error } = await authed.db.rpc('record_location', {
+    p_lat: p.lat,
+    p_lng: p.lng,
+    p_accuracy: p.accuracy ?? null,
   });
-  if (error) return json({ error: error.message }, 500);
+  if (error) return json({ error: error.message.replace(/^.*?:\s*/, '') }, 400);
 
-  // Best-effort prune: keep only the last 50 points per user.
-  // (A scheduled job is better for scale, but this keeps the table tidy in dev.)
   return json({ ok: true }, 201);
 }
 

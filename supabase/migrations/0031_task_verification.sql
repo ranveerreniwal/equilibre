@@ -27,7 +27,7 @@
 -- question/answer payload needs no server-side change there at all.
 -- ============================================================================
 
-create table public.verification_question_generations (
+create table if not exists public.verification_question_generations (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references public.profiles(id) on delete cascade,
   created_at timestamptz not null default now()
@@ -59,7 +59,7 @@ as $$
 $$;
 grant execute on function public.log_verification_question_generation() to authenticated;
 
-create table public.goal_reflections (
+create table if not exists public.goal_reflections (
   id         uuid primary key default gen_random_uuid(),
   user_id    uuid not null references public.profiles(id) on delete cascade,
   goal_text  text not null check (length(trim(goal_text)) >= 1),
@@ -69,10 +69,11 @@ create table public.goal_reflections (
 );
 alter table public.goal_reflections enable row level security;
 
+drop policy if exists goal_reflections_owner_select on public.goal_reflections;
 create policy goal_reflections_owner_select on public.goal_reflections
   for select using (user_id = auth.uid());
 
-create index goal_reflections_user_day_idx on public.goal_reflections (user_id, created_at);
+create index if not exists goal_reflections_user_day_idx on public.goal_reflections (user_id, created_at);
 
 -- Insert-only via SECURITY DEFINER, no direct INSERT policy — same
 -- no-raw-write convention as challenges (0015).

@@ -3,11 +3,15 @@
 // ----------------------------------------------------------------------------
 // The spec wants letters "completely inaccessible until 30 days have elapsed."
 // A client-side lock is theatre — anyone can read local storage. The seal is
-// enforced in the DATABASE, not here: future_letters has no SELECT policy at
-// all (migration 0012), so the only way to read a letter — from this route or
-// any other client holding the user's own session — is the my_letters() RPC,
-// which masks body to null in SQL until unlock_at. This route just forwards
-// that result; it isn't what makes the seal real.
+// enforced in the DATABASE, not here, on both ends: future_letters has no
+// SELECT policy at all (migration 0012) — reads only happen through
+// my_letters(), which masks body to null in SQL until unlock_at — and no
+// INSERT policy either (migration 0037) — writes only happen through
+// seal_letter(), which computes unlock_at and validates body length itself,
+// in SQL. This route just forwards those RPC results; it isn't what makes
+// the seal real, and a client bypassing this route entirely (calling
+// Supabase directly with its own session token, same as any other client)
+// gets the exact same enforcement either way.
 //
 //   POST { body, id?, photoPaths? }  -> seal a new letter for 30 days
 //   GET                              -> list letters; locked ones have body: null
@@ -15,22 +19,29 @@
 // Photos are uploaded straight to the private letter-photos bucket by the
 // client BEFORE calling POST (see app/letter.tsx), at
 // {user_id}/{id}/... — id is client-generated so that path can exist before
-// this row does. This route just records which paths belong to the letter;
-// storage RLS (migration 0013) is what actually keeps them unreadable before
-// unlock_at, same division of labor as body/my_letters(). Trusting whatever
-// path strings the client sends is safe: the storage SELECT policy re-checks
-// ownership + unlock_at against future_letters at read time regardless of
-// what's stored here, so a forged path just resolves to nothing.
+// this row does. seal_letter() only persists paths that actually live under
+// the caller's own uid folder; storage RLS (migration 0013) independently
+// re-checks ownership + unlock_at against future_letters at read time
+// regardless, so a forged path just resolves to nothing either way.
 // ============================================================================
 
 import { getAuthed, json } from '../../backend/lib/authed';
 
-const SEAL_DAYS = 30;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Reject absurdly large request bodies before JSON.parse ever runs — a
+// legitimate letter is capped at 5000 chars server-side (seal_letter), so
+// anything past a generous multiple of that is only useful for burning CPU/
+// memory on an unauthenticated-cost parse.
+const MAX_REQUEST_BYTES = 64 * 1024; // 64KB — room for 5000 chars + 5 photo paths + JSON overhead
 
 export async function POST(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
+
+  const contentLength = Number(req.headers.get('content-length') ?? '0');
+  if (contentLength > MAX_REQUEST_BYTES) {
+    return json({ error: 'Request too large.' }, 413);
+  }
 
   let payload: { body?: string; id?: string; photoPaths?: string[] };
   try {
@@ -38,27 +49,17 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     return json({ error: 'Invalid JSON body.' }, 400);
   }
-  const body = (payload.body ?? '').trim();
-  if (!body) return json({ error: 'Letter body is empty.' }, 400);
-  if (body.length > 5000) return json({ error: 'Letter is too long (5000 char max).' }, 400);
   if (payload.id && !UUID_RE.test(payload.id)) return json({ error: 'Invalid letter id.' }, 400);
   const photoPaths = Array.isArray(payload.photoPaths)
     ? payload.photoPaths.filter((p) => typeof p === 'string').slice(0, 5)
     : [];
 
-  const unlockAt = new Date(Date.now() + SEAL_DAYS * 24 * 3600 * 1000).toISOString();
+  const { data, error } = await authed.db
+    .rpc('seal_letter', { p_body: payload.body ?? '', p_photo_paths: photoPaths, p_id: payload.id ?? null })
+    .single<{ id: string; unlock_at: string }>();
 
-  const row: Record<string, unknown> = { user_id: authed.userId, body, unlock_at: unlockAt, photo_paths: photoPaths };
-  if (payload.id) row.id = payload.id;
-
-  // No .select() here: future_letters has no SELECT policy (migration 0012),
-  // and under RLS, INSERT ... RETURNING needs one to return anything — asking
-  // for it back would make a successful insert look like a failure (0 rows
-  // returned -> .single() errors). The client doesn't need the row back.
-  const { error } = await authed.db.from('future_letters').insert(row);
-
-  if (error) return json({ error: error.message }, 500);
-  return json({ ok: true, unlock_at: unlockAt }, 201);
+  if (error) return json({ error: error.message.replace(/^.*?:\s*/, '') }, 400);
+  return json({ ok: true, unlock_at: data!.unlock_at }, 201);
 }
 
 export async function GET(req: Request): Promise<Response> {
