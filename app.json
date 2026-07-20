@@ -4,6 +4,7 @@
     "slug": "equilibre",
     "version": "0.1.0",
     "scheme": "equilibre",
+    "platforms": ["ios", "android", "web"],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",

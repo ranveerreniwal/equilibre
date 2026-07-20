@@ -82,7 +82,7 @@ export default function AdultAuth() {
         )}
         <Input placeholder="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
         {mode !== 'forgot' && (
-          <Input placeholder="Password (min 6 characters)" value={password} onChangeText={setPassword} password />
+          <Input placeholder="Password (6+ chars)" value={password} onChangeText={setPassword} password />
         )}
 
         {mode === 'signup' && (

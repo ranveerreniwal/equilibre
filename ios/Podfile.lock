@@ -1334,7 +1334,7 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - Yoga
-  - RNSVG (15.2.0):
+  - RNSVG (15.15.5):
     - React-Core
   - SocketRocket (0.7.0)
   - Yoga (0.0.0)
@@ -1669,7 +1669,7 @@ SPEC CHECKSUMS:
   ReactCommon: 9f285823dbe955099978d9bff65a7653ca029256
   RNReanimated: def444e044c354f38bb0a5926a8583ba19d944c1
   RNScreens: a2d8a2555b4653d7a19706eb172f855657ac30d7
-  RNSVG: 0e7deccab0678200815104223aadd5ca734dd41d
+  RNSVG: 9ffb83515d2c4e0c11d5ca5f83fd9c016348d6cf
   SocketRocket: abac6f5de4d4d62d24e11868d7a2f427e0ef940d
   Yoga: 950bbfd7e6f04790fdb51149ed51df41f329fcc8
 

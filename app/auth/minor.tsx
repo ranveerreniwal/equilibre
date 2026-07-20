@@ -116,7 +116,7 @@ export default function MinorAuth() {
             <Input placeholder="Name" value={name} onChangeText={setName} autoCapitalize="words" />
             <Input placeholder="Birth year (e.g. 2010)" value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} />
             <Input placeholder="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-            <Input placeholder="Password (min 6 characters)" value={password} onChangeText={setPassword} password />
+            <Input placeholder="Password (6+ chars)" value={password} onChangeText={setPassword} password />
             {mode === 'code' && (
               <Input placeholder="Guardian code (e.g. EQ7X2A)" value={code} onChangeText={(t) => setCode(t.toUpperCase())} autoCapitalize="characters" maxLength={10} />
             )}
