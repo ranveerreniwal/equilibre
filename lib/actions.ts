@@ -272,7 +272,11 @@ export async function getValues(): Promise<string> {
 // updates the streak via a dedicated RPC (defined in migration 0005 below).
 // ----------------------------------------------------------------------------
 async function bumpStreak(): Promise<void> {
-  const { error } = await supabase.rpc('bump_streak');
+  // Same tzOffsetMin convention as /api/weekly-reflection: the server
+  // computes "today" against the client's own calendar day, not its own
+  // (UTC), so a check-in right after local midnight isn't silently treated
+  // as the same day as yesterday's, and the reverse doesn't inflate the gap.
+  const { error } = await supabase.rpc('bump_streak', { p_tz_offset_min: new Date().getTimezoneOffset() });
   if (error) throw new Error(error.message);
 }
 
