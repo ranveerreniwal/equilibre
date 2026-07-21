@@ -14,7 +14,7 @@
 // ============================================================================
 
 import Constants from 'expo-constants';
-import { Platform } from 'react-native';
+import { Platform, NativeModules } from 'react-native';
 import { supabase } from './supabase';
 
 function apiBase(): string {
@@ -23,6 +23,13 @@ function apiBase(): string {
   if (override) return override.replace(/\/$/, '');
   const hostUri = Constants.expoConfig?.hostUri; // e.g. "192.168.1.5:8081"
   if (hostUri) return `http://${hostUri.split(',')[0]}`;
+  // hostUri isn't reliably populated in a bare/dev-client build (unlike
+  // classic managed Expo Go) — fall back to parsing the packager host
+  // straight out of the loaded bundle's own script URL, which RN always
+  // sets, e.g. "http://192.168.1.5:8081/.expo/.virtual-metro-entry.bundle?...".
+  const scriptURL: string | undefined = NativeModules.SourceCode?.scriptURL;
+  const match = scriptURL?.match(/^https?:\/\/([^/]+)/);
+  if (match) return `http://${match[1]}`;
   return '';
 }
 
