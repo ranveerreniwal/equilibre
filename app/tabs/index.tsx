@@ -352,7 +352,7 @@ export default function Home() {
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-            <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 26, color: colors.roseDeep }}>{streak}</Text>
+            <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 26, color: palette.accent }}>{streak}</Text>
             <Mini>day streak</Mini>
           </View>
         </View>

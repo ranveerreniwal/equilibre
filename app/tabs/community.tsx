@@ -252,10 +252,10 @@ export default function Community() {
       ) : (
         <Card variant="tint">
           <Mini style={{ lineHeight: 18 }}>
-            You're posting anonymously as <Text style={{ color: colors.roseDeep, fontWeight: '700' }}>{myAliasName}</Text>. Be kind — everyone here is working on something.
+            You're posting anonymously as <Text style={{ color: palette.accent, fontWeight: '700' }}>{myAliasName}</Text>. Be kind — everyone here is working on something.
           </Mini>
           <Pressable onPress={changeDisplayName} style={{ marginTop: 8 }}>
-            <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Change display name</Mini>
+            <Mini style={{ color: palette.accent, fontWeight: '700' }}>Change display name</Mini>
           </Pressable>
         </Card>
       )}
@@ -295,8 +295,8 @@ export default function Community() {
           <Card>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
-                <Icon name={alias.icon} size={14} color={colors.roseDeep} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.roseDeep, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{alias.name}</Text>
+                <Icon name={alias.icon} size={14} color={palette.accent} />
+                <Text style={{ fontSize: 12, fontWeight: '700', color: palette.accent, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{alias.name}</Text>
               </View>
               <Mini style={{ flexShrink: 0, marginLeft: 8 }}>{relativeTime(p.created_at)}</Mini>
             </View>
@@ -304,8 +304,8 @@ export default function Community() {
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 8 }}>
               <Pressable onPress={() => onToggleLike(p)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <Icon name="heart" size={14} color={isLiked ? colors.roseDeep : palette.textMuted} filled={isLiked} />
-                <Mini color={isLiked ? colors.roseDeep : undefined}>{likeCount}</Mini>
+                <Icon name="heart" size={14} color={isLiked ? palette.accent : palette.textMuted} filled={isLiked} />
+                <Mini color={isLiked ? palette.accent : undefined}>{likeCount}</Mini>
               </Pressable>
               {!composerDisabled && (
                 <Pressable onPress={() => { setReplyTo(replyTo === p.id ? null : p.id); setReplyBody(''); }} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -315,7 +315,7 @@ export default function Community() {
               )}
               {profile && p.author_id === profile.id ? (
                 <Pressable onPress={() => confirmDeletePost(p)} hitSlop={10} style={{ marginLeft: 'auto' }}>
-                  <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Delete</Mini>
+                  <Mini style={{ color: palette.accent, fontWeight: '700' }}>Delete</Mini>
                 </Pressable>
               ) : (
                 <Pressable onPress={() => reportPost(p)} hitSlop={10} style={{ marginLeft: 'auto' }}>
@@ -331,10 +331,10 @@ export default function Community() {
                   return (
                     <View key={r.id} style={{ backgroundColor: colors.blush, borderRadius: 12, padding: 10, marginTop: 6 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: colors.roseDeep, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{ralias.name}</Text>
+                        <Text style={{ fontSize: 11, fontWeight: '700', color: palette.accent, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{ralias.name}</Text>
                         {profile && r.author_id === profile.id ? (
                           <Pressable onPress={() => confirmDeleteReply(p, r)} hitSlop={10} style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
-                            <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>Delete</Mini>
+                            <Mini style={{ color: palette.accent, fontWeight: '700' }}>Delete</Mini>
                           </Pressable>
                         ) : (
                           <Pressable onPress={() => reportReply(r)} hitSlop={10} style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>

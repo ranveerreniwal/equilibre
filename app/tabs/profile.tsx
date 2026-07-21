@@ -194,7 +194,7 @@ export default function ProfileScreen() {
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-          <Icon name="clock-circle" size={20} color={colors.roseDeep} />
+          <Icon name="clock-circle" size={20} color={palette.accent} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Reminders</Text>
             <Mini>Gentle nudges to keep your streak going — never at night</Mini>
@@ -205,7 +205,7 @@ export default function ProfileScreen() {
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-          <Icon name="moon" size={20} color={colors.roseDeep} />
+          <Icon name="moon" size={20} color={palette.accent} />
           <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Theme</Text>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

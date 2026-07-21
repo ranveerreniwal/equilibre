@@ -409,7 +409,7 @@ export default function Mind() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
             {wins.slice(0, 8).map((w) => (
               <View key={w.id} style={{ backgroundColor: colors.blush, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}>
-                <Text style={{ fontSize: 12, color: colors.roseDeep, fontWeight: '600' }}>✓ {w.text}</Text>
+                <Text style={{ fontSize: 12, color: palette.accent, fontWeight: '600' }}>✓ {w.text}</Text>
               </View>
             ))}
           </View>
@@ -436,7 +436,7 @@ export default function Mind() {
       <SectionLabel>Private journal</SectionLabel>
       <Pressable onPress={() => router.push('/journal')}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name="book" size={22} color={colors.roseDeep} />
+          <Icon name="book" size={22} color={palette.accent} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Open your journal</Text>
             <Mini>{journalCount != null ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · ` : ''}Private to you, with a daily prompt</Mini>
@@ -447,7 +447,7 @@ export default function Mind() {
 
       <Pressable onPress={() => router.push('/values')} style={{ marginTop: 10 }}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name="gem" size={22} color={colors.roseDeep} />
+          <Icon name="gem" size={22} color={palette.accent} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>My Values & Why</Text>
             <Mini>What matters to you, and why — we'll bring it back when things get hard</Mini>

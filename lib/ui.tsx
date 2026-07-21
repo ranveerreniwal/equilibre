@@ -208,7 +208,7 @@ export function BigNum({
 }) {
   const { palette } = useTheme();
   return (
-    <RNText style={{ fontFamily: typography.serifSemiBold, fontSize: size, color: color ?? colors.roseDeep }}>
+    <RNText style={{ fontFamily: typography.serifSemiBold, fontSize: size, color: color ?? palette.accent }}>
       {value}
       {unit ? <RNText style={{ fontSize: size * 0.36, color: palette.textMuted, fontWeight: '500' }}> {unit}</RNText> : null}
     </RNText>
@@ -429,10 +429,11 @@ export function BackButton({ onPress }: { onPress: () => void }) {
 // StatBox — one cell of a stat-row (three stats side by side).
 // ----------------------------------------------------------------------------
 export function StatBox({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
+  const { palette } = useTheme();
   return (
     <Card style={{ flex: 1, alignItems: 'center', paddingVertical: 16, paddingHorizontal: 10, marginBottom: 0 }}>
       <Mini>{label}</Mini>
-      <RNText style={{ fontFamily: typography.serifSemiBold, fontSize: 26, color: colors.roseDeep, marginTop: 4 }}>
+      <RNText style={{ fontFamily: typography.serifSemiBold, fontSize: 26, color: palette.accent, marginTop: 4 }}>
         {value}
       </RNText>
       {sub ? <Mini style={{ marginTop: 2 }}>{sub}</Mini> : null}

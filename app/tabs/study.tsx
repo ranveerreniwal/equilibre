@@ -545,14 +545,14 @@ export default function Study() {
               onPress={() => setCardFlipped((f) => !f)}
               style={{
                 minHeight: 130, alignItems: 'center', justifyContent: 'center',
-                backgroundColor: colors.blush, borderRadius: 16, marginVertical: 10, padding: 16,
+                backgroundColor: palette.surfaceAlt, borderRadius: 16, marginVertical: 10, padding: 16,
               }}
             >
-              <Mini color={colors.mauve}>{cardFlipped ? 'Answer' : 'Question'} · {safeCardIdx + 1}/{study.flashcards.length}</Mini>
-              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 19, color: colors.ink, textAlign: 'center', marginTop: 8 }}>
+              <Mini>{cardFlipped ? 'Answer' : 'Question'} · {safeCardIdx + 1}/{study.flashcards.length}</Mini>
+              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 19, color: palette.text, textAlign: 'center', marginTop: 8 }}>
                 {cardFlipped ? currentCard.back : currentCard.front}
               </Text>
-              <Mini color={colors.mauve} style={{ marginTop: 10 }}>Tap to flip</Mini>
+              <Mini style={{ marginTop: 10 }}>Tap to flip</Mini>
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="‹" variant="ghost" size="sm" onPress={() => stepCard(-1)} style={{ width: 44 }} />
