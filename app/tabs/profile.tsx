@@ -25,7 +25,7 @@ import { useFeedback } from '../../lib/useFeedback';
 import { usePrompt } from '../../lib/usePrompt';
 import { useConfirm } from '../../lib/useConfirm';
 import { useProfile } from '../../lib/useProfile';
-import { logout } from '../../lib/auth';
+import { logout, deleteMyAccount } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
 import { BADGES, isEarned } from '../../lib/badges';
 import { loadFullBadgeStats } from '../../lib/badgeStats';
@@ -40,11 +40,12 @@ import { levelProgress } from '../../lib/xp';
 import { setNotifsEnabled, requestNotifPermission, reconcileNotifsEnabled } from '../../lib/notifications';
 import { useLocalState } from '../../lib/localStore';
 
-const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: string; rewardKey?: string }[] = [
+// All four themes are free — no Petals, no unlocking.
+const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: string }[] = [
   { mode: 'light', label: 'Light' },
   { mode: 'dark', label: 'Dark' },
-  { mode: 'sunset', label: 'Sunset', rewardKey: 'theme_sunset' },
-  { mode: 'midnight', label: 'Midnight', rewardKey: 'theme_midnight' },
+  { mode: 'sunset', label: 'Sunset' },
+  { mode: 'midnight', label: 'Midnight' },
 ];
 
 const TONE_OPTIONS: { tone: Tone; label: string; sub: string }[] = [
@@ -73,6 +74,7 @@ export default function ProfileScreen() {
   const [inventory, setInventory] = useState<Record<string, number>>({});
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const [notifsEnabled, setNotifsEnabledState] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [toneState, setToneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
 
   const load = useCallback(async () => {
@@ -135,6 +137,34 @@ export default function ProfileScreen() {
     router.replace('/auth');
   }
 
+  // Two real steps for something this irreversible: an explicit warning,
+  // then typing a confirmation phrase — not just a single tap away.
+  function onDeleteAccount() {
+    confirm(
+      'Delete your account?',
+      'This permanently deletes your account and everything tied to it — journal entries, check-ins, wins, letters, community posts, guardian links, all of it. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Continue', style: 'destructive', onPress: confirmDeletePhrase },
+      ],
+    );
+  }
+
+  function confirmDeletePhrase() {
+    prompt(
+      'Type DELETE to confirm',
+      'This is the last step — your account will be deleted immediately.',
+      async (text) => {
+        if (text?.trim().toUpperCase() !== 'DELETE') return;
+        setDeleting(true);
+        const res = await deleteMyAccount();
+        setDeleting(false);
+        if (!res.ok) return show(res.error, 'error');
+        router.replace('/auth');
+      },
+    );
+  }
+
   function editName() {
     prompt('Edit your name', 'Shown across the app — this is just for you.', async (text) => {
       const next = (text ?? '').trim().slice(0, 24);
@@ -180,21 +210,18 @@ export default function ProfileScreen() {
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {THEME_OPTIONS.map((t) => {
-            const owned = t.rewardKey ? (inventory[t.rewardKey] ?? 0) > 0 : true;
             const active = mode === t.mode;
             return (
               <Pressable
                 key={t.mode}
-                disabled={!owned}
                 onPress={() => setMode(t.mode)}
                 style={{
                   paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
                   backgroundColor: active ? palette.accent : palette.surfaceAlt,
-                  opacity: owned ? 1 : 0.4,
                 }}
               >
                 <Text style={{ fontSize: 12, fontWeight: '700', color: active ? palette.accentInk : palette.accent }}>
-                  {t.label}{!owned ? ' 🔒' : ''}
+                  {t.label}
                 </Text>
               </Pressable>
             );
@@ -312,6 +339,19 @@ export default function ProfileScreen() {
 
       <Button title="Reset app data" variant="ghost" size="sm" onPress={resetAppData} style={{ marginTop: 20 }} />
       <Button title="Sign out" variant="ghost" onPress={onSignOut} style={{ marginTop: 8 }} />
+
+      <SectionLabel style={{ marginTop: 24 }}>Danger zone</SectionLabel>
+      <Button
+        title="Delete my account"
+        variant="ghost"
+        danger
+        onPress={onDeleteAccount}
+        loading={deleting}
+        style={{ marginTop: 10 }}
+      />
+      <Mini style={{ marginTop: 6, textAlign: 'center' }}>
+        Permanently deletes your account and everything tied to it. Cannot be undone.
+      </Mini>
     </ScrollView>
   );
 }
