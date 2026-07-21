@@ -9,7 +9,7 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View, StyleSheet, Linking, Pressable } from 'react-native';
+import { FlatList, View, StyleSheet, Linking, Pressable } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
@@ -59,8 +59,8 @@ export default function Journal() {
     load();
   }
 
-  return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+  const listHeader = (
+    <>
       <Feedback />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
@@ -114,20 +114,28 @@ export default function Journal() {
         />
         <Button title="Save entry" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
       </Card>
+    </>
+  );
 
-      {entries.map((e) => (
-        <Card key={e.id}>
+  return (
+    <FlatList
+      style={{ backgroundColor: palette.bg }}
+      contentContainerStyle={styles.wrap}
+      data={entries}
+      keyExtractor={(e) => e.id}
+      ListHeaderComponent={listHeader}
+      ListEmptyComponent={
+        <Mini style={{ textAlign: 'center', marginTop: 20 }}>Your past entries will show up here — write your first one above.</Mini>
+      }
+      renderItem={({ item: e }) => (
+        <Card>
           <Text style={{ color: palette.text, lineHeight: 20 }} numberOfLines={4}>{e.body}</Text>
           <Text variant="muted" style={{ fontSize: 11, marginTop: 6 }}>
             {new Date(e.created_at).toLocaleDateString()}
           </Text>
         </Card>
-      ))}
-
-      {entries.length === 0 && (
-        <Mini style={{ textAlign: 'center', marginTop: 20 }}>Your past entries will show up here — write your first one above.</Mini>
       )}
-    </ScrollView>
+    />
   );
 }
 

@@ -6,7 +6,7 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, FlatList, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import Svg, { Path, Circle, Rect } from 'react-native-svg';
 import { useTheme } from '../lib/ThemeProvider';
@@ -67,8 +67,8 @@ export default function Wins() {
     load();
   }
 
-  return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+  const listHeader = (
+    <>
       <Feedback />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
@@ -85,17 +85,25 @@ export default function Wins() {
         <Input placeholder="What went well?" value={text} onChangeText={setText} />
         <Button title="Add win" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
       </View>
+    </>
+  );
 
-      {wins.map((w) => (
-        <View key={w.id} style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+  return (
+    <FlatList
+      style={{ backgroundColor: palette.bg }}
+      contentContainerStyle={styles.wrap}
+      data={wins}
+      keyExtractor={(w) => w.id}
+      ListHeaderComponent={listHeader}
+      renderItem={({ item: w }) => (
+        <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
           <Text style={{ color: palette.text }}>✓ {w.text}</Text>
           <Text variant="muted" style={{ fontSize: 11, marginTop: 4 }}>
             {new Date(w.created_at).toLocaleDateString()}
           </Text>
         </View>
-      ))}
-
-    </ScrollView>
+      )}
+    />
   );
 }
 

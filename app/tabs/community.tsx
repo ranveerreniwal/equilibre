@@ -13,7 +13,7 @@
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View, StyleSheet, Pressable } from 'react-native';
+import { FlatList, View, StyleSheet, Pressable } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, Button, Input, Mini } from '../../lib/ui';
@@ -227,8 +227,8 @@ export default function Community() {
     ]);
   }
 
-  return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+  const listHeader = (
+    <>
       <Feedback />
       <Prompt />
       <Confirm />
@@ -269,13 +269,30 @@ export default function Community() {
         style={{ height: 60, textAlignVertical: 'top' }}
       />
       <Button title="Post to community" onPress={post} loading={busy} disabled={composerDisabled} style={{ marginBottom: 6 }} />
+    </>
+  );
 
-      {feed.map((p) => {
+  return (
+    <FlatList
+      style={{ backgroundColor: palette.bg }}
+      contentContainerStyle={styles.wrap}
+      data={feed}
+      keyExtractor={(p) => p.id}
+      ListHeaderComponent={listHeader}
+      ListEmptyComponent={
+        <Mini style={{ textAlign: 'center', marginTop: 20 }}>No posts yet. Be the first to share something kind.</Mini>
+      }
+      ListFooterComponent={
+        feed.length > 0 ? (
+          <Mini style={{ textAlign: 'center', marginTop: 20 }}>You're all caught up. Check back later for more.</Mini>
+        ) : null
+      }
+      renderItem={({ item: p }) => {
         const alias = nameFor(p.author_id);
         const isLiked = p.likedByMe;
         const likeCount = p.likeCount;
         return (
-          <Card key={p.id}>
+          <Card>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
                 <Icon name={alias.icon} size={14} color={colors.roseDeep} />
@@ -343,14 +360,8 @@ export default function Community() {
             )}
           </Card>
         );
-      })}
-
-      {feed.length === 0 ? (
-        <Mini style={{ textAlign: 'center', marginTop: 20 }}>No posts yet. Be the first to share something kind.</Mini>
-      ) : (
-        <Mini style={{ textAlign: 'center', marginTop: 20 }}>You're all caught up. Check back later for more.</Mini>
-      )}
-    </ScrollView>
+      }}
+    />
   );
 }
 
