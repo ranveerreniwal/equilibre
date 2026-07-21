@@ -12,12 +12,12 @@
 // ============================================================================
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View, StyleSheet, Pressable } from 'react-native';
+import { FlatList, ScrollView, View, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
 import { colors, typography } from '../lib/theme';
-import { searchQuotes, quoteOfTheDay, QUOTE_CATEGORIES, Quote } from '../lib/quotes';
+import { searchQuotes, quoteOfTheDay, QUOTE_CATEGORIES } from '../lib/quotes';
 import { useLocalState } from '../lib/localStore';
 import { MIND_KEY, DEFAULT_MIND, MY_AFFIRMATIONS_KEY, DEFAULT_MY_AFFIRMATIONS, MyAffirmation } from '../lib/trackers';
 import { useFeedback } from '../lib/useFeedback';
@@ -66,8 +66,8 @@ export default function Quotes() {
     setMyAffirmations((prev) => prev.filter((a) => a.id !== id));
   }
 
-  return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+  const listHeader = (
+    <>
       <Feedback />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
@@ -144,18 +144,26 @@ export default function Quotes() {
       <Text variant="muted" style={{ fontSize: 12, marginVertical: 10 }}>
         {results.length} result{results.length === 1 ? '' : 's'}
       </Text>
+    </>
+  );
 
-      {results.map((quote: Quote) => (
-        <Card key={quote.id}>
+  return (
+    <FlatList
+      style={{ backgroundColor: palette.bg }}
+      contentContainerStyle={styles.wrap}
+      data={results}
+      keyExtractor={(quote) => quote.id}
+      ListHeaderComponent={listHeader}
+      renderItem={({ item: quote }) => (
+        <Card>
           <Text style={{ color: palette.text, fontFamily: typography.serif, fontStyle: 'italic', fontSize: 15, lineHeight: 21 }}>
             "{quote.text}"
           </Text>
           <Mini style={{ marginTop: 8, color: colors.roseDeep, fontWeight: '700' }}>— {quote.author}</Mini>
           <Button title="Set as today's affirmation" variant="ghost" size="sm" onPress={() => setAsAffirmation(quote.text, quote.author)} style={{ marginTop: 10 }} />
         </Card>
-      ))}
-
-    </ScrollView>
+      )}
+    />
   );
 }
 
