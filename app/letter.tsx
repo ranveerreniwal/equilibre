@@ -12,7 +12,8 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View, Image, Pressable, StyleSheet } from 'react-native';
+import { ScrollView, View, Pressable, StyleSheet } from 'react-native';
+import { Image } from 'expo-image';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../lib/ThemeProvider';
@@ -189,7 +190,7 @@ export default function LetterScreen() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             {pendingPhotos.map((uri) => (
               <View key={uri}>
-                <Image source={{ uri }} style={styles.thumb} />
+                <Image source={{ uri }} style={styles.thumb} transition={150} />
                 <Pressable onPress={() => removePendingPhoto(uri)} style={styles.thumbRemove} hitSlop={8}>
                   <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700', lineHeight: 14 }}>×</Text>
                 </Pressable>
@@ -217,7 +218,7 @@ export default function LetterScreen() {
               {(photoUrls[l.id]?.length ?? 0) > 0 && (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
                   {photoUrls[l.id].map((url) => (
-                    <Image key={url} source={{ uri: url }} style={styles.thumb} />
+                    <Image key={url} source={{ uri: url }} style={styles.thumb} transition={150} cachePolicy="disk" />
                   ))}
                 </View>
               )}
