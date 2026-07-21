@@ -9,7 +9,7 @@
 // not an unreviewed photo.
 // ============================================================================
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, Modal, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
@@ -40,6 +40,12 @@ function fmtClock(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
   const s = totalSeconds % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+// Shown for the one frame while a species' lazy-loaded component resolves
+// (PET_REGISTRY entries are React.lazy — see lib/petSystem/registry.ts).
+function PetFallback({ size }: { size: number }) {
+  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.blushDeep }} />;
 }
 
 // Accepts "1h 30m", "1h30m", "90", "2:15" — matches ORIGINAL.html's
@@ -450,7 +456,9 @@ export default function Study() {
 
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Your study pet</Mini>
-        <PetComponent ref={petRef} mood={mood} size={130} />
+        <Suspense fallback={<PetFallback size={130} />}>
+          <PetComponent ref={petRef} mood={mood} size={130} />
+        </Suspense>
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>{petName}</Text>
         <Mini style={{ marginTop: 2 }}>Level {petLevel} · {MOOD_LABEL[mood]}</Mini>
         {/* Gated to happy in production — __DEV__ bypasses it in dev builds
@@ -652,7 +660,9 @@ export default function Study() {
         <View style={styles.lockOverlay}>
           {confirmingEarly ? (
             <>
-              <PetComponent ref={lockPetRef} mood="sleepy" sad size={110} />
+              <Suspense fallback={<PetFallback size={110} />}>
+                <PetComponent ref={lockPetRef} mood="sleepy" sad size={110} />
+              </Suspense>
               <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 21, color: '#fff', marginTop: 14, textAlign: 'center', maxWidth: 280 }}>
                 Are you sure? You'd disappoint {petName}.
               </Text>

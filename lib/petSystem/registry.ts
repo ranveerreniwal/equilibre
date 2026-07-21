@@ -9,17 +9,9 @@
 // registry, so adding a new animal is just adding one entry here.
 // ============================================================================
 
+import { lazy, ForwardRefExoticComponent, RefAttributes, LazyExoticComponent } from 'react';
 import { PetHandle } from './motion';
-import { Fox } from './Fox';
-import { Panda } from './Panda';
-import { Owl } from './Owl';
-import { Cat } from './Cat';
-import { Dog } from './Dog';
-import { Rabbit } from './Rabbit';
-import { Penguin } from './Penguin';
-import { Frog } from './Frog';
 import { PetMood } from './moodEngine';
-import { ForwardRefExoticComponent, RefAttributes } from 'react';
 
 export type PetComponent = ForwardRefExoticComponent<
   { mood: PetMood; sad?: boolean; size?: number } & RefAttributes<PetHandle>
@@ -41,15 +33,23 @@ export const SPECIES_INFO: Record<SpeciesId, { name: string; emoji: string }> = 
 
 // Only species with a real built component belong here — this is what
 // makes an entry selectable rather than shown-but-locked.
-export const PET_REGISTRY: Partial<Record<SpeciesId, PetComponent>> = {
-  fox: Fox as unknown as PetComponent,
-  panda: Panda as unknown as PetComponent,
-  owl: Owl as unknown as PetComponent,
-  cat: Cat as unknown as PetComponent,
-  dog: Dog as unknown as PetComponent,
-  rabbit: Rabbit as unknown as PetComponent,
-  penguin: Penguin as unknown as PetComponent,
-  frog: Frog as unknown as PetComponent,
+//
+// Each is lazy — every species' component is a full SVG + Reanimated trick
+// engine (1,400+ lines combined across all 8), but only the one active
+// species ever renders at a time. Statically importing all 8 (the previous
+// approach) meant Study paid to parse and evaluate every animal's code just
+// to show the one the user actually picked. React.lazy defers each one
+// until its species is actually selected; callers must wrap <PetComponent>
+// in <Suspense>.
+export const PET_REGISTRY: Partial<Record<SpeciesId, LazyExoticComponent<PetComponent>>> = {
+  fox: lazy(() => import('./Fox').then((m) => ({ default: m.Fox as unknown as PetComponent }))),
+  panda: lazy(() => import('./Panda').then((m) => ({ default: m.Panda as unknown as PetComponent }))),
+  owl: lazy(() => import('./Owl').then((m) => ({ default: m.Owl as unknown as PetComponent }))),
+  cat: lazy(() => import('./Cat').then((m) => ({ default: m.Cat as unknown as PetComponent }))),
+  dog: lazy(() => import('./Dog').then((m) => ({ default: m.Dog as unknown as PetComponent }))),
+  rabbit: lazy(() => import('./Rabbit').then((m) => ({ default: m.Rabbit as unknown as PetComponent }))),
+  penguin: lazy(() => import('./Penguin').then((m) => ({ default: m.Penguin as unknown as PetComponent }))),
+  frog: lazy(() => import('./Frog').then((m) => ({ default: m.Frog as unknown as PetComponent }))),
 };
 
 export function isSpeciesBuilt(id: string): id is SpeciesId {
