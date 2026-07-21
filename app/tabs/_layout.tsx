@@ -22,6 +22,7 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Icon, IconName } from '../../lib/icons';
+import { typography } from '../../lib/theme';
 
 function TabIcon(name: IconName) {
   return ({ color }: { color: string }) => <Icon name={name} size={24} color={color} strokeWidth={1.8} />;
@@ -41,7 +42,7 @@ export default function TabsLayout() {
           borderTopColor: palette.border,
           borderTopWidth: 1,
         },
-        tabBarLabelStyle: { fontSize: 9.5, fontWeight: '700' },
+        tabBarLabelStyle: { fontSize: 9.5, fontWeight: '700', fontFamily: typography.sansBold },
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: TabIcon('home') }} />
