@@ -15,7 +15,7 @@ import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, Input, ErrorText, BackButton } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { Logo } from '../../lib/Logo';
-import { minorCodeSignUp, minorEmailSignUp, isUnder18 } from '../../lib/auth';
+import { minorCodeSignUp, minorEmailSignUp, isUnder18, meetsMinimumAge, MIN_SIGNUP_AGE } from '../../lib/auth';
 
 type Mode = 'choose' | 'code' | 'email';
 
@@ -41,6 +41,7 @@ export default function MinorAuth() {
     const y = parseInt(year, 10);
     if (!y || y < thisYear - 100 || y > thisYear) return 'Enter a valid birth year.';
     if (!isUnder18(y)) return 'This path is for under-18 accounts. Use the 18+ option.';
+    if (!meetsMinimumAge(y)) return `Équilibre isn't available for anyone under ${MIN_SIGNUP_AGE} yet.`;
     if (!agreed) return 'Please agree to the Terms of Service and Privacy Policy to continue.';
     return null;
   }

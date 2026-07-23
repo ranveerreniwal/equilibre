@@ -139,6 +139,9 @@ export async function minorEmailSignUp(
   if (!isUnder18(birthYear)) {
     return { ok: false, error: 'This path is for under-18 accounts.' };
   }
+  if (!meetsMinimumAge(birthYear)) {
+    return { ok: false, error: `Équilibre isn't available for anyone under ${MIN_SIGNUP_AGE} yet.` };
+  }
 
   const { error } = await supabase.auth.signUp({
     email,
@@ -170,6 +173,12 @@ export async function minorCodeSignUp(
 ): Promise<AuthResult> {
   const invalid = validateCredentials(email, password);
   if (invalid) return { ok: false, error: invalid };
+  if (!isUnder18(birthYear)) {
+    return { ok: false, error: 'This path is for under-18 accounts.' };
+  }
+  if (!meetsMinimumAge(birthYear)) {
+    return { ok: false, error: `Équilibre isn't available for anyone under ${MIN_SIGNUP_AGE} yet.` };
+  }
   if (!/^EQ[A-Z0-9]{4,8}$/.test(guardianCode.trim().toUpperCase())) {
     return { ok: false, error: 'That guardian code doesn’t look right.' };
   }
@@ -222,6 +231,16 @@ export async function deleteMyAccount(): Promise<AuthResult> {
 export function isUnder18(birthYear: number): boolean {
   const age = new Date().getFullYear() - birthYear;
   return age < 18;
+}
+
+// COPPA's own standard threshold for requiring verifiable parental consent
+// flows beyond what this app currently implements (a guardian code alone
+// isn't the same as COPPA-verifiable consent). This is a defensible default,
+// not a substitute for confirming the exact policy with legal counsel.
+export const MIN_SIGNUP_AGE = 13;
+export function meetsMinimumAge(birthYear: number): boolean {
+  const age = new Date().getFullYear() - birthYear;
+  return age >= MIN_SIGNUP_AGE;
 }
 
 // Turn raw Supabase/network errors into calm, human messages.
