@@ -20,6 +20,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Modal, View, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { useTheme } from './ThemeProvider';
 import { Text, Button, Input, Pill, Mini } from './ui';
+import { CrisisAccess } from './CrisisAccess';
 import { apiPost } from './api';
 import { VerificationQuestion, ReflectionPayload, VerificationAnswer, templateQuestionsFor } from '../backend/lib/verificationTemplates';
 
@@ -150,6 +151,7 @@ export function useTaskVerification() {
             <Button title="Skip these questions" variant="ghost" size="sm" onPress={skip} style={{ marginTop: 4 }} />
           </View>
         </KeyboardAvoidingView>
+        <CrisisAccess />
       </Modal>
     );
   }, [state, questions, selected, otherText, freeText, canSubmit, cancel, submit, skip]);

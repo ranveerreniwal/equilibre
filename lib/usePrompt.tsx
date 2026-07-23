@@ -17,6 +17,7 @@ import React, { useCallback, useState } from 'react';
 import { Modal, View, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { useTheme } from './ThemeProvider';
 import { Text, Button, Input } from './ui';
+import { CrisisAccess } from './CrisisAccess';
 
 type KeyboardType = 'default' | 'number-pad' | 'phone-pad';
 
@@ -86,6 +87,7 @@ export function usePrompt() {
             </View>
           </View>
         </KeyboardAvoidingView>
+        <CrisisAccess />
       </Modal>
     );
   }, [state, value, cancel, submit]);

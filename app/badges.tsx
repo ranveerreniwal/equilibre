@@ -14,6 +14,7 @@ import { Text, Button, Card, BackButton } from '../lib/ui';
 import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats, SeasonalBadgeDef, currentSeasonalBadge, isEarned } from '../lib/badges';
 import { loadFullBadgeStats } from '../lib/badgeStats';
 import { colors } from '../lib/theme';
+import { CrisisAccess } from '../lib/CrisisAccess';
 
 export default function Badges() {
   const { palette } = useTheme();
@@ -183,6 +184,7 @@ export default function Badges() {
             )}
           </Pressable>
         </Pressable>
+        <CrisisAccess />
       </Modal>
     </ScrollView>
   );

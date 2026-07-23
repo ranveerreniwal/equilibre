@@ -15,6 +15,7 @@ import React, { useCallback, useState } from 'react';
 import { Alert, Modal, View, StyleSheet, Platform } from 'react-native';
 import { useTheme } from './ThemeProvider';
 import { Text, Button } from './ui';
+import { CrisisAccess } from './CrisisAccess';
 
 export interface ConfirmButton {
   text: string;
@@ -90,6 +91,7 @@ export function useConfirm() {
             </View>
           </View>
         </View>
+        <CrisisAccess />
       </Modal>
     );
   }, [state, press, dismiss]);

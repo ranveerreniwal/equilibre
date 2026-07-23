@@ -18,6 +18,7 @@ import { useLocalState, todayKey } from '../lib/localStore';
 import { SCREEN_KEY, DEFAULT_SCREEN } from '../lib/trackers';
 import { currentTimeBand } from '../lib/timeOfDay';
 import { Moon } from '../lib/recovery/Moon';
+import { CrisisAccess } from '../lib/CrisisAccess';
 import { TECHNOLOGY_MILESTONES, currentTechnologyMilestones, currentReducedUseStreak } from '../lib/recovery/technologyTimeline';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -243,6 +244,7 @@ export default function ScreenTimeScreen() {
           </Text>
           <Button title="End focus mode" size="sm" onPress={() => setFocusOpen(false)} style={{ marginTop: 24, maxWidth: 280 }} />
         </View>
+        <CrisisAccess />
       </Modal>
     </ScrollView>
   );

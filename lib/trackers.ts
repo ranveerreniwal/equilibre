@@ -69,6 +69,12 @@ export interface StudyState {
   wheelSubjects: string[];
   flashcards: Flashcard[];
   flashcardsKnownCount: number; // lifetime "Got it" count, second study method's own tally
+  // Deep Focus Lock's real end timestamp (epoch ms), persisted so the lock
+  // survives a force-quit — plain component state meant the lock could be
+  // trivially escaped by just killing and reopening the app. Also used to
+  // compute time remaining from Date.now() rather than a decrementing
+  // setInterval counter, so backgrounding the app doesn't distort duration.
+  lockEndsAt: number | null;
 }
 export const DEFAULT_STUDY: StudyState = {
   goals: [
@@ -87,6 +93,7 @@ export const DEFAULT_STUDY: StudyState = {
     { id: 'fc2', front: '7 × 8', back: '56' },
   ],
   flashcardsKnownCount: 0,
+  lockEndsAt: null,
 };
 
 export const SCREEN_KEY = 'eq_screen_v1';

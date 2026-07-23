@@ -28,6 +28,7 @@ import { SPECIES_ORDER, SPECIES_INFO, PET_REGISTRY, isSpeciesBuilt } from '../..
 import { moodForActivity, MOOD_LABEL } from '../../lib/petSystem/moodEngine';
 import { levelForXp } from '../../lib/xp';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
+import { CrisisAccess } from '../../lib/CrisisAccess';
 
 const POMO_WORK_MIN = 25;
 const POMO_BREAK_MIN = 5;
@@ -249,27 +250,54 @@ export default function Study() {
   const [lockSecondsLeft, setLockSecondsLeft] = useState(30 * 60);
   const lockTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // Resume a lock that was still running when the app was last closed.
+  // Plain component state meant force-quitting during a lock silently
+  // escaped it — no lock, no record, defeating the whole "no exit button"
+  // point for exactly the phone-addicted users it's for. study.lockEndsAt
+  // is a real persisted timestamp, so it survives a full app restart. If
+  // the lock's duration already fully elapsed while the app was closed,
+  // complete it immediately (same reward as finishing normally) instead of
+  // silently discarding it or showing a confusing already-expired timer.
+  useEffect(() => {
+    if (lockOpen || !study.lockEndsAt) return;
+    const remaining = study.lockEndsAt - Date.now();
+    if (remaining <= 0) {
+      setStudy((prev) => ({ ...prev, lockEndsAt: null, focusSessionsCount: prev.focusSessionsCount + 1 }));
+      awardStudyXp('study_deep_focus').then((res) => {
+        show(res.ok ? `Deep Focus complete — +${XP.study_deep_focus} XP` : 'Deep Focus complete', 'success');
+      });
+    } else {
+      setLockSecondsLeft(Math.ceil(remaining / 1000));
+      setLockOpen(true);
+    }
+  }, [study.lockEndsAt]);
+
   useEffect(() => {
     if (lockOpen) {
       lockTickRef.current = setInterval(() => {
-        setLockSecondsLeft((s) => {
-          if (s <= 1) {
-            if (lockTickRef.current) clearInterval(lockTickRef.current);
-            setLockOpen(false);
-            setStudy((prev) => ({ ...prev, focusSessionsCount: prev.focusSessionsCount + 1 }));
-            awardStudyXp('study_deep_focus').then((res) => {
-              show(res.ok ? `Deep Focus complete — +${XP.study_deep_focus} XP` : 'Deep Focus complete', 'success');
-            });
-            return 0;
-          }
-          return s - 1;
-        });
+        // Recomputed from the real end timestamp each tick, not decremented
+        // in place — a setInterval counter pauses while the JS thread is
+        // backgrounded, so a "25 minute" session could run long or short
+        // depending on how long the app sat backgrounded mid-tick.
+        const remaining = study.lockEndsAt ? study.lockEndsAt - Date.now() : 0;
+        if (remaining <= 0) {
+          if (lockTickRef.current) clearInterval(lockTickRef.current);
+          setLockOpen(false);
+          setStudy((prev) => ({ ...prev, lockEndsAt: null, focusSessionsCount: prev.focusSessionsCount + 1 }));
+          awardStudyXp('study_deep_focus').then((res) => {
+            show(res.ok ? `Deep Focus complete — +${XP.study_deep_focus} XP` : 'Deep Focus complete', 'success');
+          });
+        } else {
+          setLockSecondsLeft(Math.ceil(remaining / 1000));
+        }
       }, 1000);
     }
     return () => { if (lockTickRef.current) clearInterval(lockTickRef.current); };
   }, [lockOpen]);
 
   function startDeepFocus() {
+    const endsAt = Date.now() + lockMins * 60000;
+    setStudy((prev) => ({ ...prev, lockEndsAt: endsAt }));
     setLockSecondsLeft(lockMins * 60);
     setConfirmingEarly(false);
     setLockOpen(true);
@@ -297,6 +325,7 @@ export default function Study() {
       setFinishingEarly(false);
       setConfirmingEarly(false);
       setLockOpen(false);
+      setStudy((prev) => ({ ...prev, lockEndsAt: null }));
       show('Unlocked — nice work', 'success');
     }, 750);
   }
@@ -684,6 +713,11 @@ export default function Study() {
             </>
           )}
         </View>
+        {/* RN's Modal renders in its own native layer above everything else,
+            including the app-root-mounted CrisisAccess — without a second
+            instance here, the one safety exception to "no exit button"
+            would be invisible for the whole lock duration. */}
+        <CrisisAccess />
       </Modal>
     </ScrollView>
   );
