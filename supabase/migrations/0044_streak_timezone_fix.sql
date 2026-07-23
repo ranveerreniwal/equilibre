@@ -1,20 +1,8 @@
--- ============================================================================
--- Équilibre — Streak Timezone Fix (Migration 0044)
--- ----------------------------------------------------------------------------
--- bump_streak() decided what day it was using UTC (`now() at time zone 'utc'`)
--- while the client decides "today" using local device time (app/tabs/index.tsx,
--- lib/useProfile.ts both use local midnight). For anyone not at UTC+0, there's
--- a window around midnight where the two disagree: a check-in can silently
--- no-op because the server still thinks it's the same UTC day as
--- last_streak_day, or the next check-in sees an inflated gap and burns a
--- streak freeze (or resets to 1) that shouldn't have been needed.
---
--- Same fix app/api/weekly-reflection+api.ts already uses: take the client's
--- own UTC offset (JS's Date#getTimezoneOffset() convention — UTC = local +
--- offset) and compute day boundaries against THAT instead of the server's
--- own timezone, so "today" means the same calendar day the check-in UI
--- itself is showing.
--- ============================================================================
+-- Equilibre migration 0044: streak timezone fix
+-- bump_streak() decided "today" using UTC while the client decides "today"
+-- using local device time. Around midnight for non-UTC-zero users, these
+-- disagreed. This version takes the client's own timezone offset and
+-- computes day boundaries against that instead.
 
 create or replace function public.bump_streak(p_tz_offset_min integer default 0)
 returns int language plpgsql security definer set search_path = public, pg_temp as $$
@@ -73,10 +61,9 @@ begin
 end;
 $$;
 
--- New signature (int) needs its own grant — the old bump_streak() with no
--- args still exists as a separate overload otherwise, reachable with
--- default 0 (UTC), so drop it explicitly rather than leave two versions.
 drop function if exists public.bump_streak();
 
 revoke execute on function public.bump_streak(integer) from public;
-grant  execute on function public.bump_streak(integer) to authenticated;
+grant execute on function public.bump_streak(integer) to authenticated;
+
+select proname, pg_get_function_identity_arguments(oid) as args from pg_proc where pronamespace = 'public'::regnamespace and proname = 'bump_streak';
