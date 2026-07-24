@@ -32,6 +32,7 @@ export default function MinorAuth() {
   const [code, setCode] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
 
   const thisYear = new Date().getFullYear();
@@ -53,16 +54,20 @@ export default function MinorAuth() {
   // header comment). `busy` stays true on success so the button keeps
   // spinning until the Gate's own redirect actually fires.
   async function submitEmail() {
-    setError('');
+    setError(''); setInfo('');
     const v = validateShared();
     if (v) return setError(v);
     setBusy(true);
     const res = await minorEmailSignUp(email.trim(), password, name.trim(), parseInt(year, 10));
     if (!res.ok) { setBusy(false); setError(res.error); }
+    // If email confirmation is required, no session exists yet — the Gate
+    // will never redirect, so `busy` would otherwise spin forever with no
+    // explanation. Drop back to interactive and tell them what's happening.
+    else if (res.needsEmailConfirmation) { setBusy(false); setInfo('Almost there — check your email to confirm your account, then come back and sign in.'); }
   }
 
   async function submitCode() {
-    setError('');
+    setError(''); setInfo('');
     const v = validateShared();
     if (v) return setError(v);
     setBusy(true);
@@ -70,6 +75,9 @@ export default function MinorAuth() {
       email.trim(), password, name.trim(), parseInt(year, 10), code.trim(),
     );
     if (!res.ok) { setBusy(false); setError(res.error); }
+    // Same email-confirmation gap as submitEmail — the guardian link couldn't
+    // be redeemed yet either, so point them at Family's own retry-code flow.
+    else if (res.needsEmailConfirmation) { setBusy(false); setInfo('Almost there — check your email to confirm your account, then sign in and add your guardian code from the Family screen.'); }
   }
 
   return (
@@ -143,6 +151,7 @@ export default function MinorAuth() {
             </Pressable>
 
             <ErrorText>{error}</ErrorText>
+            {info ? <Text style={{ color: palette.good, fontSize: 13, marginTop: 4 }}>{info}</Text> : null}
 
             <Button
               title={mode === 'code' ? 'Link & create account' : 'Create account'}

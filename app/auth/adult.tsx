@@ -46,6 +46,11 @@ export default function AdultAuth() {
       if (!agreed) { setBusy(false); setError('Please agree to the Terms of Service and Privacy Policy to continue.'); return; }
       const r = await adultSignUp(email.trim(), password, name.trim());
       if (!r.ok) { setBusy(false); setError(r.error); }
+      // If email confirmation is required, no session exists yet — the Gate
+      // will never redirect, so `busy` would otherwise spin forever with no
+      // explanation. Drop back to interactive and tell them what's actually
+      // happening instead.
+      else if (r.needsEmailConfirmation) { setBusy(false); setInfo('Almost there — check your email to confirm your account, then come back and sign in.'); }
     } else {
       const r = await forgotPassword(email.trim());
       setBusy(false);

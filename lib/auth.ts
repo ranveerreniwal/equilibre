@@ -19,7 +19,12 @@ import { supabase } from './supabase';
 import { apiPost } from './api';
 
 export type AuthResult =
-  | { ok: true }
+  // needsEmailConfirmation: the account was created, but Supabase's
+  // email-confirmation setting means no session came back yet — signUp()
+  // resolving without an error does NOT mean the user is signed in. Without
+  // this, the caller (the Gate in app/_layout.tsx) never redirects and the
+  // signup button just spins forever with no explanation.
+  | { ok: true; needsEmailConfirmation?: boolean }
   | { ok: false; error: string };
 
 // Basic but real validation (the "Form Validation Defenses" requirement).
@@ -42,7 +47,7 @@ export async function adultSignUp(
   const invalid = validateCredentials(email, password);
   if (invalid) return { ok: false, error: invalid };
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -53,7 +58,7 @@ export async function adultSignUp(
     },
   });
   if (error) return { ok: false, error: humanize(error.message) };
-  return { ok: true };
+  return { ok: true, needsEmailConfirmation: !data.session };
 }
 
 // ----------------------------------------------------------------------------
@@ -143,7 +148,7 @@ export async function minorEmailSignUp(
     return { ok: false, error: `Équilibre isn't available for anyone under ${MIN_SIGNUP_AGE} yet.` };
   }
 
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -156,7 +161,7 @@ export async function minorEmailSignUp(
     },
   });
   if (error) return { ok: false, error: humanize(error.message) };
-  return { ok: true };
+  return { ok: true, needsEmailConfirmation: !data.session };
 }
 
 // ----------------------------------------------------------------------------
@@ -183,7 +188,7 @@ export async function minorCodeSignUp(
     return { ok: false, error: 'That guardian code doesn’t look right.' };
   }
 
-  const { error: signUpErr } = await supabase.auth.signUp({
+  const { data, error: signUpErr } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -197,13 +202,23 @@ export async function minorCodeSignUp(
   });
   if (signUpErr) return { ok: false, error: humanize(signUpErr.message) };
 
-  // Redeem the code. If email confirmation is on, the session may not exist yet;
-  // in that case we surface a clear message telling them to confirm then link.
+  // If email confirmation is on, there's no live session yet — calling the
+  // RPC now would just fail with a raw "Not authenticated." error, since it
+  // runs as the caller via auth.uid(). Skip it and let the user come back to
+  // link once they've confirmed: the Family screen (ChildView's retryLink)
+  // already has a "paste your guardian code" flow for exactly this case, so
+  // nothing is lost, just deferred.
+  if (!data.session) {
+    return { ok: true, needsEmailConfirmation: true };
+  }
+
   const { error: rpcErr } = await supabase.rpc('redeem_guardian_code', {
     p_code: guardianCode.trim().toUpperCase(),
   });
   if (rpcErr) {
-    // Account exists but link failed — recoverable, not fatal.
+    // Account exists but link failed — recoverable, not fatal. Same cleanup
+    // as humanize() does for other Postgres errors: strip the raw exception
+    // prefix Postgres adds (e.g. "P0001: ") before showing it.
     return { ok: false, error: rpcErr.message.replace(/^.*?:\s*/, '') };
   }
   return { ok: true };
