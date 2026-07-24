@@ -21,7 +21,9 @@ _Last updated: [fill in date of actual review]_
 
 ## 2. Who can use this
 
-You must be able to form a binding agreement to these terms, or have a parent/guardian who agrees on your behalf, to use Équilibre. [Fill in your actual minimum age policy — this needs a real decision, not a guess, especially if you intend to collect data from users under 13 (COPPA, US) or under 16 (GDPR, EU/UK), which trigger extra legal requirements this draft does not attempt to satisfy.]
+You must be at least 13 years old to use Équilibre — the app itself now enforces this at signup. If you are under 18, you need either your own account (which stays private and unlinked) or a parent/guardian who links their account to yours and agrees to these terms on your behalf for the parts that involve them.
+
+[This 13+ floor is a provisional, code-level default aligned with COPPA's own threshold (US) — it is NOT a substitute for confirming your actual minimum-age policy with a lawyer, especially given GDPR's higher 16-and-under threshold (EU/UK) if you have or expect users there. Confirm and update this section once that decision is made.]
 
 If a parent/guardian links their account to yours, they can see whichever of your streak, check-ins, and location you've chosen to share (you control each one separately, and location is off by default), and can set a screen-time goal, bedtime, and whether Deep Focus is required — nothing else. See the Privacy Policy for exactly what is and isn't shared.
 

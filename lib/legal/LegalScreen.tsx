@@ -46,10 +46,21 @@ function renderInline(line: string, keyPrefix: string, textColor: string, linkCo
   return parts;
 }
 
+// A whole-paragraph placeholder still waiting on a real legal/business
+// decision — e.g. "[Fill in — depends on where your company is based...]".
+// Distinguished from inline bracketed asides (there are none currently) by
+// being the ENTIRE trimmed line, so real bracketed text mid-sentence (if any
+// gets added later) doesn't get mis-flagged.
+function isPlaceholderLine(line: string): boolean {
+  const t = line.trim();
+  return t.startsWith('[') && t.endsWith(']');
+}
+
 export function LegalScreen({ title, content }: { title: string; content: string }) {
   const { palette } = useTheme();
   const router = useRouter();
   const lines = content.trim().split('\n');
+  const isDraft = /\(DRAFT\)/i.test(lines[0] ?? '');
 
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
@@ -57,6 +68,18 @@ export function LegalScreen({ title, content }: { title: string; content: string
         <BackButton onPress={() => router.back()} />
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>{title}</Text>
       </View>
+
+      {isDraft && (
+        <View style={{ backgroundColor: palette.surfaceAlt, borderColor: palette.danger, borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 18 }}>
+          <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.danger }}>
+            Not finalized — beta only
+          </Text>
+          <Text style={{ fontSize: 12.5, lineHeight: 18, color: palette.text, marginTop: 4 }}>
+            This document has not been reviewed by a lawyer. Sections highlighted below still need a real
+            decision before this app is used outside of beta testing.
+          </Text>
+        </View>
+      )}
 
       {lines.map((line, idx) => {
         const key = `l${idx}`;
@@ -86,6 +109,15 @@ export function LegalScreen({ title, content }: { title: string; content: string
           );
         }
         if (line.trim() === '') return null;
+        if (isPlaceholderLine(line)) {
+          return (
+            <View key={key} style={{ backgroundColor: palette.surfaceAlt, borderRadius: 10, padding: 10, marginBottom: 12 }}>
+              <Text style={{ fontSize: 13, lineHeight: 19, color: palette.danger, fontStyle: 'italic' }}>
+                ⚠ {line.trim().slice(1, -1)}
+              </Text>
+            </View>
+          );
+        }
         return (
           <Text key={key} style={{ fontSize: 13.5, lineHeight: 21, color: palette.text, marginBottom: 12 }}>
             {renderInline(line, key, palette.text, palette.accent)}
