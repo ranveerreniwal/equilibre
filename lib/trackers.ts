@@ -112,6 +112,16 @@ export interface MindState {
 }
 export const DEFAULT_MIND: MindState = { lastMoodLabel: null, lastMoodAt: null, todaysAffirmation: null, moodCount: 0 };
 
+// Local-only daily snapshot of Home's "Today's balance" %, so the ring can
+// show a trailing comparison ("+4% vs your recent average") instead of just
+// a flat number with nothing to compare it to. Never synced to the server —
+// same local-first fallback pattern as the trackers above, and losing a few
+// days of history here is low-stakes (it just means the comparison line
+// waits for enough data again).
+export const BALANCE_HISTORY_KEY = 'eq_balance_history_v1';
+export interface BalanceHistoryState { days: Record<string, number> } // 'YYYY-MM-DD' -> overallPct
+export const DEFAULT_BALANCE_HISTORY: BalanceHistoryState = { days: {} };
+
 export const PREMIUM_KEY = 'eq_premium_v1';
 export type PremiumPlan = 'free' | 'monthly' | 'yearly';
 export interface PremiumState { plan: PremiumPlan }

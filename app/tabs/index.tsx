@@ -44,6 +44,7 @@ import {
   MIND_KEY, DEFAULT_MIND,
   TONE_KEY, DEFAULT_TONE,
   ONBOARDING_CONTEXT_KEY, DEFAULT_ONBOARDING_CONTEXT,
+  BALANCE_HISTORY_KEY, DEFAULT_BALANCE_HISTORY,
 } from '../../lib/trackers';
 import { scheduleStreakNudge } from '../../lib/notifications';
 import { getInventory } from '../../lib/pet';
@@ -152,6 +153,7 @@ export default function Home() {
   const [mind] = useLocalState(MIND_KEY, DEFAULT_MIND);
   const [toneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
   const [onboardingContext] = useLocalState(ONBOARDING_CONTEXT_KEY, DEFAULT_ONBOARDING_CONTEXT);
+  const [balanceHistory, setBalanceHistory] = useLocalState(BALANCE_HISTORY_KEY, DEFAULT_BALANCE_HISTORY);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
 
@@ -226,6 +228,22 @@ export default function Home() {
   const overallPct = activeProgress.length
     ? Math.round(activeProgress.reduce((a, b) => a + b, 0) / activeProgress.length)
     : 0;
+
+  // Records today's balance into local history, then compares against the
+  // trailing 6 days (today excluded) so the ring means something relative to
+  // this user's own recent pattern, not just a flat number against nothing.
+  // Waits for at least 3 days of history before showing anything, rather
+  // than a misleading comparison from one or two data points.
+  useEffect(() => {
+    if (!activeProgress.length) return;
+    const today = todayKey();
+    setBalanceHistory((prev) => (prev.days[today] === overallPct ? prev : { days: { ...prev.days, [today]: overallPct } }));
+  }, [overallPct, activeProgress.length]);
+  const priorValues = last7Days().slice(0, 6)
+    .map((d) => balanceHistory.days[d])
+    .filter((v): v is number => v != null);
+  const trailingAvg = priorValues.length >= 3 ? Math.round(priorValues.reduce((a, b) => a + b, 0) / priorValues.length) : null;
+  const balanceDelta = trailingAvg != null ? overallPct - trailingAvg : null;
 
   const MIN_DWELL_MS = 2 * 60 * 1000; // 2 minutes — matches ORIGINAL.html
 
@@ -375,6 +393,11 @@ export default function Home() {
         <View style={{ marginVertical: 4 }}>
           <BalanceRing areas={ringAreas} overallPct={overallPct} />
         </View>
+        {balanceDelta != null && (
+          <Mini style={{ color: balanceDelta >= 0 ? colors.good : palette.textMuted, fontWeight: '700', marginBottom: 2 }}>
+            {balanceDelta > 0 ? '+' : ''}{balanceDelta}% vs your recent average
+          </Mini>
+        )}
         <Mini>Tap a focus area to check in</Mini>
       </Card>
 
