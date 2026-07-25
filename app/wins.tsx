@@ -82,7 +82,7 @@ export default function Wins() {
       </View>
 
       <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-        <Input placeholder="What went well?" value={text} onChangeText={setText} />
+        <Input placeholder="What went well?" value={text} onChangeText={setText} maxLength={120} />
         <Button title="Add win" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
       </View>
     </>

@@ -53,6 +53,7 @@ export default function Values() {
           value={body}
           onChangeText={setBody}
           multiline
+          maxLength={2000}
           style={{ height: 160, textAlignVertical: 'top' }}
           editable={loaded}
         />

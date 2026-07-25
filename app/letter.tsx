@@ -184,6 +184,7 @@ export default function LetterScreen() {
           value={body}
           onChangeText={setBody}
           multiline
+          maxLength={5000}
           style={{ height: 140, textAlignVertical: 'top' }}
         />
         {pendingPhotos.length > 0 && (

@@ -110,6 +110,7 @@ export default function Journal() {
           value={body}
           onChangeText={onChange}
           multiline
+          maxLength={5000}
           style={{ height: 140, textAlignVertical: 'top' }}
         />
         <Button title="Save entry" onPress={submit} loading={busy} style={{ marginTop: 8 }} />

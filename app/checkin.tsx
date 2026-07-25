@@ -101,6 +101,7 @@ export default function Checkin() {
           value={reflection}
           onChangeText={setReflection}
           multiline
+          maxLength={300}
           style={{ height: 70, textAlignVertical: 'top' }}
         />
       </Card>
