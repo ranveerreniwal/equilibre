@@ -589,6 +589,18 @@ export async function deletePendingChallenge(id: string): Promise<ActionResult> 
   return { ok: true, data: undefined };
 }
 
+// Personal Records — the "your own best," non-fixed counterpart to the fixed
+// Awards badges above (migration 0047). Computed fresh from check-in history
+// on every call rather than a stored high-water mark, so it can't drift out
+// of sync with the real data.
+export interface PersonalRecords { longestStreakEver: number; bestMonthCheckins: number }
+export async function getPersonalRecords(): Promise<PersonalRecords> {
+  const { data, error } = await supabase.rpc('personal_records').maybeSingle();
+  const row = data as { longest_streak_ever: number; best_month_checkins: number } | null;
+  if (error || !row) return { longestStreakEver: 0, bestMonthCheckins: 0 };
+  return { longestStreakEver: row.longest_streak_ever ?? 0, bestMonthCheckins: row.best_month_checkins ?? 0 };
+}
+
 // ----------------------------------------------------------------------------
 // Aggregate stats for the badges screen. Uses head:true count queries so we
 // fetch counts, not rows. XP/streak come from the profile.

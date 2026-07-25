@@ -10,9 +10,10 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View, Pressable, Modal, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, Card, BackButton } from '../lib/ui';
+import { Text, Button, Card, BackButton, Mini } from '../lib/ui';
 import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats, SeasonalBadgeDef, currentSeasonalBadge, isEarned } from '../lib/badges';
 import { loadFullBadgeStats } from '../lib/badgeStats';
+import { getPersonalRecords, PersonalRecords } from '../lib/actions';
 import { colors } from '../lib/theme';
 import { CrisisAccess } from '../lib/CrisisAccess';
 
@@ -21,11 +22,13 @@ export default function Badges() {
   const router = useRouter();
   const [filter, setFilter] = useState<Focus | 'all'>('all');
   const [stats, setStats] = useState<BadgeStats | null>(null);
+  const [records, setRecords] = useState<PersonalRecords | null>(null);
   const [detail, setDetail] = useState<BadgeDef | SeasonalBadgeDef | null>(null);
   const seasonal = useMemo(() => currentSeasonalBadge(), []);
 
   const load = useCallback(async () => {
     setStats(await loadFullBadgeStats());
+    setRecords(await getPersonalRecords());
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -67,6 +70,28 @@ export default function Badges() {
         </View>
       )}
 
+      {/* Personal records — your own bests, distinct from the fixed badges
+          below (same milestone for everyone). Always visible, never earned
+          or locked, since there's nothing to "unlock" about your own past. */}
+      <Text variant="muted" style={{ marginBottom: 8 }}>Personal records</Text>
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 20 }}>
+        <Card style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ fontSize: 22 }}>🔥</Text>
+          <Text style={{ fontWeight: '800', fontSize: 22, color: palette.text, marginTop: 4 }}>
+            {records ? records.longestStreakEver : '—'}
+          </Text>
+          <Mini style={{ textAlign: 'center', marginTop: 2 }}>Longest streak ever</Mini>
+        </Card>
+        <Card style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ fontSize: 22 }}>🗓️</Text>
+          <Text style={{ fontWeight: '800', fontSize: 22, color: palette.text, marginTop: 4 }}>
+            {records ? records.bestMonthCheckins : '—'}
+          </Text>
+          <Mini style={{ textAlign: 'center', marginTop: 2 }}>Best month, check-ins</Mini>
+        </Card>
+      </View>
+
+      <Text variant="muted" style={{ marginBottom: 8 }}>Awards</Text>
       {/* Focus filter chips */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
