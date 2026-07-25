@@ -77,8 +77,19 @@ export default function Study() {
   const species = isSpeciesBuilt(study.petSpecies) ? study.petSpecies : 'fox';
   const PetComponent = PET_REGISTRY[species]!;
   const petName = study.petNames[species] || SPECIES_INFO[species].name;
+  // Set while a trick animation is playing — swapping species mid-trick
+  // unmounts the old lazy-loaded species component mid-transform (the
+  // engine's pending settle/resumeIdleLoops callback then resolves against
+  // an unmounted instance instead of a clean cut). None of the 8 species'
+  // tricks expose a completion callback up to this screen, so rather than
+  // threading one through 8 files for an edge case, this just disables the
+  // picker for a fixed window generously longer than any trick's longest
+  // animation chain (backflip's is the longest at ~1.1s including its
+  // settle spring) — a slightly-too-long disable window costs nothing; a
+  // too-short one wouldn't actually close the race.
+  const [trickPlaying, setTrickPlaying] = useState(false);
   function choosePet(id: string) {
-    if (!isSpeciesBuilt(id)) return;
+    if (!isSpeciesBuilt(id) || trickPlaying) return;
     setStudy((prev) => ({ ...prev, petSpecies: id }));
   }
   function renamePet() {
@@ -86,7 +97,7 @@ export default function Study() {
       'Rename your pet',
       `Give ${petName} a new name.`,
       (text) => {
-        if (!text?.trim()) return;
+        if (!text?.trim()) return show('Name can\'t be empty', 'error');
         setStudy((prev) => ({ ...prev, petNames: { ...prev.petNames, [species]: text.trim().slice(0, 20) } }));
       },
       'plain-text',
@@ -104,6 +115,8 @@ export default function Study() {
     const trick = choices[Math.floor(Math.random() * choices.length)];
     lastTrickRef.current = trick;
     petRef.current?.playTrick(trick);
+    setTrickPlaying(true);
+    setTimeout(() => setTrickPlaying(false), 1400);
   }
 
   // ---- study method 1: Pomodoro timer — FIXED 25min work / 5min break x 3
@@ -502,7 +515,7 @@ export default function Study() {
               label={`${SPECIES_INFO[id].emoji} ${study.petNames[id] || SPECIES_INFO[id].name}${isSpeciesBuilt(id) ? '' : ' (soon)'}`}
               active={id === species}
               locked={!isSpeciesBuilt(id)}
-              disabled={!isSpeciesBuilt(id)}
+              disabled={!isSpeciesBuilt(id) || trickPlaying}
               onPress={() => choosePet(id)}
             />
           ))}
