@@ -45,6 +45,7 @@ import {
   ONBOARDING_CONTEXT_KEY, DEFAULT_ONBOARDING_CONTEXT,
 } from '../../lib/trackers';
 import { scheduleStreakNudge } from '../../lib/notifications';
+import { getInventory } from '../../lib/pet';
 import { toneText } from '../../lib/tone';
 import { useTaskVerification } from '../../lib/useTaskVerification';
 
@@ -152,6 +153,13 @@ export default function Home() {
   const [onboardingContext] = useLocalState(ONBOARDING_CONTEXT_KEY, DEFAULT_ONBOARDING_CONTEXT);
 
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
+
+  // Shown as a small chip next to the streak badge so a bought freeze isn't
+  // invisible until the day it's actually consumed.
+  const [freezesOwned, setFreezesOwned] = useState(0);
+  useFocusEffect(useCallback(() => {
+    getInventory().then((inv) => setFreezesOwned(inv['streak_freeze'] ?? 0));
+  }, []));
 
   // No 'friend' placeholder — better to briefly show "Bonjour." than to
   // flash a name that's about to be replaced by the real one.
@@ -335,6 +343,12 @@ export default function Home() {
             <Icon name="flame" size={16} color={colors.roseDeep} strokeWidth={1.9} />
             <Text style={{ fontWeight: '700', fontSize: 14, color: colors.roseDeep }}>{streak}</Text>
           </Pressable>
+          {freezesOwned > 0 && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: palette.surfaceAlt, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 }}>
+              <Text style={{ fontSize: 13 }}>🧊</Text>
+              <Text style={{ fontWeight: '700', fontSize: 13, color: palette.textMuted }}>{freezesOwned}</Text>
+            </View>
+          )}
           <Avatar initial={name ? name.charAt(0).toUpperCase() : ''} onPress={() => router.push('/tabs/profile')} />
         </View>
       </View>

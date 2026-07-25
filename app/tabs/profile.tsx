@@ -30,7 +30,7 @@ import { supabase } from '../../lib/supabase';
 import { BADGES, isEarned } from '../../lib/badges';
 import { loadFullBadgeStats } from '../../lib/badgeStats';
 import { ACCESSORIES, getInventory, purchase } from '../../lib/pet';
-import { REWARDS } from '../../lib/rewards';
+import { REWARDS, isStackableReward } from '../../lib/rewards';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
@@ -310,14 +310,24 @@ export default function ProfileScreen() {
       <SectionLabel>Rewards shop</SectionLabel>
       <Card>
         {REWARDS.map((r) => {
-          const owned = (inventory[r.key] ?? 0) > 0;
+          const qty = inventory[r.key] ?? 0;
+          const owned = qty > 0;
+          const stackable = isStackableReward(r.kind);
           return (
             <View key={r.key} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: palette.border }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, marginRight: 10 }}>
                 <Text style={{ fontSize: 22 }}>{r.glyph}</Text>
-                <Text style={{ fontWeight: '600', fontSize: 13.5, color: palette.text }}>{r.label}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontWeight: '600', fontSize: 13.5, color: palette.text }}>{r.label}</Text>
+                  {!!r.sub && <Mini style={{ marginTop: 1 }}>{r.sub}</Mini>}
+                </View>
               </View>
-              {owned ? (
+              {stackable ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  {owned && <Mini style={{ color: colors.good }}>×{qty}</Mini>}
+                  <Button title={`🌸 ${r.cost}`} variant="ghost" size="sm" loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} style={{ width: 90 }} />
+                </View>
+              ) : owned ? (
                 <Mini style={{ color: colors.good }}>Owned</Mini>
               ) : (
                 <Button title={`🌸 ${r.cost}`} variant="ghost" size="sm" loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} style={{ width: 90 }} />
