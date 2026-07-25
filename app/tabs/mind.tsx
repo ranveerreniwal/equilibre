@@ -207,7 +207,14 @@ export default function Mind() {
         return;
       }
       if (sound) { await sound.unloadAsync(); setSound(null); setPlayingKey(null); }
-      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: false });
+      // staysActiveInBackground: true — this screen's own copy ("plays even
+      // while you browse other tabs") promised this; it was previously set
+      // to false here, silently stopping playback on backgrounding contrary
+      // to what was on screen. app/audio.tsx already uses true for these
+      // same tracks, and UIBackgroundModes already declares 'audio' in
+      // Info.plist, so the native capability was already there — this was
+      // just the one JS flag not matching it.
+      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: true });
       const { sound: s } = await Audio.Sound.createAsync({ uri: t.uri }, { shouldPlay: true, isLooping: true, volume: 0.7 });
       setSound(s); setPlayingKey(t.key);
     } catch {
