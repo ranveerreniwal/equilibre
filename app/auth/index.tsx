@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button } from '../../lib/ui';
 import { Logo } from '../../lib/Logo';
+import { AuthBackdrop } from '../../lib/AuthBackdrop';
 
 export default function AgeGate() {
   const { palette } = useTheme();
@@ -20,6 +21,7 @@ export default function AgeGate() {
 
   return (
     <View style={[styles.wrap, { backgroundColor: palette.bg }]}>
+      <AuthBackdrop />
       <View style={styles.inner}>
         <Logo size={56} />
         <Text variant="title" style={{ fontSize: 30, marginTop: 16, textAlign: 'center' }}>

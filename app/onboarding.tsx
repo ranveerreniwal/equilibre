@@ -103,7 +103,8 @@ export default function Onboarding() {
   }
 
   return (
-    <View style={[styles.wrap, { backgroundColor: palette.bg }]}>
+    <View style={[styles.outer, { backgroundColor: palette.bg }]}>
+      <View style={styles.wrap}>
       <Feedback />
       <View style={styles.logoRow}>
         <Logo size={26} />
@@ -279,12 +280,20 @@ export default function Onboarding() {
       ) : (
         <Button title="Enter Équilibre" onPress={finish} loading={saving} />
       )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, padding: 28, paddingTop: 60, paddingBottom: 36 },
+  outer: { flex: 1 },
+  // width/maxWidth/alignSelf: on a phone this fills the screen exactly like
+  // before (520 never binds under ~430pt). On wide web, without this the
+  // whole column — logo, copy, focus-area grid, buttons — stretched across
+  // the full browser width; checked live, this reads as unfinished the same
+  // way the auth screens' missing/present maxWidth did (see AuthBackdrop's
+  // header comment for the reverse case).
+  wrap: { flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center', padding: 28, paddingTop: 60, paddingBottom: 36 },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stepBody: { flex: 1, justifyContent: 'center' },
   dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginVertical: 20 },

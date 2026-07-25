@@ -16,6 +16,7 @@ import { Text, Button, Input, ErrorText, BackButton } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { Logo } from '../../lib/Logo';
 import { minorCodeSignUp, minorEmailSignUp, isUnder18, meetsMinimumAge, MIN_SIGNUP_AGE } from '../../lib/auth';
+import { AuthBackdrop } from '../../lib/AuthBackdrop';
 
 type Mode = 'choose' | 'code' | 'email';
 
@@ -81,92 +82,94 @@ export default function MinorAuth() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: palette.bg }}
-      contentContainerStyle={styles.wrap}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.inner}>
-        <Logo size={48} />
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <AuthBackdrop />
+      <ScrollView
+        contentContainerStyle={styles.wrap}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.inner}>
+          <Logo size={48} />
 
-        {mode === 'choose' && (
-          <>
-            <Text variant="title" style={{ marginTop: 16, marginBottom: 6 }}>Your account</Text>
-            <Text variant="muted" style={{ textAlign: 'center', marginBottom: 24 }}>
-              Choose how you'd like to get started.
-            </Text>
-            <Button title="Create a private account (email)" onPress={() => { setError(''); setMode('email'); }} />
-            <Button title="Use a guardian's code" variant="ghost" onPress={() => { setError(''); setMode('code'); }} />
-            {/* Every other screen in the app uses this same circular icon
-                for "go back" -- this form previously used a full-width
-                text button instead, a different affordance for the exact
-                same action, on one of the very first screens a new user
-                sees. */}
-            <View style={{ marginTop: 12 }}>
-              <BackButton onPress={() => router.back()} />
-            </View>
-            <Text variant="muted" style={{ fontSize: 12, textAlign: 'center', marginTop: 16 }}>
-              A private account is completely isolated — no one is linked to it.
-            </Text>
-          </>
-        )}
-
-        {(mode === 'email' || mode === 'code') && (
-          <>
-            <Text variant="title" style={{ marginTop: 16, marginBottom: 6 }}>
-              {mode === 'code' ? 'Link with a guardian' : 'Private account'}
-            </Text>
-            <Text variant="muted" style={{ textAlign: 'center', marginBottom: 16 }}>
-              {mode === 'code'
-                ? 'Enter the code your guardian generated for you.'
-                : 'This account stays private to you.'}
-            </Text>
-
-            <Input placeholder="Name" value={name} onChangeText={setName} autoCapitalize="words" />
-            <Input placeholder="Birth year (e.g. 2010)" value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} />
-            <Input placeholder="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-            <Input placeholder="Password (6+ chars)" value={password} onChangeText={setPassword} password />
-            {mode === 'code' && (
-              <Input placeholder="Guardian code (e.g. EQ7X2A)" value={code} onChangeText={(t) => setCode(t.toUpperCase())} autoCapitalize="characters" maxLength={10} />
-            )}
-
-            <Pressable
-              onPress={() => setAgreed((a) => !a)}
-              style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14, alignSelf: 'flex-start' }}
-            >
-              <View style={{
-                width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, marginTop: 1,
-                borderColor: agreed ? palette.accent : palette.border,
-                backgroundColor: agreed ? palette.accent : 'transparent',
-                alignItems: 'center', justifyContent: 'center',
-              }}>
-                {agreed && <Icon name="check-sm" size={12} color={palette.accentInk} strokeWidth={2.4} />}
-              </View>
-              <Text style={{ flex: 1, fontSize: 12.5, color: palette.textMuted, lineHeight: 18 }}>
-                I agree to the{' '}
-                <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/terms')}>Terms of Service</Text>
-                {' '}and{' '}
-                <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/privacy')}>Privacy Policy</Text>.
+          {mode === 'choose' && (
+            <>
+              <Text variant="title" style={{ marginTop: 16, marginBottom: 6 }}>Your account</Text>
+              <Text variant="muted" style={{ textAlign: 'center', marginBottom: 24 }}>
+                Choose how you'd like to get started.
               </Text>
-            </Pressable>
+              <Button title="Create a private account (email)" onPress={() => { setError(''); setMode('email'); }} />
+              <Button title="Use a guardian's code" variant="ghost" onPress={() => { setError(''); setMode('code'); }} />
+              {/* Every other screen in the app uses this same circular icon
+                  for "go back" -- this form previously used a full-width
+                  text button instead, a different affordance for the exact
+                  same action, on one of the very first screens a new user
+                  sees. */}
+              <View style={{ marginTop: 12 }}>
+                <BackButton onPress={() => router.back()} />
+              </View>
+              <Text variant="muted" style={{ fontSize: 12, textAlign: 'center', marginTop: 16 }}>
+                A private account is completely isolated — no one is linked to it.
+              </Text>
+            </>
+          )}
 
-            <ErrorText>{error}</ErrorText>
-            {info ? <Text style={{ color: palette.good, fontSize: 13, marginTop: 4 }}>{info}</Text> : null}
+          {(mode === 'email' || mode === 'code') && (
+            <>
+              <Text variant="title" style={{ marginTop: 16, marginBottom: 6 }}>
+                {mode === 'code' ? 'Link with a guardian' : 'Private account'}
+              </Text>
+              <Text variant="muted" style={{ textAlign: 'center', marginBottom: 16 }}>
+                {mode === 'code'
+                  ? 'Enter the code your guardian generated for you.'
+                  : 'This account stays private to you.'}
+              </Text>
 
-            <Button
-              title={mode === 'code' ? 'Link & create account' : 'Create account'}
-              onPress={mode === 'code' ? submitCode : submitEmail}
-              loading={busy}
-              disabled={!agreed}
-              style={{ marginTop: 8 }}
-            />
-            <View style={{ marginTop: 12 }}>
-              <BackButton onPress={() => { setError(''); setMode('choose'); }} />
-            </View>
-          </>
-        )}
-      </View>
-    </ScrollView>
+              <Input placeholder="Name" value={name} onChangeText={setName} autoCapitalize="words" />
+              <Input placeholder="Birth year (e.g. 2010)" value={year} onChangeText={setYear} keyboardType="number-pad" maxLength={4} />
+              <Input placeholder="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+              <Input placeholder="Password (6+ chars)" value={password} onChangeText={setPassword} password />
+              {mode === 'code' && (
+                <Input placeholder="Guardian code (e.g. EQ7X2A)" value={code} onChangeText={(t) => setCode(t.toUpperCase())} autoCapitalize="characters" maxLength={10} />
+              )}
+
+              <Pressable
+                onPress={() => setAgreed((a) => !a)}
+                style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14, alignSelf: 'flex-start' }}
+              >
+                <View style={{
+                  width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, marginTop: 1,
+                  borderColor: agreed ? palette.accent : palette.border,
+                  backgroundColor: agreed ? palette.accent : 'transparent',
+                  alignItems: 'center', justifyContent: 'center',
+                }}>
+                  {agreed && <Icon name="check-sm" size={12} color={palette.accentInk} strokeWidth={2.4} />}
+                </View>
+                <Text style={{ flex: 1, fontSize: 12.5, color: palette.textMuted, lineHeight: 18 }}>
+                  I agree to the{' '}
+                  <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/terms')}>Terms of Service</Text>
+                  {' '}and{' '}
+                  <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/privacy')}>Privacy Policy</Text>.
+                </Text>
+              </Pressable>
+
+              <ErrorText>{error}</ErrorText>
+              {info ? <Text style={{ color: palette.good, fontSize: 13, marginTop: 4 }}>{info}</Text> : null}
+
+              <Button
+                title={mode === 'code' ? 'Link & create account' : 'Create account'}
+                onPress={mode === 'code' ? submitCode : submitEmail}
+                loading={busy}
+                disabled={!agreed}
+                style={{ marginTop: 8 }}
+              />
+              <View style={{ marginTop: 12 }}>
+                <BackButton onPress={() => { setError(''); setMode('choose'); }} />
+              </View>
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 

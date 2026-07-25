@@ -22,6 +22,7 @@ import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button, Input, ErrorText } from '../../lib/ui';
 import { Logo } from '../../lib/Logo';
 import { establishRecoverySession, completePasswordReset } from '../../lib/auth';
+import { AuthBackdrop } from '../../lib/AuthBackdrop';
 
 export default function ResetPasswordScreen() {
   const { palette } = useTheme();
@@ -72,52 +73,54 @@ export default function ResetPasswordScreen() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: palette.bg }}
-      contentContainerStyle={styles.wrap}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.inner}>
-        <Logo size={48} />
-        <Text variant="title" style={{ marginTop: 16, marginBottom: 6 }}>Reset password</Text>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <AuthBackdrop />
+      <ScrollView
+        contentContainerStyle={styles.wrap}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.inner}>
+          <Logo size={48} />
+          <Text variant="title" style={{ marginTop: 16, marginBottom: 6 }}>Reset password</Text>
 
-        {status === 'checking' && (
-          <Text variant="muted" style={{ textAlign: 'center', marginTop: 12 }}>
-            Confirming your reset link…
-          </Text>
-        )}
-
-        {status === 'invalid' && (
-          <>
-            <Text variant="muted" style={{ textAlign: 'center', marginTop: 12, marginBottom: 16 }}>
-              {linkError}
+          {status === 'checking' && (
+            <Text variant="muted" style={{ textAlign: 'center', marginTop: 12 }}>
+              Confirming your reset link…
             </Text>
-            <Button title="Back to sign in" onPress={() => router.replace('/auth/adult')} />
-          </>
-        )}
+          )}
 
-        {status === 'ready' && (
-          <>
-            <Text variant="muted" style={{ textAlign: 'center', marginBottom: 20 }}>
-              Choose a new password for your account.
-            </Text>
-            <Input placeholder="New password (min 6 characters)" value={password} onChangeText={setPassword} password />
-            <Input placeholder="Confirm new password" value={confirm} onChangeText={setConfirm} password />
-            <ErrorText>{error}</ErrorText>
-            <Button title="Set new password" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
-          </>
-        )}
+          {status === 'invalid' && (
+            <>
+              <Text variant="muted" style={{ textAlign: 'center', marginTop: 12, marginBottom: 16 }}>
+                {linkError}
+              </Text>
+              <Button title="Back to sign in" onPress={() => router.replace('/auth/adult')} />
+            </>
+          )}
 
-        {status === 'done' && (
-          <>
-            <Text variant="muted" style={{ textAlign: 'center', marginTop: 12, marginBottom: 16 }}>
-              Password updated. Taking you into the app…
-            </Text>
-            <Button title="Continue" onPress={() => router.replace('/tabs')} />
-          </>
-        )}
-      </View>
-    </ScrollView>
+          {status === 'ready' && (
+            <>
+              <Text variant="muted" style={{ textAlign: 'center', marginBottom: 20 }}>
+                Choose a new password for your account.
+              </Text>
+              <Input placeholder="New password (min 6 characters)" value={password} onChangeText={setPassword} password />
+              <Input placeholder="Confirm new password" value={confirm} onChangeText={setConfirm} password />
+              <ErrorText>{error}</ErrorText>
+              <Button title="Set new password" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
+            </>
+          )}
+
+          {status === 'done' && (
+            <>
+              <Text variant="muted" style={{ textAlign: 'center', marginTop: 12, marginBottom: 16 }}>
+                Password updated. Taking you into the app…
+              </Text>
+              <Button title="Continue" onPress={() => router.replace('/tabs')} />
+            </>
+          )}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
