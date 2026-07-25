@@ -14,7 +14,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button } from '../lib/ui';
+import { Text, Button, BackButton } from '../lib/ui';
 import { Icon, IconName } from '../lib/icons';
 import { Logo } from '../lib/Logo';
 import { colors, typography } from '../lib/theme';
@@ -109,6 +109,19 @@ export default function Onboarding() {
       <View style={styles.logoRow}>
         <Logo size={26} />
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text }}>Équilibre</Text>
+        {/* Every other multi-step flow in the app (including the very next
+            screen a new user hits, app/auth/minor.tsx) has a real way back.
+            Onboarding's 6 steps only ever had forward buttons — the step
+            dots below are decorative, not tappable — so a user who wanted
+            to revisit an earlier answer (e.g. focus areas after answering
+            "why now") was stuck. Step 0 has nothing to go back to (going
+            back would mean undoing the signup that got them here), so this
+            only appears from step 1 on. */}
+        {step > 0 && (
+          <View style={{ marginLeft: 'auto' }}>
+            <BackButton onPress={() => setStep((s) => s - 1)} />
+          </View>
+        )}
       </View>
 
       {step === 0 && (

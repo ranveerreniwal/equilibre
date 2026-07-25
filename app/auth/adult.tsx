@@ -44,6 +44,11 @@ export default function AdultAuth() {
       const r = await login(email.trim(), password);
       if (!r.ok) { setBusy(false); setError(r.error); }
     } else if (mode === 'signup') {
+      // Minor signup already required a name (app/auth/minor.tsx's
+      // validateShared); this screen silently let a blank name fall back to
+      // the email's local part with no feedback that what was typed (or
+      // left blank) was ignored. Same message as minor's, for consistency.
+      if (!name.trim()) { setBusy(false); setError('Please enter a name.'); return; }
       if (!agreed) { setBusy(false); setError('Please agree to the Terms of Service and Privacy Policy to continue.'); return; }
       const r = await adultSignUp(email.trim(), password, name.trim());
       if (!r.ok) { setBusy(false); setError(r.error); }
