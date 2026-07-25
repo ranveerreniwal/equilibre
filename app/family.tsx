@@ -96,7 +96,7 @@ function AdultDashboard() {
   function setScreenGoal(d: Dependent) {
     prompt('Screen-time goal', `Daily goal for ${d.displayName}, in minutes`, async (text) => {
       const mins = parseInt(text ?? '', 10);
-      if (!Number.isFinite(mins) || mins <= 0) return;
+      if (!Number.isFinite(mins) || mins <= 0) return show('Enter a number of minutes greater than 0', 'error');
       const ok = await setParentalSettings(d.linkId, { screen_goal_minutes: mins });
       if (!ok) return show('Could not update', 'error');
       show('Updated', 'success');
