@@ -37,7 +37,7 @@ import {
   TONE_KEY, DEFAULT_TONE, Tone,
 } from '../../lib/trackers';
 import { levelProgress } from '../../lib/xp';
-import { setNotifsEnabled, requestNotifPermission, reconcileNotifsEnabled } from '../../lib/notifications';
+import { setNotifsEnabled, requestNotifPermission, reconcileNotifsEnabled, getNotifPermissionStatus } from '../../lib/notifications';
 import { useLocalState } from '../../lib/localStore';
 
 // All four themes are free — no Petals, no unlocking.
@@ -86,16 +86,40 @@ export default function ProfileScreen() {
   }, []);
   useFocusEffect(useCallback(() => { refresh(); load(); }, [refresh, load]));
 
+  // A contextual explanation before the OS permission dialog — shown only
+  // when the OS hasn't already decided (so re-toggling something already
+  // granted never re-prompts with an explanation nobody needs anymore).
+  // Priming before the system dialog is well-documented to lift opt-in
+  // versus asking cold, since the user isn't deciding blind.
   async function onToggleNotifs(next: boolean) {
-    if (next) {
-      const granted = await requestNotifPermission();
-      if (!granted) {
-        show('Enable notifications for Équilibre in iOS Settings first', 'error');
-        return;
-      }
+    if (!next) {
+      await setNotifsEnabled(false);
+      setNotifsEnabledState(false);
+      return;
     }
-    await setNotifsEnabled(next);
-    setNotifsEnabledState(next);
+    const alreadyDecided = (await getNotifPermissionStatus()) !== 'undetermined';
+    if (alreadyDecided) {
+      await finishEnablingNotifs();
+      return;
+    }
+    confirm(
+      'Turn on reminders?',
+      "You'll get a gentle nudge around 8pm, only on days you haven't checked in yet — never at night. Turn it off anytime.",
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Turn on', onPress: finishEnablingNotifs },
+      ],
+    );
+  }
+
+  async function finishEnablingNotifs() {
+    const granted = await requestNotifPermission();
+    if (!granted) {
+      show('Enable notifications for Équilibre in iOS Settings first', 'error');
+      return;
+    }
+    await setNotifsEnabled(true);
+    setNotifsEnabledState(true);
   }
 
   const name = profile?.displayName ?? 'Friend';
