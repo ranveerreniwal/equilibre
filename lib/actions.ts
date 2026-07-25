@@ -280,6 +280,16 @@ async function bumpStreak(): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+// Distinct from the streak freeze: freeze prevents a break before it happens
+// (if a token is owned); repair recovers a streak that has already broken,
+// free, once, within 48 hours (migration 0046). useProfile's
+// preBreakStreak/streakBrokenAt tell the UI whether this offer is live.
+export async function repairStreak(): Promise<ActionResult<number>> {
+  const { data, error } = await supabase.rpc('repair_streak');
+  if (error) return { ok: false, error: error.message.replace(/^.*?:\s*/, '') };
+  return { ok: true, data: data as number };
+}
+
 // ----------------------------------------------------------------------------
 // Community: posts + threaded replies. Writes are blocked server-side for
 // banned users (RLS), so a rejected insert surfaces as a friendly error.

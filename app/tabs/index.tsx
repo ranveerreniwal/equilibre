@@ -24,6 +24,7 @@ import {
   ChallengeRow, listTodayChallenges, addManualChallenge, generateChallenges,
   challengeGenerationsRemaining, completeChallenge, deletePendingChallenge,
   ensureDailyObservableChallenge, listRecentChallenges, listRecentMoods,
+  repairStreak,
 } from '../../lib/actions';
 import {
   DifficultyTier, computeDifficultyTier, completionRateFromChallenges,
@@ -275,6 +276,21 @@ export default function Home() {
     if (!res.ok) return show(res.error, 'error');
     loadChallenges();
   }
+  const [repairing, setRepairing] = useState(false);
+  const repairWindowMs = 48 * 3600 * 1000;
+  const repairEligible = !!(
+    profile?.preBreakStreak != null && profile.streakBrokenAt
+    && Date.now() - new Date(profile.streakBrokenAt).getTime() < repairWindowMs
+  );
+  async function onRepairStreak() {
+    setRepairing(true);
+    const res = await repairStreak();
+    setRepairing(false);
+    if (!res.ok) return show(res.error, 'error');
+    show(`Streak restored — ${res.data} days`, 'success');
+    refresh();
+  }
+
   function addChallengeManually() {
     prompt(
       'Add a challenge',
@@ -361,6 +377,16 @@ export default function Home() {
         </View>
         <Mini>Tap a focus area to check in</Mini>
       </Card>
+
+      {repairEligible && (
+        <Card variant="tint" style={{ borderColor: palette.accent }}>
+          <Mini style={{ marginBottom: 4 }}>Your streak broke — no pressure</Mini>
+          <Text style={{ color: palette.text, fontSize: 13.5, lineHeight: 19 }}>
+            You can restore your {profile!.preBreakStreak}-day streak for free, but only for a couple more days.
+          </Text>
+          <Button title="Restore my streak" size="sm" loading={repairing} onPress={onRepairStreak} style={{ marginTop: 10 }} />
+        </Card>
+      )}
 
       <SectionLabel>Your streak</SectionLabel>
       <Card>

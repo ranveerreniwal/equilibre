@@ -24,6 +24,8 @@ export interface Profile {
   communityBanned: boolean;
   banReason: string | null;
   focusAreas: string[] | null; // null = onboarding not completed yet
+  preBreakStreak: number | null; // non-null only while a repair offer is live
+  streakBrokenAt: string | null; // ISO timestamp; repair window is 48h from this
 }
 
 export interface ProfileState {
@@ -61,7 +63,7 @@ export function useProfile(): ProfileState {
     // Profile row (RLS: self-read).
     const { data: p, error: pErr } = await supabase
       .from('profiles')
-      .select('id, display_name, account_type, link_mode, xp, petals, streak, community_banned, ban_reason, focus_areas')
+      .select('id, display_name, account_type, link_mode, xp, petals, streak, community_banned, ban_reason, focus_areas, pre_break_streak, streak_broken_at')
       .eq('id', uid)
       .single();
 
@@ -82,6 +84,8 @@ export function useProfile(): ProfileState {
       communityBanned: p.community_banned,
       banReason: p.ban_reason,
       focusAreas: p.focus_areas,
+      preBreakStreak: p.pre_break_streak,
+      streakBrokenAt: p.streak_broken_at,
     });
 
     // Activity for the heatmap: union of check-in + win + journal days over the
