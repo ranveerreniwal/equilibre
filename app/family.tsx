@@ -23,11 +23,12 @@ import { Icon } from '../lib/icons';
 import { colors } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
+import { useConfirm } from '../lib/useConfirm';
 import { useProfile } from '../lib/useProfile';
 import {
   generateCode, listDependents, getChildLocation, Dependent,
   getMyGuardianLink, updateConsent, GuardianLink, setParentalSettings,
-  redeemGuardianCode,
+  redeemGuardianCode, unlinkGuardian,
 } from '../lib/family';
 import { apiPost } from '../lib/api';
 
@@ -64,6 +65,7 @@ function AdultDashboard() {
   const { palette } = useTheme();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
+  const { confirm, Confirm } = useConfirm();
   const [label, setLabel] = useState('');
   const [code, setCode] = useState<string | null>(null);
   const [deps, setDeps] = useState<Dependent[]>([]);
@@ -73,6 +75,28 @@ function AdultDashboard() {
     setDeps(await listDependents());
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  // Same underlying delete as the child's own unlink — either side can end
+  // the relationship (links_child_or_guardian_delete RLS policy). A
+  // guardian removing a dependent stops seeing anything about them going
+  // forward; reconnecting later needs a brand new code.
+  function confirmRemove(d: Dependent) {
+    confirm(
+      `Remove ${d.displayName}?`,
+      'You will no longer be connected, and this cannot be undone — reconnecting later needs a brand new code.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove', style: 'destructive', onPress: async () => {
+            const ok = await unlinkGuardian(d.linkId);
+            if (!ok) return show('Could not remove — try again', 'error');
+            show('Removed', 'success');
+            load();
+          },
+        },
+      ],
+    );
+  }
 
   async function gen() {
     const res = await generateCode(label.trim());
@@ -125,6 +149,7 @@ function AdultDashboard() {
     <>
       <Feedback />
       <Prompt />
+      <Confirm />
       <Text variant="muted" style={{ marginBottom: 16 }}>
         Connect with a young person and see only what they choose to share.
       </Text>
@@ -195,6 +220,10 @@ function AdultDashboard() {
               />
             </View>
           </View>
+
+          <Pressable onPress={() => confirmRemove(d)} style={{ marginTop: 12, alignSelf: 'flex-start' }}>
+            <Mini style={{ color: palette.accent, fontWeight: '700' }}>Remove connection</Mini>
+          </Pressable>
         </Card>
       ))}
     </>
@@ -207,10 +236,12 @@ function AdultDashboard() {
 function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) {
   const { palette } = useTheme();
   const { show, Feedback } = useFeedback();
+  const { confirm, Confirm } = useConfirm();
   const [link, setLink] = useState<GuardianLink | null>(null);
   const [sharing, setSharing] = useState(false);
   const [retryCode, setRetryCode] = useState('');
   const [retrying, setRetrying] = useState(false);
+  const [unlinking, setUnlinking] = useState(false);
 
   const load = useCallback(async () => {
     setLink(await getMyGuardianLink());
@@ -225,6 +256,31 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
     setRetryCode('');
     show('Linked!', 'success');
     load();
+  }
+
+  // Turning off all three share_* toggles only cuts data access — the link
+  // itself (and the guardian seeing this account listed as connected) stays
+  // until this actually deletes the row. Two-step confirm since it's
+  // irreversible: reconnecting needs a brand new code from the guardian.
+  function confirmUnlink() {
+    if (!link) return;
+    confirm(
+      `Unlink from ${link.guardianName}?`,
+      'They will no longer be able to see anything about your account, and this cannot be undone — reconnecting later needs a brand new code from them.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Unlink', style: 'destructive', onPress: async () => {
+            setUnlinking(true);
+            const ok = await unlinkGuardian(link.linkId);
+            setUnlinking(false);
+            if (!ok) return show('Could not unlink — try again', 'error');
+            show('Unlinked', 'success');
+            load();
+          },
+        },
+      ],
+    );
   }
 
   async function toggle(field: 'share_streak' | 'share_checkins' | 'share_location', value: boolean) {
@@ -292,6 +348,7 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
   return (
     <>
       <Feedback />
+      <Confirm />
       <Card variant="tint" style={{ borderColor: palette.accent, marginTop: 12 }}>
         <Text variant="label">Your guardian</Text>
         <Text style={{ fontSize: 18, fontWeight: '700', color: palette.text, marginTop: 4 }}>{link.guardianName}</Text>
@@ -322,6 +379,9 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
           </Card>
         </>
       )}
+
+      <Text variant="label" style={{ marginTop: 24, marginBottom: 10 }}>Danger zone</Text>
+      <Button title="Unlink from your guardian" variant="ghost" danger onPress={confirmUnlink} loading={unlinking} />
     </>
   );
 }

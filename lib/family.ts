@@ -152,6 +152,18 @@ export async function updateConsent(
   return !error;
 }
 
+// Either side of a link can end it — the links_child_or_guardian_delete RLS
+// policy (migration 0002/0043) already permits this at the database level
+// (child_id = auth.uid() OR guardian_id = auth.uid()); this was previously
+// never exposed anywhere client-side. Turning off all three share_* flags
+// only cuts data access, it doesn't remove the relationship itself — before
+// this, the only way to actually sever a link was deleting the whole
+// account, a real gap for a teen-safety app.
+export async function unlinkGuardian(linkId: string): Promise<boolean> {
+  const { error } = await supabase.from('guardian_links').delete().eq('id', linkId);
+  return !error;
+}
+
 // A minor whose signup code was invalid/expired ends up with link_mode
 // 'linked' but no actual guardian_links row (Phase 1 diagnosis, item 4/8) —
 // this lets them retry entering a code from the Family screen instead of
