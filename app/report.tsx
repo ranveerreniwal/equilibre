@@ -24,6 +24,7 @@ import { exportWeeklyPdf, getPdfLockRemainingMs, formatLockRemaining } from '../
 import { apiGet } from '../lib/api';
 import { listRecentMoodEntries, listJournal } from '../lib/actions';
 import { detectPatterns } from '../lib/patternInsights';
+import { MoodTrend, MoodEntry } from '../lib/MoodTrend';
 
 const ALL_AREA_KEYS = ['tobacco', 'alcohol', 'mind', 'study', 'screen'];
 
@@ -60,6 +61,7 @@ export default function ReportScreen() {
   const [pdfPrefs, setPdfPrefs] = useLocalState(PDF_PREFS_KEY, DEFAULT_PDF_PREFS);
   const [pdfLockMs, setPdfLockMs] = useState(0);
   const [patterns, setPatterns] = useState<string[]>([]);
+  const [moodEntries, setMoodEntries] = useState<MoodEntry[]>([]);
 
   function togglePdfSection(key: keyof typeof pdfPrefs) {
     const onCount = Object.values(pdfPrefs).filter(Boolean).length;
@@ -85,6 +87,7 @@ export default function ReportScreen() {
       listRecentMoodEntries(30),
       listJournal(),
     ]);
+    setMoodEntries(moodsRes.ok ? moodsRes.data : []);
     setPatterns(detectPatterns({
       moods: moodsRes.ok ? moodsRes.data : [],
       journalEntries: journalRes.ok ? journalRes.data : [],
@@ -177,6 +180,11 @@ export default function ReportScreen() {
         ) : (
           <Mini>No data yet — start completing goals and challenges.</Mini>
         )}
+      </Card>
+
+      <Card>
+        <Mini style={{ marginBottom: 10 }}>Mood, last 14 days</Mini>
+        <MoodTrend entries={moodEntries} />
       </Card>
 
       <Card>
