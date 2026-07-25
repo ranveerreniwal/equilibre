@@ -66,6 +66,11 @@ export default function Community() {
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState('');
   const [busy, setBusy] = useState(false);
+  const [replyBusy, setReplyBusy] = useState(false);
+  // Post ids with a like/unlike currently in flight — guards against a fast
+  // double-tap firing two overlapping toggleLike() calls on the same post
+  // (see onToggleLike's comment for what that race did before this).
+  const [likeBusyIds, setLikeBusyIds] = useState<Set<string>>(new Set());
   const [modBlockMs, setModBlockMs] = useState(0);
   const [aliases, setAliases] = useState<Record<string, string | null>>({});
 
@@ -133,9 +138,13 @@ export default function Community() {
   }
 
   async function post() {
-    if (!body.trim() || composerDisabled) return;
-    if (!(await passesModeration(body))) return;
+    // Set synchronously, before the first await — passesModeration() below
+    // is async, so there was previously a real gap between the first tap
+    // and busy actually becoming true where a second fast tap could slip
+    // through moderation and insert twice.
+    if (busy || !body.trim() || composerDisabled) return;
     setBusy(true);
+    if (!(await passesModeration(body))) { setBusy(false); return; }
     const res = await createPost(body.trim());
     setBusy(false);
     if (!res.ok) return show(res.error, 'error');
@@ -145,29 +154,57 @@ export default function Community() {
   }
 
   async function reply(postId: string) {
-    if (!replyBody.trim() || composerDisabled) return;
-    if (!(await passesModeration(replyBody))) return;
+    // Same double-submit gap as post() used to have — reply() previously had
+    // no busy guard at all, so a fast double-tap fired createReply() twice
+    // with identical text.
+    if (replyBusy || !replyBody.trim() || composerDisabled) return;
+    setReplyBusy(true);
+    if (!(await passesModeration(replyBody))) { setReplyBusy(false); return; }
     const res = await createReply(postId, replyBody.trim());
-    if (!res.ok) return show(res.error, 'error');
+    setReplyBusy(false);
+    if (!res.ok) {
+      show(res.error, 'error');
+      // "This post was removed" specifically means the post is already
+      // gone server-side — reload so it actually disappears from the local
+      // feed instead of lingering as a dead end the user can keep retrying
+      // a reply against.
+      if (res.error === 'This post was removed.') load();
+      return;
+    }
     setReplyBody('');
     setReplyTo(null);
     load();
   }
 
-  async function onToggleLike(post: PostRow) {
-    // Optimistic, but reconciled from the server on the next load() —
-    // toggleLike() is a real insert/delete against post_likes.
-    setFeed((prev) => prev.map((p) => (p.id === post.id
-      ? { ...p, likedByMe: !p.likedByMe, likeCount: p.likeCount + (p.likedByMe ? -1 : 1) }
+  async function onToggleLike(postId: string) {
+    // Re-entrancy guard: two fast taps on the same post used to both read
+    // the post object from the render that was current when each Pressable
+    // was created — the same stale likedByMe/likeCount for both. The second
+    // call's insert/delete then hit post_likes' unique(post_id, user_id)
+    // constraint, failed, and its rollback reset the count back to the
+    // ORIGINAL pre-tap value — clobbering the first call's real, successful
+    // change until the next reload. Blocking re-entry per-post, and reading
+    // the current value from `feed` state (not a passed-in snapshot) at
+    // call time, closes both the double-fire and the stale-read problem.
+    if (likeBusyIds.has(postId)) return;
+    const current = feed.find((p) => p.id === postId);
+    if (!current) return;
+    const wasLiked = current.likedByMe;
+    const prevCount = current.likeCount;
+
+    setLikeBusyIds((prev) => new Set(prev).add(postId));
+    setFeed((prev) => prev.map((p) => (p.id === postId
+      ? { ...p, likedByMe: !wasLiked, likeCount: p.likeCount + (wasLiked ? -1 : 1) }
       : p)));
-    const res = await toggleLike(post.id, post.likedByMe);
+
+    const res = await toggleLike(postId, wasLiked);
     if (!res.ok) {
-      // Roll back on failure.
-      setFeed((prev) => prev.map((p) => (p.id === post.id
-        ? { ...p, likedByMe: post.likedByMe, likeCount: post.likeCount }
+      setFeed((prev) => prev.map((p) => (p.id === postId
+        ? { ...p, likedByMe: wasLiked, likeCount: prevCount }
         : p)));
       show(res.error, 'error');
     }
+    setLikeBusyIds((prev) => { const next = new Set(prev); next.delete(postId); return next; });
   }
 
   function confirmDeletePost(post: PostRow) {
@@ -303,7 +340,7 @@ export default function Community() {
             <Text style={{ fontSize: 13.5, lineHeight: 20, color: palette.text }}>{p.body}</Text>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 8 }}>
-              <Pressable onPress={() => onToggleLike(p)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Pressable onPress={() => onToggleLike(p.id)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <Icon name="heart" size={14} color={isLiked ? palette.accent : palette.textMuted} filled={isLiked} />
                 <Mini color={isLiked ? palette.accent : undefined}>{likeCount}</Mini>
               </Pressable>
@@ -353,7 +390,7 @@ export default function Community() {
               <View style={{ marginTop: 10 }}>
                 <Input placeholder="Write a kind reply…" value={replyBody} onChangeText={setReplyBody} />
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                  <Button title="Reply" size="sm" onPress={() => reply(p.id)} style={{ flex: 1 }} />
+                  <Button title="Reply" size="sm" onPress={() => reply(p.id)} loading={replyBusy} style={{ flex: 1 }} />
                   <Button title="Cancel" variant="ghost" size="sm" onPress={() => { setReplyTo(null); setReplyBody(''); }} style={{ flex: 1 }} />
                 </View>
               </View>

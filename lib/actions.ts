@@ -380,6 +380,13 @@ export async function createReply(postId: string, body: string): Promise<ActionR
       if (error.message.toLowerCase().includes('row-level') || error.code === '42501') {
         return { ok: false, error: 'Replying is disabled on your account.' };
       }
+      // posts -> replies.post_id is ON DELETE CASCADE (migration 0006) — if
+      // the author deleted the post between this reply screen opening and
+      // submission, the insert fails with a foreign-key violation. Without
+      // this branch that showed the raw Postgres message verbatim.
+      if (error.code === '23503') {
+        return { ok: false, error: 'This post was removed.' };
+      }
       return { ok: false, error: error.message };
     }
     return { ok: true, data: undefined };
