@@ -71,6 +71,9 @@ export function Button(props: {
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [
         styles.btn,
         sm && styles.btnSm,
@@ -128,6 +131,8 @@ export function Input(
           onPress={() => setHidden((h) => !h)}
           style={styles.pwToggle}
           hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={hidden ? 'Show password' : 'Hide password'}
         >
           <RNText style={{ color: palette.accent, fontWeight: '600', fontSize: 12 }}>
             {hidden ? 'Show' : 'Hide'}
@@ -329,6 +334,9 @@ export function Pill({
       // the effective tap target up to the 44pt minimum, same reasoning as
       // BackButton/CheckItem's checkbox elsewhere in this file.
       hitSlop={7}
+      accessibilityRole="button"
+      accessibilityLabel={locked ? `${label}, locked` : label}
+      accessibilityState={{ disabled: !!disabled, selected: !!active }}
       style={({ pressed }) => [
         styles.pill,
         { backgroundColor: active ? palette.accent : palette.surfaceAlt },
@@ -376,6 +384,9 @@ export function CheckItem({
       <Pressable
         onPress={onToggle}
         hitSlop={9}
+        accessibilityRole="checkbox"
+        accessibilityLabel={label}
+        accessibilityState={{ checked: done }}
         style={[
           styles.checkBox,
           { borderColor: colors.pink },
@@ -397,7 +408,7 @@ export function CheckItem({
       </Pressable>
       {rightSlot}
       {onDelete && (
-        <Pressable onPress={onDelete} hitSlop={8}>
+        <Pressable onPress={onDelete} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Delete ${label}`}>
           <RNText style={{ color: palette.textMuted, fontSize: 20, paddingHorizontal: 4 }}>×</RNText>
         </Pressable>
       )}
@@ -415,6 +426,8 @@ export function BackButton({ onPress }: { onPress: () => void }) {
     <Pressable
       onPress={onPress}
       hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="Back"
       style={({ pressed }) => [
         styles.backBtn,
         { backgroundColor: pressed ? palette.surfaceAlt : palette.surface, borderColor: palette.border },
