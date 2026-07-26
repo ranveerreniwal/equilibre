@@ -28,6 +28,7 @@ import { ThemeProvider, useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { scheduleInactivityNudge } from '../lib/notifications';
 import { CrisisAccess } from '../lib/CrisisAccess';
+import { LevelUpOverlay } from '../lib/LevelUpOverlay';
 import { Logo } from '../lib/Logo';
 import type { Session } from '@supabase/supabase-js';
 
@@ -119,6 +120,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         {canRedirect && session && needsOnboarding === false && (inAuth || inOnboarding) && !inPasswordReset && <Redirect href="/tabs" />}
         {/* Every screen, always — no login gate, no per-screen wiring. */}
         <CrisisAccess />
+        <LevelUpOverlay />
       </View>
     </OnboardingDoneContext.Provider>
   );
