@@ -27,8 +27,16 @@ export default function Badges() {
   const seasonal = useMemo(() => currentSeasonalBadge(), []);
 
   const load = useCallback(async () => {
-    setStats(await loadFullBadgeStats());
-    setRecords(await getPersonalRecords());
+    try {
+      setStats(await loadFullBadgeStats());
+    } catch (e) {
+      console.error('[badges] loadFullBadgeStats failed', e);
+    }
+    try {
+      setRecords(await getPersonalRecords());
+    } catch (e) {
+      console.error('[badges] getPersonalRecords failed', e);
+    }
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
