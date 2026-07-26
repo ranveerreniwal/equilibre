@@ -278,7 +278,7 @@ export default function ProfileScreen() {
       <Button title="Parental controls" icon="shield" variant="ghost" size="sm" onPress={() => router.push('/family')} style={{ marginBottom: 14 }} />
 
       <Card variant="dark" style={{ alignItems: 'center' }}>
-        <Text style={{ color: maxed ? colors.gold : colors.pink, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>
+        <Text style={{ color: maxed ? colors.gold : palette.accent, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>
           Level {level} · {maxed ? 'Max level reached' : 'Wellness explorer'}
         </Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', marginTop: 6 }}>
@@ -288,7 +288,7 @@ export default function ProfileScreen() {
           </Mini>
         </View>
         <View style={{ height: 8, backgroundColor: 'rgba(255,255,255,.18)', borderRadius: 8, width: '100%', marginTop: 8, overflow: 'hidden' }}>
-          <View style={{ width: maxed ? '100%' : `${pct}%`, height: '100%', backgroundColor: maxed ? colors.gold : colors.rose, borderRadius: 8 }} />
+          <View style={{ width: maxed ? '100%' : `${pct}%`, height: '100%', backgroundColor: maxed ? colors.gold : palette.accent, borderRadius: 8 }} />
         </View>
       </Card>
 
