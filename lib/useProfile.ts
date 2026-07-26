@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import { recordXp } from './levelUpBus';
 
 export interface Profile {
   id: string;
@@ -72,6 +73,11 @@ export function useProfile(): ProfileState {
       setLoading(false);
       return;
     }
+
+    // Seeds the level-up cache on the very first fetch (never false-triggers
+    // for XP the user already had) and keeps it synced on every later
+    // refresh — see lib/levelUpBus.ts for why this lives outside React state.
+    recordXp(p.xp);
 
     setProfile({
       id: p.id,

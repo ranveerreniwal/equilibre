@@ -12,6 +12,7 @@
 
 import { supabase } from './supabase';
 import { ReflectionPayload } from '../backend/lib/verificationTemplates';
+import { recordXp } from './levelUpBus';
 
 export const XP = {
   checkin: 10,
@@ -39,8 +40,9 @@ async function awardXp(delta: number, reason: string): Promise<void> {
   // the XP const map above) — the server now determines the real amount
   // itself from `reason` alone (migration 0026's award_xp_for_reason),
   // closing a hole where a direct RPC call could request an arbitrary delta.
-  const { error } = await supabase.rpc('award_xp_for_reason', { p_reason: reason });
+  const { data, error } = await supabase.rpc('award_xp_for_reason', { p_reason: reason });
   if (error) throw new Error(error.message);
+  if (typeof data === 'number') recordXp(data);
 }
 
 // Letter-sealing awards XP as a separate step from the /api/letters POST
