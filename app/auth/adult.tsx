@@ -81,6 +81,7 @@ export default function AdultAuth() {
       <ScrollView
         contentContainerStyle={styles.wrap}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         <View style={styles.inner}>
           <Logo size={48} />

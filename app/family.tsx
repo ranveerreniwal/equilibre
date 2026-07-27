@@ -48,7 +48,7 @@ export default function Family() {
   const isAdult = profile?.accountType === 'adult';
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
         <Text variant="title">Family</Text>

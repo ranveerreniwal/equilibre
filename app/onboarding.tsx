@@ -150,6 +150,8 @@ export default function Onboarding() {
               maxLength={16}
               autoCapitalize="words"
               autoFocus
+              returnKeyType="next"
+              onSubmitEditing={() => { if (name.trim()) setStep((s) => s + 1); }}
               style={{
                 marginTop: 20, borderWidth: 1.5, borderColor: palette.border, borderRadius: 16,
                 padding: 16, fontSize: 18, fontFamily: typography.serif, color: palette.text, textAlign: 'center',

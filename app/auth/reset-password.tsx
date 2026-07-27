@@ -78,6 +78,7 @@ export default function ResetPasswordScreen() {
       <ScrollView
         contentContainerStyle={styles.wrap}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         <View style={styles.inner}>
           <Logo size={48} />

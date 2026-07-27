@@ -162,6 +162,14 @@ export default function RootLayout() {
     'IBMPlexMono-Medium': require('../assets/fonts/IBMPlexMono-Medium.ttf'),
   });
 
+  // L18: a font failing to load was silently ignored — the app still
+  // renders (with system fonts, via fontsReady={fontsLoaded||!!fontError}
+  // below), which is the right user-facing behavior, but the failure itself
+  // was invisible even in dev tooling. Just logging it, not blocking render.
+  if (fontError) {
+    console.error('[fonts] failed to load custom fonts', fontError);
+  }
+
   return (
     <ThemeProvider>
       <Gate fontsReady={fontsLoaded || !!fontError} />

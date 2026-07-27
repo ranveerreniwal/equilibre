@@ -33,8 +33,10 @@ export default function Breathing() {
   }, []);
 
   function animateTo(toValue: number, duration: number): Promise<void> {
+    // L19: see app/tabs/mind.tsx's identical animateTo — isInteraction:false
+    // stops this from fighting a navigation gesture started mid-animation.
     return new Promise((resolve) => {
-      Animated.timing(scale, { toValue, duration, useNativeDriver: true }).start(() => resolve());
+      Animated.timing(scale, { toValue, duration, useNativeDriver: true, isInteraction: false }).start(() => resolve());
     });
   }
 

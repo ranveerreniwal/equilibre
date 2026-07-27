@@ -117,7 +117,10 @@ export default function Mind() {
   const runningRef = useRef(false);
 
   function animateTo(v: number, ms: number): Promise<void> {
-    return new Promise((resolve) => Animated.timing(scale, { toValue: v, duration: ms, useNativeDriver: true }).start(() => resolve()));
+    // L19: without isInteraction:false, this counts as an "interaction" for
+    // React Native's InteractionManager, which can make a navigation
+    // gesture started mid-breath feel like it's fighting the animation.
+    return new Promise((resolve) => Animated.timing(scale, { toValue: v, duration: ms, useNativeDriver: true, isInteraction: false }).start(() => resolve()));
   }
   async function runBreathCycle(n: number) {
     if (!runningRef.current || n >= 3) {
@@ -266,7 +269,7 @@ export default function Mind() {
   useFocusEffect(useCallback(() => { loadWins(); loadJournal(); }, [loadWins, loadJournal]));
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
       <Feedback />
       <Confirm />
       <View style={styles.header}>

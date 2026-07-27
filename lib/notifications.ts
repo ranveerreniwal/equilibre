@@ -187,7 +187,12 @@ export async function scheduleInactivityNudge(): Promise<void> {
   if (!(await getNotifsEnabled())) return;
   if ((await getNotifPermissionStatus()) !== 'granted') return;
 
-  const target = new Date(Date.now() + INACTIVITY_DAYS * 24 * 3600 * 1000);
+  // L25: a fixed 48h in milliseconds isn't actually "2 days" in local wall-clock
+  // terms across a DST transition (47h or 49h depending on direction) — using
+  // setDate() operates on the local calendar date instead, so it lands on the
+  // same local time of day 2 calendar days out regardless of DST.
+  const target = new Date();
+  target.setDate(target.getDate() + INACTIVITY_DAYS);
   const fireAt = clampOutOfQuietHours(target);
   // Same web caveat as scheduleStreakNudge above.
   await Notifications.scheduleNotificationAsync({

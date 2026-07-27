@@ -126,8 +126,11 @@ export default function ReportScreen() {
   const overallPct = areas.length ? Math.round(areas.reduce((a, b) => a + b.pct, 0) / areas.length) : 0;
 
   function insight(): string {
-    const best = [...areas].sort((a, b) => b.pct - a.pct)[0];
-    const worst = [...areas].sort((a, b) => a.pct - b.pct)[0];
+    // L21: sort() alone doesn't say which area wins a tie — same %
+    // could pick a different "strongest"/"could use attention" area on
+    // every render. Alphabetical as the tiebreaker makes it deterministic.
+    const best = [...areas].sort((a, b) => b.pct - a.pct || a.name.localeCompare(b.name))[0];
+    const worst = [...areas].sort((a, b) => a.pct - b.pct || a.name.localeCompare(b.name))[0];
     if (overallPct === 0) return "You haven't logged anything yet this week — even one small check-in gets this rolling.";
     return `${best.name} is your strongest area right now. ${worst.name} could use a little more attention this week — nothing dramatic, just showing up counts.`;
   }
