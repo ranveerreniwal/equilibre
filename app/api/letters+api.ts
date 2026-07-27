@@ -25,30 +25,23 @@
 // regardless, so a forged path just resolves to nothing either way.
 // ============================================================================
 
-import { getAuthed, json } from '../../backend/lib/authed';
+import { getAuthed, json, readJsonWithLimit } from '../../backend/lib/authed';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Reject absurdly large request bodies before JSON.parse ever runs — a
 // legitimate letter is capped at 5000 chars server-side (seal_letter), so
 // anything past a generous multiple of that is only useful for burning CPU/
-// memory on an unauthenticated-cost parse.
+// memory on an unauthenticated-cost parse. Enforced against the actual bytes
+// received (M7), not the client-supplied Content-Length header.
 const MAX_REQUEST_BYTES = 64 * 1024; // 64KB — room for 5000 chars + 5 photo paths + JSON overhead
 
 export async function POST(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
-  const contentLength = Number(req.headers.get('content-length') ?? '0');
-  if (contentLength > MAX_REQUEST_BYTES) {
-    return json({ error: 'Request too large.' }, 413);
-  }
-
-  let payload: { body?: string; id?: string; photoPaths?: string[] };
-  try {
-    payload = await req.json();
-  } catch {
-    return json({ error: 'Invalid JSON body.' }, 400);
-  }
+  const bodyRes = await readJsonWithLimit<{ body?: string; id?: string; photoPaths?: string[] }>(req, MAX_REQUEST_BYTES);
+  if (!bodyRes.ok) return json({ error: bodyRes.error }, bodyRes.status);
+  const payload = bodyRes.data;
   if (payload.id && !UUID_RE.test(payload.id)) return json({ error: 'Invalid letter id.' }, 400);
   const photoPaths = Array.isArray(payload.photoPaths)
     ? payload.photoPaths.filter((p) => typeof p === 'string').slice(0, 5)

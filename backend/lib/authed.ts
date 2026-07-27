@@ -42,6 +42,51 @@ export async function getAuthed(req: Request): Promise<Authed> {
   return { ok: true, userId: data.user.id, email: data.user.email ?? null, db };
 }
 
+// M7: Content-Length is a client-supplied header — a caller can send a small
+// or absent Content-Length while actually streaming a much larger body, and
+// req.json() itself has no size limit of its own. This enforces the cap
+// against the real bytes received, not the header's claim about them.
+export type BodyReadResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; status: number; error: string };
+
+export async function readJsonWithLimit<T = unknown>(req: Request, maxBytes: number): Promise<BodyReadResult<T>> {
+  if (!req.body) {
+    try {
+      return { ok: true, data: (await req.json()) as T };
+    } catch {
+      return { ok: false, status: 400, error: 'Invalid JSON body.' };
+    }
+  }
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.byteLength;
+    if (received > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return { ok: false, status: 413, error: 'Request too large.' };
+    }
+    chunks.push(value);
+  }
+
+  const combined = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return { ok: true, data: JSON.parse(new TextDecoder().decode(combined)) as T };
+  } catch {
+    return { ok: false, status: 400, error: 'Invalid JSON body.' };
+  }
+}
+
 // Small helper for consistent JSON responses. Adds a few defense-in-depth
 // response headers that were missing entirely before (M8) — this app's API
 // responses are always JSON consumed by its own client, never rendered as
