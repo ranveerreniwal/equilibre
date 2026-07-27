@@ -34,6 +34,14 @@ export async function GET(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
+  // H1: journal text only ever gets read here — let alone sent to Anthropic
+  // — with the client's explicit consent (lib/aiConsent.ts). Without it,
+  // skip straight to the library fallback; the entry is never even fetched.
+  const url = new URL(req.url);
+  if (url.searchParams.get('aiConsent') !== 'true') {
+    return json({ prompt: fallbackPrompt(), source: 'library' });
+  }
+
   // Fetch the most recent journal entry from the last ~36h (RLS: owner-only).
   const since = new Date(Date.now() - 36 * 3600 * 1000).toISOString();
   const { data: entries, error } = await authed.db

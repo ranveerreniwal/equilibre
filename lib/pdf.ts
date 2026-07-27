@@ -32,6 +32,7 @@ import {
   STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN,
 } from './trackers';
 import { supabase } from './supabase';
+import { getAiConsent } from './aiConsent';
 import { colors } from './theme';
 import {
   CORMORANT_REGULAR, CORMORANT_ITALIC,
@@ -414,8 +415,13 @@ export async function exportWeeklyPdf(): Promise<{ ok: true } | { ok: false; err
       return { ok: false, error: `You can download your next report in ${formatLockRemaining(remaining)}.` };
     }
 
+    // H2: respects whatever AI-consent decision was already made — a PDF
+    // export running in the background is the wrong moment to interrupt
+    // with a consent dialog, so this reads the existing choice rather than
+    // prompting.
+    const { granted: aiConsent } = await getAiConsent();
     const [data, prefs, auth] = await Promise.all([
-      apiGet<WeeklyResponse>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}`),
+      apiGet<WeeklyResponse>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}&aiConsent=${aiConsent}`),
       getJSON(PDF_PREFS_KEY, DEFAULT_PDF_PREFS),
       supabase.auth.getUser(),
     ]);

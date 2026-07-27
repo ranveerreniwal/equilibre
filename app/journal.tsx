@@ -14,9 +14,11 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
 import { useFeedback } from '../lib/useFeedback';
+import { useConfirm } from '../lib/useConfirm';
 import { saveJournal, listJournal, XP } from '../lib/actions';
 import { apiGet } from '../lib/api';
 import { detectCrisis, HELPLINES } from '../lib/crisis';
+import { ensureAiConsent } from '../lib/aiConsent';
 
 interface Entry { id: string; body: string; created_at: string; }
 
@@ -24,6 +26,7 @@ export default function Journal() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { confirm, Confirm } = useConfirm();
 
   const [prompt, setPrompt] = useState('What is on your mind today?');
   const [body, setBody] = useState('');
@@ -32,12 +35,17 @@ export default function Journal() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
+    // H1: yesterday's entry only gets sent to Anthropic for an adaptive
+    // prompt with explicit consent — declining still gets a real prompt,
+    // just from the non-AI library instead.
+    const aiConsent = await ensureAiConsent(confirm);
     const [p, list] = await Promise.all([
-      apiGet<{ prompt: string }>('/api/journal-prompt'),
+      apiGet<{ prompt: string }>(`/api/journal-prompt?aiConsent=${aiConsent}`),
       listJournal(),
     ]);
     if (p?.prompt) setPrompt(p.prompt);
     if (list.ok) setEntries(list.data);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -62,6 +70,7 @@ export default function Journal() {
   const listHeader = (
     <>
       <Feedback />
+      <Confirm />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
         <Text variant="title">Journal</Text>

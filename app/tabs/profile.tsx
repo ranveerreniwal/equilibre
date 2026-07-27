@@ -37,6 +37,7 @@ import {
   TONE_KEY, DEFAULT_TONE, Tone,
 } from '../../lib/trackers';
 import { levelProgress } from '../../lib/xp';
+import { getAiConsent, setAiConsent } from '../../lib/aiConsent';
 import { setNotifsEnabled, requestNotifPermission, reconcileNotifsEnabled, getNotifPermissionStatus } from '../../lib/notifications';
 import { useLocalState } from '../../lib/localStore';
 
@@ -74,6 +75,7 @@ export default function ProfileScreen() {
   const [inventory, setInventory] = useState<Record<string, number>>({});
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const [notifsEnabled, setNotifsEnabledState] = useState(false);
+  const [aiConsentEnabled, setAiConsentEnabled] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [toneState, setToneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
 
@@ -83,6 +85,7 @@ export default function ProfileScreen() {
     setCheckinCount(stats.checkins);
     setInventory(await getInventory());
     setNotifsEnabledState(await reconcileNotifsEnabled());
+    setAiConsentEnabled((await getAiConsent()).granted);
   }, []);
   useFocusEffect(useCallback(() => { refresh(); load(); }, [refresh, load]));
 
@@ -120,6 +123,14 @@ export default function ProfileScreen() {
     }
     await setNotifsEnabled(true);
     setNotifsEnabledState(true);
+  }
+
+  // H1/H2: lets the earlier journal/reflection consent choice be revisited
+  // at any time, not just decided once and locked in — the consent prompt
+  // itself says "you can change this later in Profile."
+  async function onToggleAiConsent(next: boolean) {
+    await setAiConsent(next);
+    setAiConsentEnabled(next);
   }
 
   const name = profile?.displayName ?? 'Friend';
@@ -230,6 +241,17 @@ export default function ProfileScreen() {
           </View>
         </View>
         <Switch value={notifsEnabled} onValueChange={onToggleNotifs} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
+      </Card>
+
+      <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+          <Icon name="sparkle" size={20} color={palette.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>AI-generated reflections</Text>
+            <Mini>Sends your journal/weekly summary to Anthropic for a personal note. Off still gives you a real, non-AI version.</Mini>
+          </View>
+        </View>
+        <Switch value={aiConsentEnabled} onValueChange={onToggleAiConsent} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
       </Card>
 
       <Card>

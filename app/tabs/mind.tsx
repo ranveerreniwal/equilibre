@@ -17,6 +17,8 @@ import { Text, Card, SectionLabel, Mini, Button, Input } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
+import { useConfirm } from '../../lib/useConfirm';
+import { ensureAiConsent } from '../../lib/aiConsent';
 import { logMood, completeBreathing, completeGrounding, addWin, listWins, listJournal, XP } from '../../lib/actions';
 import { apiGet } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
@@ -79,6 +81,7 @@ export default function Mind() {
   const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
+  const { confirm, Confirm } = useConfirm();
   const [mindState, setMindState] = useLocalState(MIND_KEY, DEFAULT_MIND);
   const [customMoodIcons, setCustomMoodIcons] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -239,8 +242,12 @@ export default function Mind() {
   const [reflection, setReflection] = useState<string | null>(null);
   const [reflectionBusy, setReflectionBusy] = useState(false);
   async function generateReflection() {
+    // H2: the weekly summary (mood, wins, streak, task reflections) only
+    // goes to Anthropic with explicit consent — declining still gets a real,
+    // warm reflection, just the non-AI templated one.
+    const aiConsent = await ensureAiConsent(confirm);
     setReflectionBusy(true);
-    const res = await apiGet<{ reflection: string }>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}`);
+    const res = await apiGet<{ reflection: string }>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}&aiConsent=${aiConsent}`);
     setReflectionBusy(false);
     if (res?.reflection) setReflection(res.reflection);
     else show('Could not build your reflection right now.', 'error');
@@ -261,6 +268,7 @@ export default function Mind() {
   return (
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Feedback />
+      <Confirm />
       <View style={styles.header}>
         <View style={[styles.catLogo, { backgroundColor: colors.catMind }]}>
           <Icon name="mind" size={19} color="#fff" />

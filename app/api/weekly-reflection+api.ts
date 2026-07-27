@@ -121,6 +121,13 @@ export async function GET(req: Request): Promise<Response> {
     (winTexts.length ? `You noted wins like "${winTexts[0]}". ` : '') +
     `However small it felt, showing up counts. Be as kind to yourself next week as you'd be to a friend.`;
 
+  // H2: `summary` above is computed either way (it's returned to the user's
+  // own client regardless of AI use — that's not third-party sharing). What
+  // consent actually gates is whether it gets sent to Anthropic at all.
+  if (url.searchParams.get('aiConsent') !== 'true') {
+    return json({ reflection: templateFallback(), source: 'template', summary });
+  }
+
   // Daily cap on the Claude call itself (migration 0036) — same pattern as
   // verification-questions (0031). The template fallback is free to
   // compute, so running out of quota just means a templated note instead of

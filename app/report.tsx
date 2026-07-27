@@ -25,6 +25,7 @@ import { apiGet } from '../lib/api';
 import { listRecentMoodEntries, listJournal } from '../lib/actions';
 import { detectPatterns } from '../lib/patternInsights';
 import { MoodTrend, MoodEntry } from '../lib/MoodTrend';
+import { getAiConsent } from '../lib/aiConsent';
 
 const ALL_AREA_KEYS = ['tobacco', 'alcohol', 'mind', 'study', 'screen'];
 
@@ -73,7 +74,11 @@ export default function ReportScreen() {
   }
 
   const load = useCallback(async () => {
-    const res = await apiGet<{ summary: WeeklySummary }>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}`);
+    // H2: reads whatever AI-consent choice was already made (Mind screen /
+    // Journal are the interactive moments that ask); this summary view never
+    // prompts on its own, it just respects the existing decision.
+    const { granted: aiConsent } = await getAiConsent();
+    const res = await apiGet<{ summary: WeeklySummary }>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}&aiConsent=${aiConsent}`);
     if (res?.summary) setSummary(res.summary);
     setPdfLockMs(await getPdfLockRemainingMs());
   }, []);
