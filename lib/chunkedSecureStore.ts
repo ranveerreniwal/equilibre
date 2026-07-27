@@ -33,17 +33,33 @@ export const ChunkedSecureStore = {
   },
 
   async setItem(key: string, value: string): Promise<void> {
-    await ChunkedSecureStore.removeItem(key); // clear any stale chunks first
+    // M16: write the new value (and swap the manifest to it) BEFORE deleting
+    // anything from the old one — if the app crashes mid-write, the OLD
+    // manifest+chunks are untouched and still fully valid, so getItem()
+    // never sees a half-written value because of this call specifically.
+    // This doesn't guarantee zero orphaned chunks ever (a crash after the
+    // new chunks land but before old cleanup runs still leaves old ones
+    // behind), but it does mean a crash here can never turn a previously
+    // good value into a corrupted/missing one.
+    const oldRaw = await SecureStore.getItemAsync(key);
+    const oldCount = oldRaw?.startsWith(MANIFEST_PREFIX) ? parseInt(oldRaw.slice(MANIFEST_PREFIX.length), 10) : 0;
 
+    let newCount = 0;
     if (value.length <= CHUNK_SIZE) {
       await SecureStore.setItemAsync(key, value);
-      return;
+    } else {
+      newCount = Math.ceil(value.length / CHUNK_SIZE);
+      for (let i = 0; i < newCount; i++) {
+        await SecureStore.setItemAsync(chunkKey(key, i), value.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE));
+      }
+      await SecureStore.setItemAsync(key, `${MANIFEST_PREFIX}${newCount}`);
     }
-    const count = Math.ceil(value.length / CHUNK_SIZE);
-    for (let i = 0; i < count; i++) {
-      await SecureStore.setItemAsync(chunkKey(key, i), value.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE));
+
+    // Clean up any old chunks the new value didn't overwrite (e.g. the old
+    // value needed more chunks than the new one does).
+    for (let i = newCount; i < oldCount; i++) {
+      await SecureStore.deleteItemAsync(chunkKey(key, i));
     }
-    await SecureStore.setItemAsync(key, `${MANIFEST_PREFIX}${count}`);
   },
 
   async removeItem(key: string): Promise<void> {

@@ -40,6 +40,12 @@ export async function callAnthropic(
     };
   }
 
+  // M13: no timeout meant a hung Anthropic call hung this whole request
+  // indefinitely — every caller here already has a real non-AI fallback, so
+  // there's no reason a slow upstream should ever block longer than this.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30_000);
+
   try {
     const res = await fetch(ANTHROPIC_API_URL, {
       method: 'POST',
@@ -55,6 +61,7 @@ export async function callAnthropic(
         system: opts.system,
         messages: [{ role: 'user', content: userContent }],
       }),
+      signal: controller.signal,
     });
 
     if (!res.ok) {
@@ -73,7 +80,12 @@ export async function callAnthropic(
     if (!text) return { ok: false, error: 'Claude returned an empty response.' };
     return { ok: true, text };
   } catch (e: any) {
+    if (e?.name === 'AbortError') {
+      return { ok: false, error: 'Claude API timed out.' };
+    }
     return { ok: false, error: `Network error contacting Claude: ${e?.message ?? e}` };
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

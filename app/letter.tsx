@@ -111,6 +111,13 @@ export default function LetterScreen() {
         ? await ImagePicker.launchCameraAsync({ quality: 0.5 })
         : await ImagePicker.launchImageLibraryAsync({ quality: 0.5 });
       if (result.canceled) return;
+      // M18: matches the letter-photos bucket's own 5MB file_size_limit
+      // (migration 0048) — checking here means a clear message before an
+      // upload attempt, instead of a confusing failure after the fact.
+      const fileSize = result.assets[0].fileSize;
+      if (fileSize && fileSize > 5 * 1024 * 1024) {
+        return show('That photo is too large (max 5MB) — try a lower quality one.', 'error');
+      }
       setPendingPhotos((prev) => [...prev, result.assets[0].uri]);
     } catch {
       show('Could not add that photo', 'error');
