@@ -39,14 +39,29 @@ async function authHeader(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// M9: neither helper used to check res.ok before parsing — a non-JSON error
+// response (an HTML error page from a 500, a proxy's own error page, etc.)
+// made res.json() itself throw, surfacing as a confusing "Unexpected
+// character: <" parse error instead of a real HTTP-status-based message.
+async function parseJsonResponse<T>(res: Response): Promise<T | null> {
+  if (!res.ok) {
+    let errBody: any = null;
+    try { errBody = await res.json(); } catch { /* body wasn't JSON — status code is all we have */ }
+    return (errBody && typeof errBody === 'object' ? errBody : { error: `Request failed (${res.status}).` }) as T;
+  }
+  return await res.json();
+}
+
 export async function apiGet<T = any>(path: string): Promise<T | null> {
   const url = `${apiBase()}${path}`;
   try {
     const headers = await authHeader();
     const res = await fetch(url, { headers });
-    return await res.json();
+    return await parseJsonResponse<T>(res);
   } catch (e: any) {
-    console.warn('apiGet failed', url, e?.message);
+    // L17: the URL (query params may carry ids) no longer goes to the log,
+    // just the path and error — plenty to diagnose without leaking data.
+    console.warn('apiGet failed', path, e?.message);
     return null;
   }
 }
@@ -56,9 +71,9 @@ export async function apiPost<T = any>(path: string, body: unknown): Promise<T |
   try {
     const headers = { 'content-type': 'application/json', ...(await authHeader()) };
     const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
-    return await res.json();
+    return await parseJsonResponse<T>(res);
   } catch (e: any) {
-    console.warn('apiPost failed', url, e?.message);
+    console.warn('apiPost failed', path, e?.message);
     return null;
   }
 }

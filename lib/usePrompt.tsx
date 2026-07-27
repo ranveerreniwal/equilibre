@@ -26,6 +26,7 @@ interface PromptState {
   message?: string;
   onSubmit: (text: string | undefined) => void;
   keyboardType: KeyboardType;
+  secure: boolean;
 }
 
 export function usePrompt() {
@@ -33,19 +34,19 @@ export function usePrompt() {
   const [value, setValue] = useState('');
 
   // Signature mirrors Alert.prompt(title, message, callback, 'plain-text',
-  // defaultValue, keyboardType) — the 4th arg is accepted-but-unused (this
-  // app only ever used 'plain-text') purely so call sites didn't need to
-  // change shape, just the import.
+  // defaultValue, keyboardType) — 'secure-text' is this app's own addition
+  // (Alert.prompt supports it too, on iOS) for password re-entry, masking
+  // the input the same way lib/ui.tsx's Input does everywhere else.
   const prompt = useCallback((
     title: string,
     message: string | undefined,
     onSubmit: (text: string | undefined) => void,
-    _inputType?: 'plain-text',
+    inputType?: 'plain-text' | 'secure-text',
     defaultValue: string = '',
     keyboardType: KeyboardType = 'default',
   ) => {
     setValue(defaultValue);
-    setState({ title, message, onSubmit, keyboardType });
+    setState({ title, message, onSubmit, keyboardType, secure: inputType === 'secure-text' });
   }, []);
 
   const cancel = useCallback(() => {
@@ -74,6 +75,7 @@ export function usePrompt() {
             )}
             <Input
               autoFocus
+              password={state.secure}
               value={value}
               onChangeText={setValue}
               keyboardType={state.keyboardType}

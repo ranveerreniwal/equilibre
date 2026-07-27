@@ -56,16 +56,17 @@ export default function Settings() {
 
   function confirmDeletePhrase() {
     prompt(
-      'Type DELETE to confirm',
+      'Enter your password to confirm',
       'This is the last step — your account will be deleted immediately.',
-      async (text) => {
-        if (text?.trim().toUpperCase() !== 'DELETE') return;
+      async (password) => {
+        if (!password) return;
         setDeleting(true);
-        const res = await deleteMyAccount();
+        const res = await deleteMyAccount(password);
         setDeleting(false);
         if (!res.ok) return show(res.error, 'error');
         router.replace('/auth');
       },
+      'secure-text',
     );
   }
 

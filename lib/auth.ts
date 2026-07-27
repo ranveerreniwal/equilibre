@@ -232,8 +232,8 @@ export async function logout(): Promise<void> {
 // auth.users row, which cascades through every table this user owns. Signs
 // out locally afterward regardless, since the session is dead either way
 // once the account is gone.
-export async function deleteMyAccount(): Promise<AuthResult> {
-  const res = await apiPost<{ ok?: true; error?: string }>('/api/delete-account', {});
+export async function deleteMyAccount(password: string): Promise<AuthResult> {
+  const res = await apiPost<{ ok?: true; error?: string }>('/api/delete-account', { password });
   if (!res) return { ok: false, error: 'Could not reach the server. Check your connection and try again.' };
   if (res.error) return { ok: false, error: res.error };
   await supabase.auth.signOut();

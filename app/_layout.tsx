@@ -58,10 +58,19 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   }, []);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setChecking(false);
-    });
+    // No .catch() here used to mean a network error or corrupt storage left
+    // `checking` stuck at true forever — the app hangs on the loading
+    // overlay with no recovery. Falling back to "no session" on failure at
+    // least gets the user to the sign-in screen instead of a dead splash.
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        setSession(data.session);
+        setChecking(false);
+      })
+      .catch(() => {
+        setSession(null);
+        setChecking(false);
+      });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -74,14 +83,28 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       return;
     }
     let cancelled = false;
+    // Supabase's query builder returns a PromiseLike (thenable), not a full
+    // Promise, so it has no .catch() of its own — the two-argument .then()
+    // form below is the PromiseLike-compatible way to still handle failure.
     supabase
       .from('profiles')
       .select('focus_areas')
       .eq('id', session.user.id)
       .single()
-      .then(({ data }) => {
-        if (!cancelled) setNeedsOnboarding(!data?.focus_areas);
-      });
+      .then(
+        ({ data }) => {
+          if (!cancelled) setNeedsOnboarding(!data?.focus_areas);
+        },
+        () => {
+          // Same failure-mode fix as above: an unhandled rejection here left
+          // needsOnboarding stuck at null forever, trapping a signed-in user
+          // on the loading overlay. Falling back to "onboarding done" is the
+          // safer default — worst case they land on /tabs and can navigate
+          // to onboarding-gated features manually, rather than being stuck
+          // with no way into the app at all.
+          if (!cancelled) setNeedsOnboarding(false);
+        },
+      );
     return () => { cancelled = true; };
   }, [session]);
 
