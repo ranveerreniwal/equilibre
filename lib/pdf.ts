@@ -441,10 +441,15 @@ export async function exportWeeklyPdf(): Promise<{ ok: true } | { ok: false; err
     // spills each page's footer onto an orphan page.
     const { uri } = await Print.printToFileAsync({ html, width: 595, height: 842 });
 
-    // The authoritative lock write: record_pdf_download() re-checks the
-    // 3-day window against the real server row and raises PDF_LOCKED:<secs>
-    // if someone else's request (or a race with this same one) already
-    // claimed it — closes the gap between the early check above and now.
+    // L5 (reviewed, kept as-is): the audit's suggested fix was to record the
+    // lock before generating the PDF, closing a race where a losing
+    // concurrent request still pays the render cost. Tried that — it trades
+    // up to a worse failure: if printToFileAsync then throws (disk full, an
+    // expo-print bug), the lock is already spent with no PDF to show for it,
+    // costing the user their next 3 days for a failure that was never
+    // theirs. A wasted render on a rare concurrent-tap race is cheaper than
+    // that, so the lock stays authoritative only over a PDF that already
+    // exists — this order is intentional, not an oversight.
     const { error: lockError } = await supabase.rpc('record_pdf_download');
     if (lockError) {
       const m = lockError.message.match(/PDF_LOCKED:(\d+)/);

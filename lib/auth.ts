@@ -138,7 +138,9 @@ export async function establishRecoverySession(url: string): Promise<AuthResult>
 }
 
 export async function completePasswordReset(newPassword: string): Promise<AuthResult> {
-  if (newPassword.length < 6) return { ok: false, error: 'Password must be at least 6 characters.' };
+  // M1: this is a freshly chosen password, same as a new signup — held to
+  // the same 8-char floor rather than the older 6-char one.
+  if (newPassword.length < 8) return { ok: false, error: 'Password must be at least 8 characters.' };
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
@@ -198,7 +200,7 @@ export async function minorCodeSignUp(
   if (!meetsMinimumAge(birthYear)) {
     return { ok: false, error: `Équilibre isn't available for anyone under ${MIN_SIGNUP_AGE} yet.` };
   }
-  if (!/^EQ[A-Z0-9]{4,8}$/.test(guardianCode.trim().toUpperCase())) {
+  if (!/^EQ[A-Z0-9]{4}$/.test(guardianCode.trim().toUpperCase())) {
     return { ok: false, error: 'That guardian code doesn’t look right.' };
   }
 

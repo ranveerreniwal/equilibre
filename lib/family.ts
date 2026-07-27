@@ -50,7 +50,7 @@ export async function generateCode(childLabel: string): Promise<{ ok: true; code
   // Generate an EQ + 4-char code. Retry a couple of times on collision.
   for (let attempt = 0; attempt < 3; attempt++) {
     const code = 'EQ' + randomUnambiguousChars(4);
-    if (!/^EQ[A-Z0-9]{4,8}$/.test(code)) continue;
+    if (!/^EQ[A-Z0-9]{4}$/.test(code)) continue;
     const { error } = await supabase.from('guardian_codes').insert({
       code, guardian_id: id, child_label: childLabel || null,
     });
@@ -169,7 +169,7 @@ export async function unlinkGuardian(linkId: string): Promise<boolean> {
 // this lets them retry entering a code from the Family screen instead of
 // being stuck with no guardian and no way back in.
 export async function redeemGuardianCode(code: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  if (!/^EQ[A-Z0-9]{4,8}$/.test(code.trim().toUpperCase())) {
+  if (!/^EQ[A-Z0-9]{4}$/.test(code.trim().toUpperCase())) {
     return { ok: false, error: 'That guardian code doesn’t look right.' };
   }
   const { error } = await supabase.rpc('redeem_guardian_code', { p_code: code.trim().toUpperCase() });
