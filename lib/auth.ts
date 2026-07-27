@@ -30,10 +30,24 @@ export type AuthResult =
 // Basic but real validation (the "Form Validation Defenses" requirement).
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function validateCredentials(email: string, password: string): string | null {
+function validateCredentials(email: string, password: string, minLength = 6): string | null {
   if (!EMAIL_RE.test(email)) return 'Please enter a valid email address.';
-  if (password.length < 6) return 'Password must be at least 6 characters.';
+  // M1: 8 is the real minimum for new signups; login keeps the old 6-char
+  // floor (the default) so an account created before this change doesn't
+  // get locked out by a client-side check that's stricter than the
+  // password it actually has.
+  if (password.length < minLength) return `Password must be at least ${minLength} characters.`;
   return null;
+}
+
+// M5: Supabase's own "already registered" error confirms an email has an
+// account — sensitive to leak for an app that tracks tobacco/alcohol/mental
+// health use (confirming "this address uses a recovery app" is itself a
+// disclosure). Every signup path below treats this the same as a genuine
+// new signup needing email confirmation, so the two are indistinguishable
+// to whoever's asking.
+function isDuplicateEmailError(message: string): boolean {
+  return message.toLowerCase().includes('already registered');
 }
 
 // ----------------------------------------------------------------------------
@@ -44,7 +58,7 @@ export async function adultSignUp(
   password: string,
   displayName: string,
 ): Promise<AuthResult> {
-  const invalid = validateCredentials(email, password);
+  const invalid = validateCredentials(email, password, 8);
   if (invalid) return { ok: false, error: invalid };
 
   const { data, error } = await supabase.auth.signUp({
@@ -57,7 +71,7 @@ export async function adultSignUp(
       },
     },
   });
-  if (error) return { ok: false, error: humanize(error.message) };
+  if (error && !isDuplicateEmailError(error.message)) return { ok: false, error: humanize(error.message) };
   return { ok: true, needsEmailConfirmation: !data.session };
 }
 
@@ -139,7 +153,7 @@ export async function minorEmailSignUp(
   displayName: string,
   birthYear: number,
 ): Promise<AuthResult> {
-  const invalid = validateCredentials(email, password);
+  const invalid = validateCredentials(email, password, 8);
   if (invalid) return { ok: false, error: invalid };
   if (!isUnder18(birthYear)) {
     return { ok: false, error: 'This path is for under-18 accounts.' };
@@ -160,7 +174,7 @@ export async function minorEmailSignUp(
       },
     },
   });
-  if (error) return { ok: false, error: humanize(error.message) };
+  if (error && !isDuplicateEmailError(error.message)) return { ok: false, error: humanize(error.message) };
   return { ok: true, needsEmailConfirmation: !data.session };
 }
 
@@ -176,7 +190,7 @@ export async function minorCodeSignUp(
   birthYear: number,
   guardianCode: string,
 ): Promise<AuthResult> {
-  const invalid = validateCredentials(email, password);
+  const invalid = validateCredentials(email, password, 8);
   if (invalid) return { ok: false, error: invalid };
   if (!isUnder18(birthYear)) {
     return { ok: false, error: 'This path is for under-18 accounts.' };
@@ -200,7 +214,7 @@ export async function minorCodeSignUp(
       },
     },
   });
-  if (signUpErr) return { ok: false, error: humanize(signUpErr.message) };
+  if (signUpErr && !isDuplicateEmailError(signUpErr.message)) return { ok: false, error: humanize(signUpErr.message) };
 
   // If email confirmation is on, there's no live session yet — calling the
   // RPC now would just fail with a raw "Not authenticated." error, since it
@@ -243,9 +257,22 @@ export async function deleteMyAccount(password: string): Promise<AuthResult> {
 // ----------------------------------------------------------------------------
 // Helpers
 // ----------------------------------------------------------------------------
+// M2: only birth YEAR is collected at signup (no month/day), so an exact
+// age can never be computed here — `currentYear - birthYear` overestimates
+// age by up to a year for anyone whose birthday hasn't happened yet this
+// calendar year. Since these two functions gate minor protections and the
+// 13+ floor, that's the wrong direction to be wrong in — subtracting one
+// extra year assumes the birthday hasn't occurred yet (the youngest
+// possible age for that birth year), erring toward more protection rather
+// than less. This can misclassify someone who already turned 18 earlier
+// this year as still needing the minor flow for the rest of it — an
+// inconvenience, not a safety gap, which is the acceptable direction here.
+function conservativeAge(birthYear: number): number {
+  return new Date().getFullYear() - birthYear - 1;
+}
+
 export function isUnder18(birthYear: number): boolean {
-  const age = new Date().getFullYear() - birthYear;
-  return age < 18;
+  return conservativeAge(birthYear) < 18;
 }
 
 // COPPA's own standard threshold for requiring verifiable parental consent
@@ -254,8 +281,7 @@ export function isUnder18(birthYear: number): boolean {
 // not a substitute for confirming the exact policy with legal counsel.
 export const MIN_SIGNUP_AGE = 13;
 export function meetsMinimumAge(birthYear: number): boolean {
-  const age = new Date().getFullYear() - birthYear;
-  return age >= MIN_SIGNUP_AGE;
+  return conservativeAge(birthYear) >= MIN_SIGNUP_AGE;
 }
 
 // Turn raw Supabase/network errors into calm, human messages.
