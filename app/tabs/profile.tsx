@@ -34,6 +34,7 @@ import { REWARDS, isStackableReward } from '../../lib/rewards';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
+  MYGOALS_KEY, MY_AFFIRMATIONS_KEY, BALANCE_HISTORY_KEY,
   TONE_KEY, DEFAULT_TONE, Tone,
 } from '../../lib/trackers';
 import { levelProgress } from '../../lib/xp';
@@ -56,7 +57,22 @@ const TONE_OPTIONS: { tone: Tone; label: string; sub: string }[] = [
 
 // Challenges moved server-side (migrations 0015-0017) — no longer part of
 // the local-storage reset list.
-const LOCAL_KEYS = [TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY];
+//
+// M26: this used to silently omit several other local-only keys. Reviewed
+// each rather than just adding everything — MYGOALS_KEY, MY_AFFIRMATIONS_KEY,
+// and BALANCE_HISTORY_KEY are genuine trackers/logs like the original five
+// (and BALANCE_HISTORY_KEY specifically becomes stale/nonsensical once the
+// trackers it's derived from reset), so they're included now. Deliberately
+// NOT included, because they're settings/account state rather than trackers
+// and resetting them here would be a surprising side effect of "reset my
+// tobacco/mood logs": SUPPORT_CONTACTS_KEY (a user's trusted contacts —
+// safety-relevant, shouldn't vanish from an unrelated reset), PREMIUM_KEY
+// (plan status), BADGES_KEY (an earned badge flag), PDF_PREFS_KEY and
+// TONE_KEY (preferences), ONBOARDING_CONTEXT_KEY (profile context, not a log).
+const LOCAL_KEYS = [
+  TOBACCO_KEY, ALCOHOL_KEY, STUDY_KEY, SCREEN_KEY, MIND_KEY,
+  MYGOALS_KEY, MY_AFFIRMATIONS_KEY, BALANCE_HISTORY_KEY,
+];
 
 function levelInfo(xp: number) {
   const { level, into, span, maxed } = levelProgress(xp);
@@ -154,7 +170,7 @@ export default function ProfileScreen() {
   }
 
   function resetAppData() {
-    confirm('Reset app data?', 'This clears all local trackers on this device — tobacco/alcohol/study/screen logs and your last mood + affirmation. Your account, XP, streak, and challenges are untouched.', [
+    confirm('Reset app data?', 'This clears all local trackers on this device — tobacco/alcohol/study/screen logs, your last mood + affirmation, your goals list, and your custom affirmations. Your account, XP, streak, challenges, trusted contacts, and preferences are untouched.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Reset',
