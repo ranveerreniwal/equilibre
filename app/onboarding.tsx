@@ -21,7 +21,7 @@ import { colors, typography } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { useFeedback } from '../lib/useFeedback';
 import { useMarkOnboardingDone } from './_layout';
-import { setJSON } from '../lib/localStore';
+import { setJSON, sanitizeName } from '../lib/localStore';
 import {
   ONBOARDING_CONTEXT_KEY, OnboardingMotivation, OnboardingPastHelp,
   TONE_KEY, Tone,
@@ -90,7 +90,7 @@ export default function Onboarding() {
     if (!uid) { setSaving(false); return; }
     const { error } = await supabase
       .from('profiles')
-      .update({ display_name: name.trim() || 'Friend', focus_areas: selected })
+      .update({ display_name: sanitizeName(name) || 'Friend', focus_areas: selected })
       .eq('id', uid);
     setSaving(false);
     if (error) return show(error.message, 'error');

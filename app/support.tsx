@@ -52,6 +52,11 @@ export default function SupportScreen() {
     Linking.openURL(`sms:${c.phone}`).catch(() => show('Could not open messages', 'error'));
   }
 
+  // M20: permissive on purpose (real numbers vary — country codes, spaces,
+  // parens) but still catches "that's not a phone number at all" — at least
+  // 7 digits, and nothing beyond digits/+/spaces/dashes/parens.
+  const PHONE_RE = /^[\d+()\-\s]{7,20}$/;
+
   function addContact() {
     prompt('Add a trusted contact', "Their name", (name) => {
       const n = (name ?? '').trim();
@@ -59,6 +64,9 @@ export default function SupportScreen() {
       prompt('Add a trusted contact', `${n}'s phone number`, (phone) => {
         const p = (phone ?? '').trim();
         if (!p) return;
+        if (!PHONE_RE.test(p) || p.replace(/\D/g, '').length < 7) {
+          return show('That doesn\'t look like a phone number.', 'error');
+        }
         setContacts((prev) => [...prev, { id: `c-${Date.now()}`, name: n, phone: p }]);
       }, 'plain-text', '', 'phone-pad');
     });

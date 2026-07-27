@@ -36,8 +36,11 @@ export async function GET(req: Request): Promise<Response> {
   // UTC = local + offset), so "day" boundaries below match the user's own
   // calendar day instead of the server's UTC day.
   const url = new URL(req.url);
-  const tzOffsetMin = Number(url.searchParams.get('tzOffsetMin'));
-  const offsetMs = Number.isFinite(tzOffsetMin) ? tzOffsetMin * 60000 : 0;
+  const tzOffsetMinRaw = Number(url.searchParams.get('tzOffsetMin'));
+  // M12: real UTC offsets never exceed +/-14h (720min covers every real
+  // zone with margin) — clamp rather than trust an arbitrary client value.
+  const tzOffsetMin = Number.isFinite(tzOffsetMinRaw) ? Math.max(-720, Math.min(720, tzOffsetMinRaw)) : 0;
+  const offsetMs = tzOffsetMin * 60000;
   const localDay = (iso: string) => new Date(new Date(iso).getTime() - offsetMs).toISOString().slice(0, 10);
 
   const now = new Date();

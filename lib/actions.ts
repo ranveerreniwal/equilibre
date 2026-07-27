@@ -115,6 +115,12 @@ export async function saveCheckin(
   goal: string,
   reflection: string,
 ): Promise<ActionResult> {
+  // M10: the DB's own CHECK constraint already rejects an out-of-range mood
+  // (checkins.mood between 1 and 10) — this just gives a clean message
+  // before ever hitting the network, instead of a raw constraint error.
+  if (!Number.isInteger(mood) || mood < 1 || mood > 10) {
+    return { ok: false, error: 'Mood must be between 1 and 10.' };
+  }
   try {
     const id = await uid();
     if (!id) return { ok: false, error: 'Not signed in.' };
@@ -134,6 +140,9 @@ export async function saveCheckin(
 // Mood log (standalone quick mood, distinct from the full check-in)
 // ----------------------------------------------------------------------------
 export async function logMood(score: number): Promise<ActionResult> {
+  if (!Number.isInteger(score) || score < 1 || score > 10) {
+    return { ok: false, error: 'Mood must be between 1 and 10.' };
+  }
   try {
     const id = await uid();
     if (!id) return { ok: false, error: 'Not signed in.' };

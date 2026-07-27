@@ -39,7 +39,7 @@ import {
 import { levelProgress } from '../../lib/xp';
 import { getAiConsent, setAiConsent } from '../../lib/aiConsent';
 import { setNotifsEnabled, requestNotifPermission, reconcileNotifsEnabled, getNotifPermissionStatus } from '../../lib/notifications';
-import { useLocalState } from '../../lib/localStore';
+import { useLocalState, sanitizeName } from '../../lib/localStore';
 
 // All four themes are free — no Petals, no unlocking.
 const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: string }[] = [
@@ -207,7 +207,7 @@ export default function ProfileScreen() {
 
   function editName() {
     prompt('Edit your name', 'Shown across the app — this is just for you.', async (text) => {
-      const next = (text ?? '').trim().slice(0, 24);
+      const next = sanitizeName(text ?? '').slice(0, 24);
       if (!next) return show('Name cannot be empty', 'error');
       const { data: auth } = await supabase.auth.getUser();
       const uid = auth?.user?.id;
