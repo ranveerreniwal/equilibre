@@ -18,7 +18,7 @@
 // ============================================================================
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, View, Pressable, Animated, StyleSheet } from 'react-native';
+import { Modal, View, Pressable, Animated, Easing, Dimensions, StyleSheet } from 'react-native';
 import { Text } from './ui';
 import { colors, typography } from './theme';
 import { useTheme } from './ThemeProvider';
@@ -28,7 +28,10 @@ import { TONE_KEY, DEFAULT_TONE } from './trackers';
 import { toneText } from './tone';
 
 const PETAL_COUNT = 8;
-const AUTO_DISMISS_MS = 3000;
+const AUTO_DISMISS_MS = 3600;
+// How far each petal falls after the burst — from screen center down near the
+// bottom edge, not just a short drift.
+const FALL_DISTANCE = Dimensions.get('window').height / 2 - 70;
 
 export function LevelUpOverlay() {
   const { palette } = useTheme();
@@ -38,7 +41,8 @@ export function LevelUpOverlay() {
   const opacity = useRef(new Animated.Value(0)).current;
   const petals = useRef(
     Array.from({ length: PETAL_COUNT }, () => ({
-      progress: new Animated.Value(0),
+      burst: new Animated.Value(0), // quick radial pop outward from the level number
+      fall: new Animated.Value(0),  // then settles toward the bottom of the screen
       opacity: new Animated.Value(0),
     })),
   ).current;
@@ -52,7 +56,8 @@ export function LevelUpOverlay() {
     scale.setValue(0.8);
     opacity.setValue(0);
     petals.forEach((p) => {
-      p.progress.setValue(0);
+      p.burst.setValue(0);
+      p.fall.setValue(0);
       p.opacity.setValue(0);
     });
 
@@ -61,14 +66,25 @@ export function LevelUpOverlay() {
       Animated.timing(opacity, { toValue: 1, duration: 220, useNativeDriver: true }),
     ]).start();
 
+    // Each petal: pop in, burst outward from the new level number, then drift
+    // down to settle near the bottom of the screen, then slowly fade —
+    // rather than bursting and fading in place.
     Animated.stagger(
       40,
       petals.map((p) =>
-        Animated.parallel([
-          Animated.timing(p.progress, { toValue: 1, duration: 700, useNativeDriver: true }),
-          Animated.sequence([
-            Animated.timing(p.opacity, { toValue: 1, duration: 120, useNativeDriver: true }),
-            Animated.timing(p.opacity, { toValue: 0, duration: 400, delay: 200, useNativeDriver: true }),
+        Animated.sequence([
+          Animated.timing(p.opacity, { toValue: 1, duration: 100, useNativeDriver: true }),
+          Animated.timing(p.burst, {
+            toValue: 1, duration: 350, easing: Easing.out(Easing.cubic), useNativeDriver: true,
+          }),
+          Animated.parallel([
+            Animated.timing(p.fall, {
+              toValue: 1, duration: 1400, easing: Easing.in(Easing.quad), useNativeDriver: true,
+            }),
+            Animated.sequence([
+              Animated.delay(600),
+              Animated.timing(p.opacity, { toValue: 0, duration: 800, useNativeDriver: true }),
+            ]),
           ]),
         ]),
       ),
@@ -94,8 +110,8 @@ export function LevelUpOverlay() {
         <View style={styles.anchor}>
           {petals.map((p, i) => {
             const angle = (i / PETAL_COUNT) * Math.PI * 2;
-            const dx = Math.cos(angle) * 90;
-            const dy = Math.sin(angle) * 90;
+            const dx = Math.cos(angle) * 70;
+            const dy = Math.sin(angle) * 70;
             return (
               <Animated.Text
                 key={i}
@@ -104,8 +120,9 @@ export function LevelUpOverlay() {
                   {
                     opacity: p.opacity,
                     transform: [
-                      { translateX: p.progress.interpolate({ inputRange: [0, 1], outputRange: [0, dx] }) },
-                      { translateY: p.progress.interpolate({ inputRange: [0, 1], outputRange: [0, dy] }) },
+                      { translateX: p.burst.interpolate({ inputRange: [0, 1], outputRange: [0, dx] }) },
+                      { translateY: p.burst.interpolate({ inputRange: [0, 1], outputRange: [0, dy] }) },
+                      { translateY: p.fall.interpolate({ inputRange: [0, 1], outputRange: [0, FALL_DISTANCE] }) },
                     ],
                   },
                 ]}
