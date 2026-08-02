@@ -16,9 +16,11 @@
 // top-to-bottom cascade down off-screen while fading.
 //
 // Petals are small SVG shapes (not emoji) specifically so they can be tinted
-// to Équilibre's actual palette (colors.rose/roseDeep/pink/blushDeep) —
-// emoji glyphs carry their own fixed color and can't be recolored to match
-// a brand palette. Kept the reference video's dark, out-of-frame background
+// to Équilibre's actual palette (colors.rose/roseDeep/pink/blushDeep) and
+// shaped like an actual cherry-blossom petal (rounded base, notched tip,
+// radial-gradient shading) — emoji glyphs carry their own fixed color/shape
+// and can't be recolored or reshaped to match a brand palette. Kept the
+// reference video's dark, out-of-frame background
 // idea as this app's own existing dimmed modal overlay (matches every other
 // modal in the app — CrisisAccess, confirms, prompts) rather than the
 // video's plain white studio backdrop, which would clash with everywhere
@@ -37,13 +39,14 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, View, Pressable, Animated, Easing, Dimensions, StyleSheet } from 'react-native';
-import Svg, { Ellipse, Circle } from 'react-native-svg';
+import Svg, { Path, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { Text } from './ui';
 import { colors, typography } from './theme';
 import { onLevelUp } from './levelUpBus';
 import { useLocalState } from './localStore';
 import { TONE_KEY, DEFAULT_TONE } from './trackers';
 import { toneText } from './tone';
+import { haptics } from './haptics';
 
 // ---- 5x7 dot-matrix digit font (1 = lit cell), classic LED-sign style -----
 const DIGIT_FONT: Record<string, string[]> = {
@@ -93,18 +96,36 @@ function numeralWidth(level: number): number {
 }
 
 // ---- petal shape ------------------------------------------------------------
-// A single elongated ellipse reads as "a petal" on its own and merges into a
-// dense flower-like mass once dozens overlap in the numeral — matching how
-// the reference video's individual falling petals accumulate into clusters,
-// rather than each particle being its own multi-petal flower (far cheaper to
-// render at ~170 instances, and closer to what's actually happening there).
-const PETAL_COLORS = [colors.rose, colors.roseDeep, colors.pink, colors.blushDeep];
+// A true cherry-blossom silhouette (rounded base tapering to a notched tip,
+// like the real thing) instead of a flat ellipse, shaded with a radial
+// gradient (pale near the base, deeper toward the tip) plus a faint center
+// vein — reads as an actual petal catching light rather than a solid confetti
+// chip, matching the reference video's realism without needing a raster
+// asset or a new rendering dependency (still plain react-native-svg).
+const PETAL_TONES: [string, string][] = [
+  [colors.blushDeep, colors.pink],
+  [colors.pink, colors.rose],
+  [colors.rose, colors.roseDeep],
+  [colors.blushDeep, colors.roseDeep],
+];
+const PETAL_PATH =
+  'M12 21.5 C5.5 17.3 3.3 10.6 6.3 5.8 C7.9 3.3 10 2 12 4.6 C14 2 16.1 3.3 17.7 5.8 C20.7 10.6 18.5 17.3 12 21.5 Z';
 
-function Petal({ color, size }: { color: string; size: number }) {
+let gradSeq = 0;
+
+function Petal({ base, tip, size }: { base: string; tip: string; size: number }) {
+  const id = useMemo(() => `eqPetalGrad${gradSeq++}`, []);
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Ellipse cx={12} cy={12} rx={10} ry={6.5} fill={color} />
-      <Circle cx={12} cy={12} r={2} fill={colors.gold} opacity={0.55} />
+      <Defs>
+        <RadialGradient id={id} cx="50%" cy="78%" r="75%">
+          <Stop offset="0%" stopColor="#fff" stopOpacity={0.5} />
+          <Stop offset="40%" stopColor={base} stopOpacity={1} />
+          <Stop offset="100%" stopColor={tip} stopOpacity={1} />
+        </RadialGradient>
+      </Defs>
+      <Path d={PETAL_PATH} fill={`url(#${id})`} stroke={tip} strokeOpacity={0.3} strokeWidth={0.4} />
+      <Path d="M12 19.5 C11.4 15, 11.4 8.5, 12 4.6" stroke={tip} strokeOpacity={0.35} strokeWidth={0.5} fill="none" />
     </Svg>
   );
 }
@@ -114,10 +135,10 @@ function Petal({ color, size }: { color: string; size: number }) {
 // and holds together rather than drifting in unevenly.
 const TARGET_TOTAL_PETALS = 170;
 const PETAL_POOL_SIZE = 260; // generous cap; a 3-digit level uses ~180-220 of these
-const STAGGER_STEP_MS = 1.3; // per-petal pop-in/burst offset, for an organic (non-uniform) confetti burst
-const BURST_MS = 450;        // confetti bursts outward from center
-const CONVERGE_MS = 550;     // then gathers into the number's shape
-const GATHER_END_MS = 1300;  // global checkpoint: every petal has arrived by here
+const STAGGER_STEP_MS = 0.9; // per-petal pop-in/burst offset, for an organic (non-uniform) confetti burst
+const BURST_MS = 380;        // confetti bursts outward from center — kept snappy, not sluggish
+const CONVERGE_MS = 460;     // then gathers into the number's shape
+const GATHER_END_MS = 1000;  // global checkpoint: every petal has arrived by here
 const HOLD_MS = 700;         // number stays fully formed and readable
 const CASCADE_START_MS = GATHER_END_MS + HOLD_MS;
 const ROW_DELAY_STEP_MS = 90; // rolling cascade: top rows dissolve before bottom rows
@@ -132,7 +153,8 @@ interface PetalPlan {
   scatterX: number; scatterY: number;
   spinDeg: number;
   staggerMs: number;
-  color: string;
+  base: string;
+  tip: string;
   size: number;
 }
 
@@ -149,9 +171,10 @@ export function LevelUpOverlay() {
   ).current;
   const captionOpacity = useRef(new Animated.Value(0)).current;
   const shadowOpacity = useRef(new Animated.Value(0)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
   const dismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => onLevelUp(setLevel), []);
+  useEffect(() => onLevelUp((lvl) => { haptics.success(); setLevel(lvl); }), []);
 
   // Randomized once per actual level-up (not on every re-render — e.g. a
   // theme toggle mid-animation shouldn't reshuffle petal positions), since
@@ -165,19 +188,27 @@ export function LevelUpOverlay() {
     for (const cell of cells) {
       for (let k = 0; k < perCell; k++) {
         const angle = Math.random() * Math.PI * 2;
-        const dist = 70 + Math.random() * 150;
-        // Jitter wider than the cell itself so neighboring lit cells'
-        // petals overlap and read as one filled, solid numeral (like the
-        // reference video) instead of a thin dotted outline.
+        const dist = 50 + Math.random() * 90;
+        const tone = PETAL_TONES[Math.floor(Math.random() * PETAL_TONES.length)];
+        // Triangular jitter (sum of two uniforms) instead of a flat uniform
+        // spread — most petals cluster tight to the cell's true center, with
+        // only the tail reaching into neighboring cells for overlap/fill, so
+        // the numeral reads as a crisp shape rather than a loose scatter.
+        const jitterX = (Math.random() + Math.random() - 1) * CELL_SIZE * 0.7;
+        const jitterY = (Math.random() + Math.random() - 1) * CELL_SIZE * 0.7;
         plan.push({
-          numeralDx: cell.dx + (Math.random() - 0.5) * CELL_SIZE * 1.15,
-          numeralDy: cell.dy + (Math.random() - 0.5) * CELL_SIZE * 1.15,
+          numeralDx: cell.dx + jitterX,
+          numeralDy: cell.dy + jitterY,
           row: cell.row,
           scatterX: Math.cos(angle) * dist,
           scatterY: Math.sin(angle) * dist,
-          spinDeg: (180 + Math.random() * 360) * (Math.random() < 0.5 ? 1 : -1),
+          // A gentle tumble, not a wild spin — large rotation compounded
+          // with 170 petals all repositioning at once read as chaotic
+          // during convergence rather than a controlled assembly.
+          spinDeg: (20 + Math.random() * 70) * (Math.random() < 0.5 ? 1 : -1),
           staggerMs: 0,
-          color: PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)],
+          base: tone[0],
+          tip: tone[1],
           size: 16 + Math.random() * 10,
         });
       }
@@ -195,6 +226,12 @@ export function LevelUpOverlay() {
     });
     captionOpacity.setValue(0);
     shadowOpacity.setValue(0);
+    backdropOpacity.setValue(0);
+
+    // Fast, fully JS-driven backdrop fade (Modal itself uses animationType
+    // "none" — its own native fade transition was stacking on top of this
+    // one, making the whole thing feel like it took a beat to "wake up").
+    Animated.timing(backdropOpacity, { toValue: 1, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
 
     const animations = petalPlan.map((plan, i) => {
       const petal = petals[i];
@@ -210,9 +247,9 @@ export function LevelUpOverlay() {
           Animated.timing(petal.rotate, { toValue: 0.7, duration: BURST_MS, easing: Easing.out(Easing.quad), useNativeDriver: true }),
         ]),
         Animated.parallel([
-          Animated.timing(petal.x, { toValue: plan.numeralDx, duration: CONVERGE_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-          Animated.timing(petal.y, { toValue: plan.numeralDy, duration: CONVERGE_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-          Animated.timing(petal.rotate, { toValue: 1, duration: CONVERGE_MS, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+          Animated.timing(petal.x, { toValue: plan.numeralDx, duration: CONVERGE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+          Animated.timing(petal.y, { toValue: plan.numeralDy, duration: CONVERGE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+          Animated.timing(petal.rotate, { toValue: 1, duration: CONVERGE_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
         ]),
         Animated.delay(holdDelay + rowDelay),
         Animated.parallel([
@@ -261,8 +298,8 @@ export function LevelUpOverlay() {
   const shadowWidth = numeralWidth(level) * 0.85;
 
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={close}>
-      <Pressable style={styles.overlay} onPress={close}>
+    <Modal transparent visible animationType="none" onRequestClose={close}>
+      <AnimatedPressable style={[styles.overlay, { opacity: backdropOpacity }]} onPress={close}>
         <Animated.View
           style={[
             styles.shadow,
@@ -295,7 +332,7 @@ export function LevelUpOverlay() {
                 },
               ]}
             >
-              <Petal color={plan.color} size={plan.size} />
+              <Petal base={plan.base} tip={plan.tip} size={plan.size} />
             </Animated.View>
           );
         })}
@@ -316,13 +353,19 @@ export function LevelUpOverlay() {
             })}
           </Text>
         </Animated.View>
-      </Pressable>
+      </AnimatedPressable>
     </Modal>
   );
 }
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(26,14,20,0.55)' },
+  // Near-opaque on purpose: at the old 0.55 alpha, a light screen underneath
+  // (e.g. cream) bled through and washed this out into a muddy grey instead
+  // of a proper dark stage for the petals — this needs to read as a dark
+  // backdrop regardless of what screen it's covering.
+  overlay: { flex: 1, backgroundColor: 'rgba(20,10,15,0.96)' },
   petal: { position: 'absolute', top: '50%', left: '50%' },
   shadow: { position: 'absolute', top: '50%', left: '50%', backgroundColor: 'rgba(0,0,0,0.35)' },
   caption: { position: 'absolute', left: 24, right: 24 },

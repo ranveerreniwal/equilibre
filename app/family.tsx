@@ -14,13 +14,12 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View, StyleSheet, Switch, Pressable, Platform } from 'react-native';
+import { ScrollView, View, StyleSheet, Switch, Pressable, Platform, ActivityIndicator } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
 import { Icon } from '../lib/icons';
-import { colors } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useConfirm } from '../lib/useConfirm';
@@ -41,38 +40,58 @@ function fmtBedtime(t: string | null): string {
   return `${hour12}:${m} ${ampm}`;
 }
 
+// Shared shape for the `show` prop both sub-components take — AdultDashboard
+// and ChildView each used to own a separate useFeedback() instance and
+// render their own <Feedback/> inside this screen's single shared
+// ScrollView. Feedback's position:'absolute' needs the actual screen as its
+// positioning context, not the ScrollView's own scrolling content, so
+// nesting it (twice, in two different components) inside the ScrollView
+// meant a toast could render off-screen above whatever was actually
+// visible. Lifting useFeedback() up here and rendering the one Feedback as
+// a sibling of the ScrollView fixes both call sites at once.
+type ShowFn = (message: string, kind?: 'success' | 'error' | 'info') => void;
+
 export default function Family() {
   const { palette } = useTheme();
   const { profile } = useProfile();
   const router = useRouter();
+  const { show, Feedback } = useFeedback();
   const isAdult = profile?.accountType === 'adult';
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
         <Text variant="title">Family</Text>
       </View>
-      {isAdult ? <AdultDashboard /> : <ChildView linkMode={profile?.linkMode ?? null} />}
-    </ScrollView>
+      {isAdult ? <AdultDashboard show={show} /> : <ChildView show={show} linkMode={profile?.linkMode ?? null} />}
+      </ScrollView>
+    </View>
   );
 }
 
 // ---------------------------------------------------------------------------
 // ADULT
 // ---------------------------------------------------------------------------
-function AdultDashboard() {
+function AdultDashboard({ show }: { show: ShowFn }) {
   const { palette } = useTheme();
-  const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
   const { confirm, Confirm } = useConfirm();
   const [label, setLabel] = useState('');
   const [code, setCode] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
   const [deps, setDeps] = useState<Dependent[]>([]);
   const [locs, setLocs] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    setDeps(await listDependents());
+    try {
+      setDeps(await listDependents());
+    } finally {
+      setLoading(false);
+    }
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -98,8 +117,16 @@ function AdultDashboard() {
     );
   }
 
+  // No guard here used to mean a rapid double-tap fired two real
+  // generateCode() calls before the first one's result ever came back —
+  // each one a genuine, valid guardian code, silently wasted (7-day
+  // expiry, single-use, so not a security issue, just an easy-to-hit
+  // papercut with no feedback that it happened).
   async function gen() {
+    if (generating) return;
+    setGenerating(true);
     const res = await generateCode(label.trim());
+    setGenerating(false);
     if (!res.ok) return show(res.error, 'error');
     setCode(res.code);
     show('Code generated', 'success');
@@ -147,7 +174,6 @@ function AdultDashboard() {
 
   return (
     <>
-      <Feedback />
       <Prompt />
       <Confirm />
       <Text variant="muted" style={{ marginBottom: 16 }}>
@@ -158,7 +184,7 @@ function AdultDashboard() {
       <Card>
         <Text variant="label" style={{ marginBottom: 8 }}>Generate a guardian code</Text>
         <Input placeholder="Nickname (e.g. Sam)" value={label} onChangeText={setLabel} />
-        <Button title="Generate code" onPress={gen} style={{ marginTop: 8 }} />
+        <Button title="Generate code" onPress={gen} loading={generating} style={{ marginTop: 8 }} />
         {code && (
           <View style={{ marginTop: 12, alignItems: 'center' }}>
             <Text style={{ fontSize: 26, fontWeight: '800', color: palette.accent, letterSpacing: 3 }}>{code}</Text>
@@ -171,7 +197,9 @@ function AdultDashboard() {
 
       {/* Connected accounts */}
       <Text variant="label" style={{ marginTop: 8, marginBottom: 10 }}>Connected accounts</Text>
-      {deps.length === 0 ? (
+      {loading ? (
+        <ActivityIndicator color={palette.accent} style={{ marginVertical: 12 }} />
+      ) : deps.length === 0 ? (
         <Text variant="muted">No one is linked yet. Generate a code to invite someone.</Text>
       ) : deps.map((d) => (
         <Card key={d.linkId}>
@@ -233,9 +261,8 @@ function AdultDashboard() {
 // ---------------------------------------------------------------------------
 // CHILD
 // ---------------------------------------------------------------------------
-function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) {
+function ChildView({ show, linkMode }: { show: ShowFn; linkMode: 'linked' | 'independent' | null }) {
   const { palette } = useTheme();
-  const { show, Feedback } = useFeedback();
   const { confirm, Confirm } = useConfirm();
   const [link, setLink] = useState<GuardianLink | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -313,7 +340,7 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
           width: 48, height: 48, borderRadius: 24, backgroundColor: palette.surfaceAlt,
           alignItems: 'center', justifyContent: 'center', marginBottom: 14,
         }}>
-          <Icon name="shield" size={22} color={colors.roseDeep} />
+          <Icon name="shield" size={22} color={palette.accent} />
         </View>
         <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 6, textAlign: 'center' }}>Private account</Text>
         <Text variant="muted" style={{ textAlign: 'center', lineHeight: 19 }}>
@@ -329,7 +356,6 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
   if (!link) {
     return (
       <Card style={{ marginTop: 12 }}>
-        <Feedback />
         <Text variant="muted" style={{ marginBottom: 12 }}>
           No guardian is linked yet — if your code didn't work the first time, try again below.
         </Text>
@@ -347,7 +373,6 @@ function ChildView({ linkMode }: { linkMode: 'linked' | 'independent' | null }) 
 
   return (
     <>
-      <Feedback />
       <Confirm />
       <Card variant="tint" style={{ borderColor: palette.accent, marginTop: 12 }}>
         <Text variant="label">Your guardian</Text>

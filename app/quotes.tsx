@@ -16,7 +16,7 @@ import { FlatList, ScrollView, View, StyleSheet, Pressable } from 'react-native'
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
-import { colors, typography } from '../lib/theme';
+import { typography } from '../lib/theme';
 import { searchQuotes, quoteOfTheDay, QUOTE_CATEGORIES } from '../lib/quotes';
 import { useLocalState } from '../lib/localStore';
 import { MIND_KEY, DEFAULT_MIND, MY_AFFIRMATIONS_KEY, DEFAULT_MY_AFFIRMATIONS, MyAffirmation } from '../lib/trackers';
@@ -68,7 +68,6 @@ export default function Quotes() {
 
   const listHeader = (
     <>
-      <Feedback />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
         <Text variant="title">Wisdom</Text>
@@ -106,8 +105,8 @@ export default function Quotes() {
                 "{a.text}"
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
-                <Mini style={{ color: colors.roseDeep, fontWeight: '700' }}>— {a.author}</Mini>
-                <Pressable onPress={() => deleteMyAffirmation(a.id)} hitSlop={8}>
+                <Mini style={{ color: palette.accent, fontWeight: '700' }}>— {a.author}</Mini>
+                <Pressable onPress={() => deleteMyAffirmation(a.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete affirmation">
                   <Text style={{ color: palette.textMuted, fontSize: 18 }}>×</Text>
                 </Pressable>
               </View>
@@ -148,22 +147,33 @@ export default function Quotes() {
   );
 
   return (
-    <FlatList
-      style={{ backgroundColor: palette.bg }}
-      contentContainerStyle={styles.wrap}
-      data={results}
-      keyExtractor={(quote) => quote.id}
-      ListHeaderComponent={listHeader}
-      renderItem={({ item: quote }) => (
-        <Card>
-          <Text style={{ color: palette.text, fontFamily: typography.serif, fontStyle: 'italic', fontSize: 15, lineHeight: 21 }}>
-            "{quote.text}"
-          </Text>
-          <Mini style={{ marginTop: 8, color: colors.roseDeep, fontWeight: '700' }}>— {quote.author}</Mini>
-          <Button title="Set as today's affirmation" variant="ghost" size="sm" onPress={() => setAsAffirmation(quote.text, quote.author)} style={{ marginTop: 10 }} />
-        </Card>
-      )}
-    />
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute', which needs the actual screen
+          as its positioning context — it used to live inside listHeader,
+          which scrolls away with the FlatList's content. This list runs to
+          185 results, and "Set as today's affirmation" is on every single
+          card, so a toast fired from a quote scrolled deep into the list
+          rendered off-screen up near the header every time. Rendered as a
+          sibling of the FlatList here instead, it stays fixed to the real
+          viewport regardless of scroll position. */}
+      <Feedback />
+      <FlatList
+        style={{ backgroundColor: palette.bg }}
+        contentContainerStyle={styles.wrap}
+        data={results}
+        keyExtractor={(quote) => quote.id}
+        ListHeaderComponent={listHeader}
+        renderItem={({ item: quote }) => (
+          <Card>
+            <Text style={{ color: palette.text, fontFamily: typography.serif, fontStyle: 'italic', fontSize: 15, lineHeight: 21 }}>
+              "{quote.text}"
+            </Text>
+            <Mini style={{ marginTop: 8, color: palette.accent, fontWeight: '700' }}>— {quote.author}</Mini>
+            <Button title="Set as today's affirmation" variant="ghost" size="sm" onPress={() => setAsAffirmation(quote.text, quote.author)} style={{ marginTop: 10 }} />
+          </Card>
+        )}
+      />
+    </View>
   );
 }
 

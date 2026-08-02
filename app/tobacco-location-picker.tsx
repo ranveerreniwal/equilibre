@@ -181,6 +181,8 @@ export default function TobaccoLocationPicker() {
           onPress={runSearch}
           disabled={searching}
           hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel="Search"
           style={[styles.searchBtn, { backgroundColor: palette.surface, borderColor: palette.border, opacity: searching ? 0.5 : 1 }]}
         >
           <Icon name="search" size={18} color={palette.accent} />

@@ -18,13 +18,14 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, Button, Input, Mini } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
-import { colors, typography } from '../../lib/theme';
+import { typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
 import { usePrompt } from '../../lib/usePrompt';
 import { useConfirm } from '../../lib/useConfirm';
 import { useProfile } from '../../lib/useProfile';
 import { listFeed, createPost, createReply, deletePost, deleteReply, reportContent, toggleLike, PostRow, ReplyRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
 import { moderateText, getModState, recordStrike, modBlockedRemainingMs, modFormatDuration } from '../../lib/moderation';
+import { isDecoyMode } from '../../lib/decoyMode';
 
 const PSEUDONYMS: { name: string; icon: IconName }[] = [
   { name: 'Night Owl', icon: 'owl' },
@@ -86,6 +87,13 @@ export default function Community() {
   }
 
   const load = useCallback(async () => {
+    // Decoy PIN / Vault (lib/decoyMode.ts): never fetch or show the real
+    // feed — always render as an empty community instead. See that file's
+    // header comment for what is and isn't covered by decoy mode.
+    if (isDecoyMode()) {
+      setFeed([]);
+      return;
+    }
     const res = await listFeed();
     if (res.ok) {
       setFeed(res.data);
@@ -143,6 +151,12 @@ export default function Community() {
     // and busy actually becoming true where a second fast tap could slip
     // through moderation and insert twice.
     if (busy || !body.trim() || composerDisabled) return;
+    // Decoy mode: fake the same success path without ever actually posting.
+    if (isDecoyMode()) {
+      setBody('');
+      show(`+${XP.community_post} XP`, 'success');
+      return;
+    }
     setBusy(true);
     if (!(await passesModeration(body))) { setBusy(false); return; }
     const res = await createPost(body.trim());
@@ -266,7 +280,6 @@ export default function Community() {
 
   const listHeader = (
     <>
-      <Feedback />
       <Prompt />
       <Confirm />
       <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Community</Text>
@@ -310,7 +323,16 @@ export default function Community() {
   );
 
   return (
-    <FlatList
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute', which needs the actual screen
+          as its positioning context — it used to live inside listHeader,
+          which scrolls away with the FlatList's content. Liking/replying/
+          reporting all fire from cards deep in the feed, so a toast from
+          any of those rendered off-screen up near the header. Rendered as
+          a sibling of the FlatList here instead, it stays fixed to the
+          real viewport regardless of scroll position. */}
+      <Feedback />
+      <FlatList
       style={{ backgroundColor: palette.bg }}
       contentContainerStyle={styles.wrap}
       data={feed}
@@ -366,7 +388,7 @@ export default function Community() {
                 {p.replies.map((r) => {
                   const ralias = nameFor(r.author_id);
                   return (
-                    <View key={r.id} style={{ backgroundColor: colors.blush, borderRadius: 12, padding: 10, marginTop: 6 }}>
+                    <View key={r.id} style={{ backgroundColor: palette.surfaceAlt, borderRadius: 12, padding: 10, marginTop: 6 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                         <Text style={{ fontSize: 11, fontWeight: '700', color: palette.accent, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{ralias.name}</Text>
                         {profile && r.author_id === profile.id ? (
@@ -379,7 +401,7 @@ export default function Community() {
                           </Pressable>
                         )}
                       </View>
-                      <Text style={{ fontSize: 12.5, color: colors.ink, marginTop: 2, lineHeight: 18 }}>{r.body}</Text>
+                      <Text style={{ fontSize: 12.5, color: palette.text, marginTop: 2, lineHeight: 18 }}>{r.body}</Text>
                     </View>
                   );
                 })}
@@ -398,7 +420,8 @@ export default function Community() {
           </Card>
         );
       }}
-    />
+      />
+    </View>
   );
 }
 

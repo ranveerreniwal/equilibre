@@ -2,8 +2,9 @@
 // app/auth/reset-password.tsx — completes the forgot-password flow.
 // ----------------------------------------------------------------------------
 // Reached only via the real reset link forgotPassword() emails
-// (redirectTo: 'equilibre://auth/reset-password'). Establishes a recovery
-// session from whatever the link's URL actually contains (see
+// (redirectTo: the deployed web app's own /auth/reset-password — see
+// lib/auth.ts's WEB_ORIGIN). Establishes a recovery session from
+// whatever the link's URL actually contains (see
 // lib/auth.ts's establishRecoverySession — handles both PKCE and implicit
 // flow shapes), then lets the user set a new password via a real
 // supabase.auth.updateUser() call.
@@ -95,7 +96,7 @@ export default function ResetPasswordScreen() {
               <Text variant="muted" style={{ textAlign: 'center', marginTop: 12, marginBottom: 16 }}>
                 {linkError}
               </Text>
-              <Button title="Back to sign in" onPress={() => router.replace('/auth/adult')} />
+              <Button title="Back to sign in" onPress={() => router.replace('/auth/signin')} />
             </>
           )}
 
@@ -127,5 +128,5 @@ export default function ResetPasswordScreen() {
 
 const styles = StyleSheet.create({
   wrap: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  inner: { width: '100%', maxWidth: 360, alignItems: 'center' },
+  inner: { width: '100%', alignItems: 'center' },
 });

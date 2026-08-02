@@ -19,7 +19,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Button, Input, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
-import { colors } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { useConfirm } from '../lib/useConfirm';
 import { apiGet, apiPost } from '../lib/api';
@@ -174,8 +173,14 @@ export default function LetterScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content (a toast fired
+          while reading past letters below the fold otherwise renders
+          off-screen). Confirm is unaffected — it uses a real <Modal>. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
       <Confirm />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
@@ -199,7 +204,7 @@ export default function LetterScreen() {
             {pendingPhotos.map((uri) => (
               <View key={uri}>
                 <Image source={{ uri }} style={styles.thumb} transition={150} />
-                <Pressable onPress={() => removePendingPhoto(uri)} style={styles.thumbRemove} hitSlop={8}>
+                <Pressable onPress={() => removePendingPhoto(uri)} style={styles.thumbRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove photo">
                   <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700', lineHeight: 14 }}>×</Text>
                 </Pressable>
               </View>
@@ -252,7 +257,7 @@ export default function LetterScreen() {
                   { backgroundColor: isDark ? 'rgba(15,10,12,0.78)' : 'rgba(255,246,250,0.82)' },
                 ]}
               >
-                <Icon name="lock" size={22} color={colors.roseDeep} strokeWidth={1.8} />
+                <Icon name="lock" size={22} color={palette.accent} strokeWidth={1.8} />
                 <Text variant="label" style={{ marginTop: 6 }}>Sealed</Text>
                 <Text variant="muted">Opens in {daysLeft(l.unlock_at)} day{daysLeft(l.unlock_at) === 1 ? '' : 's'}.</Text>
               </View>
@@ -264,7 +269,8 @@ export default function LetterScreen() {
         </Card>
       ))}
 
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

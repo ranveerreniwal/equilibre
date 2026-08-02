@@ -7,7 +7,7 @@
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View, Pressable, Modal, StyleSheet } from 'react-native';
+import { ScrollView, View, Pressable, Modal, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Button, Card, BackButton, Mini } from '../lib/ui';
@@ -24,19 +24,27 @@ export default function Badges() {
   const [stats, setStats] = useState<BadgeStats | null>(null);
   const [records, setRecords] = useState<PersonalRecords | null>(null);
   const [detail, setDetail] = useState<BadgeDef | SeasonalBadgeDef | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const seasonal = useMemo(() => currentSeasonalBadge(), []);
 
   const load = useCallback(async () => {
+    setError(false);
+    let failed = false;
     try {
       setStats(await loadFullBadgeStats());
     } catch (e) {
       console.error('[badges] loadFullBadgeStats failed', e);
+      failed = true;
     }
     try {
       setRecords(await getPersonalRecords());
     } catch (e) {
       console.error('[badges] getPersonalRecords failed', e);
+      failed = true;
     }
+    setError(failed);
+    setLoading(false);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -64,6 +72,21 @@ export default function Badges() {
       <Text variant="muted" style={{ marginBottom: 16 }}>
         {unlockedCount} of {BADGES.length} earned
       </Text>
+
+      {loading && (
+        <View style={{ alignItems: 'center', paddingVertical: 24 }}>
+          <ActivityIndicator color={palette.accent} />
+        </View>
+      )}
+
+      {!loading && error && (
+        <Card style={{ marginBottom: 16, alignItems: 'center' }}>
+          <Text style={{ color: palette.text, fontSize: 13.5, textAlign: 'center', marginBottom: 10 }}>
+            Couldn't load your badges and records.
+          </Text>
+          <Button title="Retry" variant="ghost" size="sm" onPress={load} />
+        </Card>
+      )}
 
       {prestige && (
         // Deliberately always ink/gold, not palette-driven — a fixed
@@ -109,6 +132,8 @@ export default function Badges() {
               <Pressable
                 key={f || 'general'}
                 onPress={() => setFilter(f)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
                 style={{
                   paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5,
                   borderColor: active ? palette.accent : palette.border,
@@ -132,6 +157,8 @@ export default function Badges() {
             <Pressable
               key={b.key}
               onPress={() => setDetail(b)}
+              accessibilityRole="button"
+              accessibilityLabel={`${b.name}${earned ? ', earned' : ', not earned yet'}`}
               style={[
                 styles.badge,
                 {
@@ -198,7 +225,7 @@ export default function Badges() {
                   // `focus` field) get the earned-once-keep-forever treatment.
                   const detailEarned = 'focus' in detail ? isEarned(detail, stats) : detail.earned(stats);
                   return (
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: detailEarned ? colors.good : palette.text, textAlign: 'center', marginTop: 12 }}>
+                    <Text style={{ fontSize: 13, fontWeight: '700', color: detailEarned ? palette.good : palette.text, textAlign: 'center', marginTop: 12 }}>
                       {detailEarned ? 'Earned ✅' : 'Not earned yet'}
                     </Text>
                   );

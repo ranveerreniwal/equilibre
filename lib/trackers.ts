@@ -48,6 +48,18 @@ export interface AlcoholState {
 }
 export const DEFAULT_ALCOHOL: AlcoholState = { weekLog: {}, costPerDrink: 300, calsPerDrink: 150 };
 
+// Not in ORIGINAL.html — Vaping is tracked as its own screen (app/vaping.tsx),
+// a deliberate addition beyond the original design. Same weekLog shape as
+// alcohol (a real day-by-day log, not a fabricated streak), with pods/puffs
+// as vaping's natural per-unit stat in place of alcohol's calories.
+export const VAPE_KEY = 'eq_vape_v1';
+export interface VapeState {
+  weekLog: Record<string, 'free' | 'vape'>; // 'YYYY-MM-DD' -> outcome
+  costPerPod: number;
+  puffsPerPod: number;
+}
+export const DEFAULT_VAPE: VapeState = { weekLog: {}, costPerPod: 250, puffsPerPod: 200 };
+
 export const STUDY_KEY = 'eq_study_v1';
 // verified: true when the goal was completed by actually answering the
 // verification questions (lib/useTaskVerification.tsx), false/undefined when
@@ -156,6 +168,16 @@ export const TONE_KEY = 'eq_tone_v1';
 export type Tone = 'gentle' | 'direct';
 export interface ToneState { tone: Tone }
 export const DEFAULT_TONE: ToneState = { tone: 'gentle' };
+
+// Which country's crisis helplines to show (lib/crisis.ts's REGION_HELPLINES)
+// — app/support.tsx, app/journal.tsx, and lib/CrisisAccess.tsx all showed
+// India-only numbers regardless of the user's actual location, with no way
+// to change it. Defaults to 'IN' so nothing changes for anyone who hasn't
+// touched Settings — the numbers already shown today stay exactly the same.
+export const REGION_KEY = 'eq_region_v1';
+export type RegionCode = 'IN' | 'US' | 'UK' | 'CA' | 'AU' | 'OTHER';
+export interface RegionState { region: RegionCode }
+export const DEFAULT_REGION: RegionState = { region: 'IN' };
 
 // Two onboarding questions (app/onboarding.tsx) about why the user is here
 // and what's helped before — not shown anywhere as a "profile," just read by

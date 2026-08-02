@@ -45,8 +45,13 @@ export default function PremiumScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content. Confirm is
+          unaffected — it uses a real <Modal>. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Confirm />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
@@ -67,7 +72,7 @@ export default function PremiumScreen() {
         <Mini style={{ marginBottom: 10 }}>What you get</Mini>
         {FEATURES.map((f) => (
           <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 }}>
-            <Icon name="check" size={16} color={isPremium ? colors.good : palette.textMuted} strokeWidth={2} />
+            <Icon name="check" size={16} color={isPremium ? palette.good : palette.textMuted} strokeWidth={2} />
             <Text style={{ fontSize: 13.5, color: palette.text }}>{f}</Text>
           </View>
         ))}
@@ -75,11 +80,11 @@ export default function PremiumScreen() {
 
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Monthly</Mini>
-        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 32, color: colors.roseDeep }}>
+        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 32, color: palette.accent }}>
           ₹199<Text style={{ fontSize: 14, color: palette.textMuted }}>/mo</Text>
         </Text>
         {premium.plan === 'monthly' ? (
-          <Mini style={{ marginTop: 12, color: colors.good }}>Current plan</Mini>
+          <Mini style={{ marginTop: 12, color: palette.good }}>Current plan</Mini>
         ) : (
           <Button title="Upgrade" size="sm" onPress={() => upgrade('monthly')} style={{ marginTop: 12, maxWidth: 200 }} />
         )}
@@ -91,7 +96,7 @@ export default function PremiumScreen() {
           ₹1,599<Text style={{ fontSize: 14, color: palette.textMuted }}>/yr</Text>
         </Text>
         {premium.plan === 'yearly' ? (
-          <Mini style={{ marginTop: 12, color: colors.good }}>Current plan</Mini>
+          <Mini style={{ marginTop: 12, color: palette.good }}>Current plan</Mini>
         ) : (
           <Button title="Upgrade" variant="ghost" size="sm" onPress={() => upgrade('yearly')} style={{ marginTop: 12, maxWidth: 200 }} />
         )}
@@ -102,7 +107,8 @@ export default function PremiumScreen() {
       <Mini style={{ textAlign: 'center', marginTop: 10 }}>
         No payment processor is wired up yet — upgrading here is a real toggle (it actually unlocks content) but doesn't charge any money.
       </Mini>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

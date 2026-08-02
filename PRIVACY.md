@@ -11,7 +11,7 @@ _Last updated: [fill in date of actual review]_
 
 ## Who this is for
 
-Équilibre is a personal wellness app covering tobacco, alcohol, emotional wellbeing,
+Équilibre is a personal wellness app covering tobacco, alcohol, vaping, emotional wellbeing,
 academics, and screen time. Some users are teenagers; some accounts can be linked to a
 parent/guardian account.
 

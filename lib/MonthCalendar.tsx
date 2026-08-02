@@ -14,7 +14,7 @@ import { dayKey } from './useProfile';
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
+export function MonthCalendar({ streakDays }: { streakDays: Set<string> }) {
   const { palette } = useTheme();
 
   const { monthLabel, weeks, daysLeft, nextMonthLabel } = useMemo(() => {
@@ -65,7 +65,7 @@ export function MonthCalendar({ activeDays }: { activeDays: Set<string> }) {
           {week.map((cell, di) => {
             if (!cell) return <View key={di} style={{ flex: 1, aspectRatio: 1 }} />;
             const key = dayKey(cell);
-            const active = activeDays.has(key);
+            const active = streakDays.has(key);
             const isToday = key === todayStr;
             const isPast = key < todayStr;
             const missed = isPast && !active;

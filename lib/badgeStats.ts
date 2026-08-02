@@ -14,15 +14,17 @@ import { getJSON, setJSON, daysBetween } from './localStore';
 import { supabase } from './supabase';
 import {
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
+  VAPE_KEY, DEFAULT_VAPE,
   STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN, MIND_KEY, DEFAULT_MIND,
   BADGES_KEY, DEFAULT_BADGES,
 } from './trackers';
 
 export async function loadFullBadgeStats(): Promise<BadgeStats> {
-  const [remote, tobacco, alcohol, study, screenState, mind, badgesState, earnedRows] = await Promise.all([
+  const [remote, tobacco, alcohol, vape, study, screenState, mind, badgesState, earnedRows] = await Promise.all([
     loadRemoteStats(),
     getJSON(TOBACCO_KEY, DEFAULT_TOBACCO),
     getJSON(ALCOHOL_KEY, DEFAULT_ALCOHOL),
+    getJSON(VAPE_KEY, DEFAULT_VAPE),
     getJSON(STUDY_KEY, DEFAULT_STUDY),
     getJSON(SCREEN_KEY, DEFAULT_SCREEN),
     getJSON(MIND_KEY, DEFAULT_MIND),
@@ -35,6 +37,7 @@ export async function loadFullBadgeStats(): Promise<BadgeStats> {
 
   const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const alcoholFreeDays = Object.values(alcohol.weekLog).filter((v) => v === 'free').length;
+  const vapeFreeDays = Object.values(vape.weekLog).filter((v) => v === 'free').length;
   const grassMissions = Object.values(screenState.missionDone).filter(Boolean).length;
   const verifiedGoals = study.goals.filter((g) => g.done && !!g.verified).length;
 
@@ -55,6 +58,7 @@ export async function loadFullBadgeStats(): Promise<BadgeStats> {
     grassMissions,
     tobaccoDays,
     alcoholFreeDays,
+    vapeFreeDays,
     petalsEarnedTotal: remote.xp,
     verifiedGoals,
     nightOwlEarned,

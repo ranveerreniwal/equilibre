@@ -22,6 +22,7 @@ import { pickRelevantWin, PastWin } from '../lib/pastWins';
 import { tobaccoPersonalBestMessage } from '../lib/personalMilestones';
 import { Lungs } from '../lib/recovery/Lungs';
 import { TOBACCO_MILESTONES, currentTobaccoMilestones } from '../lib/recovery/tobaccoTimeline';
+import { todaysTobaccoFact } from '../lib/tobaccoFacts';
 
 const MILESTONES = [1, 7, 30, 90, 180, 365];
 
@@ -213,8 +214,16 @@ export default function TobaccoScreen() {
   }, [cravingOpen]);
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content (a toast fired
+          from something below the fold — the craving timer, trigger
+          locations — otherwise renders off-screen above whatever's
+          currently visible). Prompt/Confirm are unaffected — both use a
+          real <Modal>. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Prompt />
       <Confirm />
       <View style={styles.header}>
@@ -252,7 +261,7 @@ export default function TobaccoScreen() {
       ) : (
         <Card variant="tint" style={{ alignItems: 'center' }}>
           <Mini>Craving support</Mini>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 40, color: colors.roseDeep, marginVertical: 6 }}>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 40, color: palette.accent, marginVertical: 6 }}>
             {String(Math.floor(cravingSeconds / 60)).padStart(2, '0')}:{String(cravingSeconds % 60).padStart(2, '0')}
           </Text>
           <Text style={{ fontSize: 13, color: palette.text, textAlign: 'center', lineHeight: 19 }}>
@@ -262,7 +271,7 @@ export default function TobaccoScreen() {
             })}
           </Text>
           {cravingWin && (
-            <Text style={{ fontSize: 13, color: colors.roseDeep, textAlign: 'center', lineHeight: 19, marginTop: 8, fontWeight: '600' }}>
+            <Text style={{ fontSize: 13, color: palette.accent, textAlign: 'center', lineHeight: 19, marginTop: 8, fontWeight: '600' }}>
               You've done this before: "{cravingWin.text}"
             </Text>
           )}
@@ -295,15 +304,17 @@ export default function TobaccoScreen() {
             Next: {nextRecoveryMilestone.label} {formatMilestoneEta(nextRecoveryMilestone.days, daysSmokeFreeExact)}
           </Mini>
         )}
-        <View style={{ width: '100%', marginTop: 16, gap: 9 }}>
+        {/* paddingRight clears the persistent crisis-access button fixed at
+            the screen's bottom-right, same as the text above */}
+        <View style={{ width: '100%', marginTop: 16, gap: 9, paddingRight: 44 }}>
           {TOBACCO_MILESTONES.map((m) => {
             const done = daysSmokeFreeExact >= m.days;
             return (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{
                   width: 18, height: 18, borderRadius: 9, borderWidth: 1.5,
-                  borderColor: done ? colors.rose : palette.border,
-                  backgroundColor: done ? colors.rose : 'transparent',
+                  borderColor: done ? palette.accent : palette.border,
+                  backgroundColor: done ? palette.accent : 'transparent',
                   alignItems: 'center', justifyContent: 'center',
                 }}>
                   {done && <Icon name="check-sm" size={10} color="#fff" strokeWidth={2.4} />}
@@ -336,12 +347,10 @@ export default function TobaccoScreen() {
 
       <SectionLabel>Did you know?</SectionLabel>
       <Card>
-        <Text style={{ fontSize: 13, lineHeight: 20, color: palette.text }}>
-          After just <Text style={{ fontWeight: '700' }}>20 minutes</Text> smoke-free, your heart rate drops. After{' '}
-          <Text style={{ fontWeight: '700' }}>1 day</Text>, carbon monoxide clears from your blood.
-        </Text>
+        <Text style={{ fontSize: 13, lineHeight: 20, color: palette.text }}>{todaysTobaccoFact()}</Text>
       </Card>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

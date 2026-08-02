@@ -8,7 +8,7 @@
 // React state holds the value independently of the mask.
 // ============================================================================
 
-import React, { useState } from 'react';
+import React, { forwardRef, useState } from 'react';
 import {
   Text as RNText,
   TextInput,
@@ -24,6 +24,7 @@ import { useTheme } from './ThemeProvider';
 import { radius, colors, typography } from './theme';
 import { Icon, IconName } from './icons';
 import { MiniRing } from './BalanceRing';
+import { haptics } from './haptics';
 
 // ----------------------------------------------------------------------------
 // Text — themed by default, with a few semantic variants.
@@ -69,7 +70,7 @@ export function Button(props: {
 
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => { haptics.tap(); onPress(); }}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={title}
@@ -101,26 +102,38 @@ export function Button(props: {
 // Input — themed text field. When `password` is set, renders a Show/Hide toggle
 // that flips the mask without disturbing the value.
 // ----------------------------------------------------------------------------
-export function Input(
-  props: TextInputProps & { password?: boolean },
-) {
+export const Input = forwardRef<TextInput, TextInputProps & { password?: boolean }>(
+  function Input(props, ref) {
   const { palette } = useTheme();
-  const { password, style, ...rest } = props;
+  const { password, style, onFocus, onBlur, ...rest } = props;
   const [hidden, setHidden] = useState(true);
+  // A small keyboard glyph fades in on the left the moment a field is
+  // focused — a clearer "you can type now" cue than the bare border-color
+  // change alone, especially the instant after a tap before any text shows.
+  const [focused, setFocused] = useState(false);
 
   return (
-    <View style={{ position: 'relative', marginVertical: 6 }}>
+    <View style={{ position: 'relative', marginVertical: 6, alignSelf: 'stretch' }}>
+      {focused && (
+        <View style={styles.typeIcon} pointerEvents="none">
+          <Icon name="keyboard" size={16} color={palette.accent} />
+        </View>
+      )}
       <TextInput
+        ref={ref}
         {...rest}
+        onFocus={(e) => { setFocused(true); onFocus?.(e); }}
+        onBlur={(e) => { setFocused(false); onBlur?.(e); }}
         secureTextEntry={password ? hidden : false}
         placeholderTextColor={palette.textMuted}
         style={[
           styles.input,
           {
             backgroundColor: palette.surface,
-            borderColor: palette.border,
+            borderColor: focused ? palette.accent : palette.border,
             color: palette.text,
             fontFamily: typography.sans,
+            paddingLeft: 36,
             paddingRight: password ? 64 : 14,
           },
           style,
@@ -141,7 +154,7 @@ export function Input(
       )}
     </View>
   );
-}
+});
 
 // ----------------------------------------------------------------------------
 // ErrorText / InfoText — consistent inline feedback.
@@ -255,7 +268,7 @@ export function Avatar({
       )}
     </View>
   );
-  return onPress ? <Pressable onPress={onPress}>{content}</Pressable> : content;
+  return onPress ? <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Open your profile">{content}</Pressable> : content;
 }
 
 // ----------------------------------------------------------------------------
@@ -482,6 +495,14 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     justifyContent: 'center',
+  },
+  typeIcon: {
+    position: 'absolute',
+    left: 12,
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    zIndex: 1,
   },
   card: {
     borderRadius: radius.lg,

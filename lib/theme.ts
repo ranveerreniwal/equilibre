@@ -120,4 +120,9 @@ export const colors = {
   catMind: '#FF6FA0',
   catStudy: '#FFB648',
   catScreen: '#4FB6C4',
+  // Not in ORIGINAL.html — Vaping is a deliberate addition beyond the
+  // original design (tracked as its own screen, not folded into Tobacco).
+  // Picked to sit clearly apart from every color above, incl. catScreen's
+  // teal.
+  catVaping: '#5B8DEF',
 };

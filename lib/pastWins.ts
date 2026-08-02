@@ -13,11 +13,16 @@
 
 import { listWins } from './actions';
 
-export type WinFocusArea = 'tobacco' | 'alcohol' | 'mind' | 'study' | 'screen';
+export type WinFocusArea = 'tobacco' | 'alcohol' | 'vaping' | 'mind' | 'study' | 'screen';
 
 const AREA_KEYWORDS: Record<WinFocusArea, RegExp> = {
   tobacco: /smok|cigarette|nicotine|vape|craving|quit/i,
   alcohol: /drink|alcohol|sober|mocktail/i,
+  // Checked before 'tobacco' below in practice would still match ("vape" is
+  // in tobacco's pattern too, kept for its own screen's existing behavior)
+  // — this one's more specific so a genuinely vaping-worded win still
+  // surfaces as vaping-relevant rather than tobacco-relevant.
+  vaping: /vap|e-cig|pod|juul|nicotine/i,
   study: /stud|exam|homework|assignment|focus session|class|grade/i,
   screen: /phone|screen|scroll|notification|social media/i,
   mind: /feel|mood|calm|breath|journal|grateful/i,

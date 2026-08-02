@@ -1,10 +1,13 @@
 // ============================================================================
-// app/auth/index.tsx — the age-gate entry screen.
+// app/auth/index.tsx — the entry screen.
 // ----------------------------------------------------------------------------
 // First screen a signed-out user sees. Two paths, no "skip" (the spec removed
-// guest access). Routing:
-//   Under 18 -> /auth/minor  (then choose code-link or private email)
-//   18+      -> /auth/adult  (login / signup / forgot)
+// guest access). Age no longer gates entry — it's asked inside Sign Up
+// instead, since it only matters for account creation (minor protections,
+// guardian linking), never for signing into an account that already exists.
+// Routing:
+//   Sign In -> /auth/signin  (email + password, works for any account)
+//   Sign Up -> /auth/signup  (Above 18 / Below 18 toggle inside)
 // ============================================================================
 
 import React from 'react';
@@ -15,7 +18,7 @@ import { Text, Button } from '../../lib/ui';
 import { Logo } from '../../lib/Logo';
 import { AuthBackdrop } from '../../lib/AuthBackdrop';
 
-export default function AgeGate() {
+export default function AuthEntry() {
   const { palette } = useTheme();
   const router = useRouter();
 
@@ -31,12 +34,8 @@ export default function AgeGate() {
           Private, judgment-free. Your progress stays yours.
         </Text>
 
-        <Text style={{ textAlign: 'center', marginBottom: 16, fontWeight: '600' }}>
-          How old are you?
-        </Text>
-
-        <Button title="Under 18" onPress={() => router.push('/auth/minor')} />
-        <Button title="18 and above" variant="ghost" onPress={() => router.push('/auth/adult')} />
+        <Button title="Sign in" onPress={() => router.push('/auth/signin')} />
+        <Button title="Sign up" variant="ghost" onPress={() => router.push('/auth/signup')} />
       </View>
     </View>
   );
@@ -44,5 +43,5 @@ export default function AgeGate() {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  inner: { width: '100%', maxWidth: 360, alignItems: 'center' },
+  inner: { width: '100%', alignItems: 'center' },
 });

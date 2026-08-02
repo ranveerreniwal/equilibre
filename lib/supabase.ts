@@ -10,6 +10,7 @@ import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 import { ChunkedSecureStore } from './chunkedSecureStore';
+import { reportNetworkResult } from './offlineStatus';
 
 // SecureStore is native-only; fall back to localStorage on web. Native writes
 // go through ChunkedSecureStore since a Supabase session routinely exceeds
@@ -34,11 +35,35 @@ const ExpoSecureStoreAdapter = {
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
 
+// Labels network-layer failures (offline, DNS, connection refused — the
+// request never even reached a server) with which endpoint they hit, before
+// re-throwing unchanged. Every supabase.auth.*/from()/rpc() call across the
+// app shares this one client, so this is the one place that can catch all of
+// them instead of adding a try/catch at each of the ~15 call sites — without
+// this, a failure here surfaces as a bare, unlabeled "TypeError: Network
+// request failed" with no way to tell which call it came from. Doesn't
+// change any response handling: callers still get whatever they already got.
+const labeledFetch: typeof fetch = async (input, init) => {
+  try {
+    const res = await fetch(input, init);
+    reportNetworkResult(true);
+    return res;
+  } catch (e: any) {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    console.warn('[supabase] network request failed:', url.split('?')[0], e?.message);
+    reportNetworkResult(false);
+    throw e;
+  }
+};
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
     storage: ExpoSecureStoreAdapter,
     autoRefreshToken: true,   // silent background refresh
     persistSession: true,     // survive app reloads
     detectSessionInUrl: false,
+  },
+  global: {
+    fetch: labeledFetch,
   },
 });

@@ -14,7 +14,7 @@
 // touches your level, matching ORIGINAL.html.
 // ============================================================================
 
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, ScrollView, Pressable, Switch, Platform, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
@@ -29,6 +29,7 @@ import { logout, deleteMyAccount } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
 import { BADGES, isEarned } from '../../lib/badges';
 import { loadFullBadgeStats } from '../../lib/badgeStats';
+import { getPersonalRecords } from '../../lib/actions';
 import { ACCESSORIES, getInventory, purchase } from '../../lib/pet';
 import { REWARDS, isStackableReward } from '../../lib/rewards';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -38,8 +39,9 @@ import {
   TONE_KEY, DEFAULT_TONE, Tone,
 } from '../../lib/trackers';
 import { levelProgress } from '../../lib/xp';
-import { getAiConsent, setAiConsent } from '../../lib/aiConsent';
+import { setAiConsent } from '../../lib/aiConsent';
 import { setNotifsEnabled, requestNotifPermission, reconcileNotifsEnabled, getNotifPermissionStatus } from '../../lib/notifications';
+import { getDoomscrollEnabled, setDoomscrollEnabled } from '../../lib/doomscroll';
 import { useLocalState, sanitizeName } from '../../lib/localStore';
 
 // All four themes are free — no Petals, no unlocking.
@@ -88,9 +90,11 @@ export default function ProfileScreen() {
   const { profile, refresh } = useProfile();
   const [badgeCount, setBadgeCount] = useState(0);
   const [checkinCount, setCheckinCount] = useState(0);
+  const [longestStreak, setLongestStreak] = useState(0);
   const [inventory, setInventory] = useState<Record<string, number>>({});
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const [notifsEnabled, setNotifsEnabledState] = useState(false);
+  const [doomscrollEnabled, setDoomscrollEnabledState] = useState(false);
   const [aiConsentEnabled, setAiConsentEnabled] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [toneState, setToneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
@@ -101,9 +105,22 @@ export default function ProfileScreen() {
     setCheckinCount(stats.checkins);
     setInventory(await getInventory());
     setNotifsEnabledState(await reconcileNotifsEnabled());
-    setAiConsentEnabled((await getAiConsent()).granted);
+    setDoomscrollEnabledState(await getDoomscrollEnabled());
+    // Longest ever, not the current run — a streak that broke yesterday
+    // still deserves to be shown here, not reset to 0 alongside it.
+    setLongestStreak((await getPersonalRecords()).longestStreakEver);
   }, []);
   useFocusEffect(useCallback(() => { refresh(); load(); }, [refresh, load]));
+
+  // 0055: reflects the server's own record (profile.aiDataConsent), not
+  // local device storage — this toggle used to seed itself from
+  // getAiConsent() (a local-only cache meant just for "have we already
+  // asked" bookkeeping), which could silently disagree with the value the
+  // AI-backed routes actually check server-side, e.g. after a reinstall or
+  // on a second device. profile is the one source of truth now.
+  useEffect(() => {
+    if (profile) setAiConsentEnabled(!!profile.aiDataConsent);
+  }, [profile?.aiDataConsent]);
 
   // A contextual explanation before the OS permission dialog — shown only
   // when the OS hasn't already decided (so re-toggling something already
@@ -141,12 +158,49 @@ export default function ProfileScreen() {
     setNotifsEnabledState(true);
   }
 
+  // Separate toggle and separate permission-priming copy from Reminders
+  // above on purpose — Reminders explicitly promises "never at night," and
+  // this is the one nudge in the app that's specifically ABOUT being up
+  // late, so folding it into the same switch would make that promise false.
+  async function onToggleDoomscroll(next: boolean) {
+    if (!next) {
+      await setDoomscrollEnabled(false);
+      setDoomscrollEnabledState(false);
+      return;
+    }
+    const alreadyDecided = (await getNotifPermissionStatus()) !== 'undetermined';
+    if (alreadyDecided) {
+      await finishEnablingDoomscroll();
+      return;
+    }
+    confirm(
+      'Turn on late-night wind-down?',
+      "If you've been in Équilibre a while after midnight, we'll gently suggest winding down — at most once a night. This only sees time spent in this app, not your phone overall.",
+      [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Turn on', onPress: finishEnablingDoomscroll },
+      ],
+    );
+  }
+
+  async function finishEnablingDoomscroll() {
+    const granted = await requestNotifPermission();
+    if (!granted) {
+      show('Enable notifications for Équilibre in iOS Settings first', 'error');
+      return;
+    }
+    await setDoomscrollEnabled(true);
+    setDoomscrollEnabledState(true);
+  }
+
   // H1/H2: lets the earlier journal/reflection consent choice be revisited
   // at any time, not just decided once and locked in — the consent prompt
   // itself says "you can change this later in Profile."
   async function onToggleAiConsent(next: boolean) {
-    await setAiConsent(next);
+    const ok = await setAiConsent(next);
+    if (!ok) { show('Could not save that — check your connection and try again.', 'error'); return; }
     setAiConsentEnabled(next);
+    refresh();
   }
 
   const name = profile?.displayName ?? 'Friend';
@@ -236,8 +290,15 @@ export default function ProfileScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content (a long screen —
+          a toast fired from something below the fold otherwise renders
+          off-screen). Prompt/Confirm are unaffected — both use a real
+          <Modal>. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Prompt />
       <Confirm />
       <View style={styles.header}>
@@ -257,6 +318,17 @@ export default function ProfileScreen() {
           </View>
         </View>
         <Switch value={notifsEnabled} onValueChange={onToggleNotifs} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
+      </Card>
+
+      <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+          <Icon name="moon" size={20} color={palette.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Late-night wind-down</Text>
+            <Mini>A gentle nudge if you're in the app a while after midnight</Mini>
+          </View>
+        </View>
+        <Switch value={doomscrollEnabled} onValueChange={onToggleDoomscroll} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
       </Card>
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -324,7 +396,10 @@ export default function ProfileScreen() {
         <Text style={{ color: maxed ? colors.gold : palette.accent, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>
           Level {level} · {maxed ? 'Max level reached' : 'Wellness explorer'}
         </Text>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', marginTop: 6 }}>
+        {/* paddingRight clears the persistent crisis-access button fixed at
+            the screen's bottom-right — this is the last card on the screen,
+            so without it the XP caption sits directly under the button. */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', marginTop: 6, paddingRight: 48 }}>
           <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 28, color: '#fff' }}>{xp.toLocaleString()}</Text>
           <Mini style={{ color: 'rgba(255,255,255,.6)' }}>
             {maxed ? 'XP · all 100 levels complete' : `XP · ${toNext.toLocaleString()} to level ${level + 1}`}
@@ -340,7 +415,7 @@ export default function ProfileScreen() {
           are untouched, so this can come back by re-adding this banner. */}
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
-        <StatBox label="Streak" value={profile?.streak ?? 0} sub="days" />
+        <StatBox label="Longest streak" value={longestStreak} sub="days" />
         <StatBox label="Check-ins" value={checkinCount} sub="total" />
         <StatBox label="Badges" value={badgeCount} sub={`of ${BADGES.length}`} />
       </View>
@@ -365,7 +440,7 @@ export default function ProfileScreen() {
                 <Text style={{ fontWeight: '600', fontSize: 13.5, color: palette.text }}>{a.label}</Text>
               </View>
               {owned ? (
-                <Mini style={{ color: colors.good }}>Owned</Mini>
+                <Mini style={{ color: palette.good }}>Owned</Mini>
               ) : (
                 <Button title={`🌸 ${a.cost}`} variant="ghost" size="sm" loading={busyItem === a.key} onPress={() => buy(a.key, a.cost)} style={{ width: 90 }} />
               )}
@@ -391,11 +466,11 @@ export default function ProfileScreen() {
               </View>
               {stackable ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  {owned && <Mini style={{ color: colors.good }}>×{qty}</Mini>}
+                  {owned && <Mini style={{ color: palette.good }}>×{qty}</Mini>}
                   <Button title={`🌸 ${r.cost}`} variant="ghost" size="sm" loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} style={{ width: 90 }} />
                 </View>
               ) : owned ? (
-                <Mini style={{ color: colors.good }}>Owned</Mini>
+                <Mini style={{ color: palette.good }}>Owned</Mini>
               ) : (
                 <Button title={`🌸 ${r.cost}`} variant="ghost" size="sm" loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} style={{ width: 90 }} />
               )}
@@ -426,7 +501,8 @@ export default function ProfileScreen() {
       <Mini style={{ marginTop: 6, textAlign: 'center' }}>
         Permanently deletes your account and everything tied to it. Cannot be undone.
       </Mini>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

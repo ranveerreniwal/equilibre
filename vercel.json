@@ -1,18 +1,7 @@
 {
-  "buildCommand": "npx expo export",
+  "buildCommand": "npx expo export && node scripts/bundle-api.mjs",
   "outputDirectory": "dist",
-  "env": {
-    "EXPO_PUBLIC_SUPABASE_URL": {
-      "description": "Your Supabase project URL (from supabase.com → Project Settings → API)",
-      "required": true
-    },
-    "EXPO_PUBLIC_SUPABASE_ANON_KEY": {
-      "description": "Your Supabase anon public key (from supabase.com → Project Settings → API)",
-      "required": true
-    },
-    "ANTHROPIC_API_KEY": {
-      "description": "(Optional) Claude API key for AI features (add later from console.anthropic.com)",
-      "required": false
-    }
-  }
+  "rewrites": [
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }

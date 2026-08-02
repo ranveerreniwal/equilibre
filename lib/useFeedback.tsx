@@ -10,6 +10,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { Animated, StyleSheet } from 'react-native';
 import { useTheme } from './ThemeProvider';
+import { haptics } from './haptics';
 
 type Kind = 'success' | 'error' | 'info';
 
@@ -21,6 +22,11 @@ export function useFeedback() {
   const show = useCallback((message: string, k: Kind = 'info') => {
     setMsg(message);
     setKind(k);
+    // Single choke point: nearly every XP award, save, and error in the app
+    // already flows through show('...', 'success'|'error') — this covers
+    // all of them with one change instead of a haptics call at each site.
+    if (k === 'success') haptics.success();
+    else if (k === 'error') haptics.warning();
     Animated.sequence([
       Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
       Animated.delay(1800),

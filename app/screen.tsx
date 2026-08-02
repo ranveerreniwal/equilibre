@@ -125,8 +125,13 @@ export default function ScreenTimeScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content. Prompt is
+          unaffected — it uses a real <Modal>. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Prompt />
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
@@ -169,7 +174,7 @@ export default function ScreenTimeScreen() {
             return (
               <View key={d} style={{ flex: 1, alignItems: 'center' }}>
                 <View style={{ width: '100%', height: '100%', justifyContent: 'flex-end' }}>
-                  <View style={{ height: `${height}%`, backgroundColor: isToday ? colors.rose : colors.blushDeep, borderRadius: 6 }} />
+                  <View style={{ height: `${height}%`, backgroundColor: isToday ? palette.accent : palette.surfaceAlt, borderRadius: 6 }} />
                 </View>
                 <Mini style={{ marginTop: 6 }}>{DAY_LETTERS[i]}</Mini>
               </View>
@@ -202,15 +207,17 @@ export default function ScreenTimeScreen() {
             Next: {nextTechMilestone.label} {formatMilestoneEta(nextTechMilestone.days, reducedUseStreak)}
           </Mini>
         )}
-        <View style={{ width: '100%', marginTop: 16, gap: 9 }}>
+        {/* paddingRight clears the persistent crisis-access button fixed at
+            the screen's bottom-right */}
+        <View style={{ width: '100%', marginTop: 16, gap: 9, paddingRight: 44 }}>
           {TECHNOLOGY_MILESTONES.map((m) => {
             const done = reducedUseStreak >= m.days;
             return (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{
                   width: 18, height: 18, borderRadius: 9, borderWidth: 1.5,
-                  borderColor: done ? colors.rose : palette.border,
-                  backgroundColor: done ? colors.rose : 'transparent',
+                  borderColor: done ? palette.accent : palette.border,
+                  backgroundColor: done ? palette.accent : 'transparent',
                   alignItems: 'center', justifyContent: 'center',
                 }}>
                   {done && <Icon name="check-sm" size={10} color="#fff" strokeWidth={2.4} />}
@@ -246,7 +253,8 @@ export default function ScreenTimeScreen() {
         </View>
         <CrisisAccess />
       </Modal>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

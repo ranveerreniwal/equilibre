@@ -39,6 +39,7 @@ import {
   MYGOALS_KEY, DEFAULT_MYGOALS, MyGoal,
   TOBACCO_KEY, DEFAULT_TOBACCO,
   ALCOHOL_KEY, DEFAULT_ALCOHOL,
+  VAPE_KEY, DEFAULT_VAPE,
   STUDY_KEY, DEFAULT_STUDY,
   SCREEN_KEY, DEFAULT_SCREEN,
   MIND_KEY, DEFAULT_MIND,
@@ -76,6 +77,12 @@ const CHALLENGE_POOL: Record<string, Record<DifficultyTier, ChallengeItem[]>> = 
     standard: [{ text: 'Order a mocktail tonight' }, { text: 'Plan a drink-free day this week' }, { text: 'Drink a glass of water first' }, { text: 'Notice how you feel without a drink' }],
     challenging: [{ text: 'Plan and commit to a full drink-free week' }, { text: 'Turn down a specific invitation where you know you\'d usually drink' }, { text: 'Write out what you\'d say to a friend who offers you a drink' }],
   },
+  // Not in ORIGINAL.html — vaping's own pool, distinct from tobacco's.
+  vaping: {
+    gentle: [{ text: 'Notice one moment today you didn\'t reach for your vape' }, { text: 'Take 3 slow breaths when you think about vaping' }, { text: 'Text someone just to say hi' }],
+    standard: [{ text: 'Note what triggered your last craving' }, { text: 'Chew gum instead today' }, { text: 'Text someone when you feel the urge' }, { text: 'Set aside today\'s pod money' }],
+    challenging: [{ text: 'Go the full day with zero nicotine substitute — no gum, no patch' }, { text: 'Write out your hardest trigger and a specific plan for it' }, { text: 'Give your vape to someone else to hold for the day' }],
+  },
   mind: {
     gentle: [{ text: 'Name one feeling you have right now, no judgment' }, { text: 'Sit quietly for 2 minutes' }, { text: 'Write just one sentence about your day' }],
     standard: [{ text: 'Write down one thing you\'re grateful for' }, { text: 'Take 10 deep breaths' }, { text: 'Name one feeling you had today' }, { text: 'Send a kind message to someone' }],
@@ -93,7 +100,7 @@ const CHALLENGE_POOL: Record<string, Record<DifficultyTier, ChallengeItem[]>> = 
   },
 };
 
-const ALL_AREAS = ['tobacco', 'alcohol', 'mind', 'study', 'screen'];
+const ALL_AREAS = ['tobacco', 'alcohol', 'vaping', 'mind', 'study', 'screen'];
 
 function formatWeekday(): string {
   return new Date().toLocaleDateString('en-US', { weekday: 'long' });
@@ -112,7 +119,7 @@ function last7Days(): string[] {
 export default function Home() {
   const { palette } = useTheme();
   const router = useRouter();
-  const { profile, activeDays, loading, refresh } = useProfile();
+  const { profile, streakDays, loading, refresh } = useProfile();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
 
@@ -148,6 +155,7 @@ export default function Home() {
   const [myGoals, setMyGoals] = useLocalState<MyGoal[]>(MYGOALS_KEY, DEFAULT_MYGOALS);
   const [tobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
   const [alcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
+  const [vape] = useLocalState(VAPE_KEY, DEFAULT_VAPE);
   const [study] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
   const [screenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
   const [mind] = useLocalState(MIND_KEY, DEFAULT_MIND);
@@ -200,6 +208,9 @@ export default function Home() {
   const weekFreeDays = last7Days().filter((d) => alcohol.weekLog[d] === 'free').length;
   const alcoholProgress = Math.min(100, (weekFreeDays / 7) * 100);
 
+  const vapeWeekFreeDays = last7Days().filter((d) => vape.weekLog[d] === 'free').length;
+  const vapingProgress = Math.min(100, (vapeWeekFreeDays / 7) * 100);
+
   const studyDone = study.goals.filter((g) => g.done).length;
   const studyTotal = study.goals.length || 1;
   const studyProgress = (studyDone / studyTotal) * 100;
@@ -214,13 +225,13 @@ export default function Home() {
   const mindProgress = moodLoggedToday ? 100 : 0;
 
   const progressByArea: Record<string, number> = {
-    tobacco: tobaccoProgress, alcohol: alcoholProgress, study: studyProgress,
+    tobacco: tobaccoProgress, alcohol: alcoholProgress, vaping: vapingProgress, study: studyProgress,
     mind: mindProgress, screen: 100 - screenProgress,
   };
   // Same brand color as each area's Home tile (colors.cat*) — one real ring
   // per area the user actually selected, not a fixed count.
   const colorByArea: Record<string, string> = {
-    tobacco: colors.catTobacco, alcohol: colors.catAlcohol, mind: colors.catMind,
+    tobacco: colors.catTobacco, alcohol: colors.catAlcohol, vaping: colors.catVaping, mind: colors.catMind,
     study: colors.catStudy, screen: colors.catScreen,
   };
   const ringAreas = selectedAreas.map((a) => ({ pct: progressByArea[a] ?? 0, color: colorByArea[a] ?? colors.rose }));
@@ -247,6 +258,15 @@ export default function Home() {
 
   const MIN_DWELL_MS = 2 * 60 * 1000; // 2 minutes — matches ORIGINAL.html
 
+  // Whole minutes left before a just-added manual challenge can be marked
+  // done, or 0 once it's eligible — shown up front as a subLabel (see
+  // render below) so the wait is visible before tapping, not just a toast
+  // that fires after an attempt that was always going to be rejected.
+  function dwellMinutesLeft(c: ChallengeRow): number {
+    const remaining = MIN_DWELL_MS - (Date.now() - new Date(c.created_at).getTime());
+    return Math.max(0, Math.ceil(remaining / 60000));
+  }
+
   // Un-completing isn't offered anymore: completion is server-recorded (with
   // a reflection answer and real XP), not a local flag you can flip back.
   function tapChallenge(c: ChallengeRow) {
@@ -255,8 +275,7 @@ export default function Home() {
       show(KIND_HINT[c.kind] ?? 'This completes automatically.', 'info');
       return;
     }
-    const dwelledLongEnough = Date.now() - new Date(c.created_at).getTime() >= MIN_DWELL_MS;
-    if (!dwelledLongEnough) {
+    if (dwellMinutesLeft(c) > 0) {
       show('Give it a couple minutes before marking this done.', 'info');
       return;
     }
@@ -337,6 +356,7 @@ export default function Home() {
   const allTiles = [
     { key: 'tobacco', icon: 'tobacco' as const, color: colors.catTobacco, name: 'Tobacco', sub: `${tobaccoDays} days free`, progress: tobaccoProgress, onPress: () => router.push('/tobacco') },
     { key: 'alcohol', icon: 'alcohol' as const, color: colors.catAlcohol, name: 'Alcohol', sub: `${weekFreeDays} free days`, progress: alcoholProgress, onPress: () => router.push('/alcohol') },
+    { key: 'vaping', icon: 'vape' as const, color: colors.catVaping, name: 'Vaping', sub: `${vapeWeekFreeDays} free days`, progress: vapingProgress, onPress: () => router.push('/vaping') },
     { key: 'mind', icon: 'mind' as const, color: colors.catMind, name: 'Emotional wellbeing', sub: moodLoggedToday ? `Feeling ${mind.lastMoodLabel}` : 'No mood logged yet', progress: mindProgress, onPress: () => router.push('/tabs/mind') },
     { key: 'study', icon: 'academics' as const, color: colors.catStudy, name: 'Academics', sub: `${studyDone}/${studyTotal} goals`, progress: studyProgress, onPress: () => router.push('/tabs/study') },
     { key: 'screen', icon: 'screen' as const, color: colors.catScreen, name: 'Technology', sub: `${screenMinutesToday} min today`, progress: screenProgress, onPress: () => router.push('/screen') },
@@ -344,12 +364,20 @@ export default function Home() {
   const visibleTiles = allTiles.filter((t) => selectedAreas.includes(t.key));
 
   return (
-    <ScrollView
-      style={{ backgroundColor: palette.bg }}
-      contentContainerStyle={styles.wrap}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={palette.accent} />}
-    >
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content. Home is a long
+          screen (calendar, tiles, challenges) — a toast fired from
+          anything below the fold otherwise renders off-screen above
+          whatever's currently visible. Prompt and TaskVerificationModal
+          are unaffected — both use a real <Modal>. */}
       <Feedback />
+      <ScrollView
+        style={{ backgroundColor: palette.bg }}
+        contentContainerStyle={styles.wrap}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={palette.accent} />}
+      >
       <Prompt />
       {/* Top bar */}
       <View style={styles.top}>
@@ -394,7 +422,7 @@ export default function Home() {
           <BalanceRing areas={ringAreas} overallPct={overallPct} />
         </View>
         {balanceDelta != null && (
-          <Mini style={{ color: balanceDelta >= 0 ? colors.good : palette.textMuted, fontWeight: '700', marginBottom: 2 }}>
+          <Mini style={{ color: balanceDelta >= 0 ? palette.good : palette.textMuted, fontWeight: '700', marginBottom: 2 }}>
             {balanceDelta > 0 ? '+' : ''}{balanceDelta}% vs your recent average
           </Mini>
         )}
@@ -419,7 +447,7 @@ export default function Home() {
             <Mini>day streak</Mini>
           </View>
         </View>
-        <MonthCalendar activeDays={activeDays} />
+        <MonthCalendar streakDays={streakDays} />
         <Mini style={{ marginTop: 8 }}>Each ringed day is today. Filled days are your streak. Keep it alive!</Mini>
         <Button
           title={checkedInToday ? "Today's check-in done ✓" : "Do today's 60-second check-in"}
@@ -454,7 +482,7 @@ export default function Home() {
           myGoals.map((g) => (
             <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
               <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: palette.text }}>{g.text}</Text>
-              <Pressable onPress={() => deleteMyGoal(g.id)} hitSlop={8}>
+              <Pressable onPress={() => deleteMyGoal(g.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete goal">
                 <Text style={{ color: palette.textMuted, fontSize: 20, paddingHorizontal: 4 }}>×</Text>
               </Pressable>
             </View>
@@ -487,16 +515,20 @@ export default function Home() {
         {challenges.length === 0 ? (
           <Mini style={{ paddingVertical: 14 }}>No challenges yet — generate or add one below.</Mini>
         ) : (
-          challenges.map((c) => (
-            <CheckItem
-              key={c.id}
-              label={c.text}
-              done={!!c.completed_at}
-              onToggle={() => tapChallenge(c)}
-              onDelete={c.completed_at ? undefined : () => deleteChallenge(c.id)}
-              rightSlot={c.kind !== 'manual' && !c.completed_at ? <Mini>auto</Mini> : undefined}
-            />
-          ))
+          challenges.map((c) => {
+            const waitMin = c.kind === 'manual' && !c.completed_at ? dwellMinutesLeft(c) : 0;
+            return (
+              <CheckItem
+                key={c.id}
+                label={c.text}
+                done={!!c.completed_at}
+                onToggle={() => tapChallenge(c)}
+                onDelete={c.completed_at ? undefined : () => deleteChallenge(c.id)}
+                rightSlot={c.kind !== 'manual' && !c.completed_at ? <Mini>auto</Mini> : undefined}
+                subLabel={waitMin > 0 ? <Mini>Ready to check off in {waitMin} min</Mini> : undefined}
+              />
+            );
+          })
         )}
       </Card>
       <Button
@@ -513,7 +545,8 @@ export default function Home() {
       <Button title="View this week's report" variant="ghost" icon="trend" onPress={() => router.push('/report')} style={{ marginTop: 10 }} />
 
       <TaskVerificationModal />
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

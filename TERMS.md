@@ -9,7 +9,7 @@ _Last updated: [fill in date of actual review]_
 ## 1. What Équilibre is — and isn't
 
 Équilibre is a self-guided wellness app for tracking habits around tobacco, alcohol,
-emotional wellbeing, academics, and screen time.
+vaping, emotional wellbeing, academics, and screen time.
 
 **Équilibre is not a medical device, a substitute for professional medical or mental
 health care, and does not provide diagnosis, treatment, or emergency response.**

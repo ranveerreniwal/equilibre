@@ -7,27 +7,125 @@
 // sign out. Kept simple and calm.
 // ============================================================================
 
-import React, { useState } from 'react';
-import { ScrollView, View, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, View, Pressable, Switch, Platform, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, BackButton } from '../lib/ui';
+import { Text, Button, BackButton, Card } from '../lib/ui';
+import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useConfirm } from '../lib/useConfirm';
 import { useProfile } from '../lib/useProfile';
 import { logout, deleteMyAccount } from '../lib/auth';
 import { exportWeeklyPdf } from '../lib/pdf';
+import { supabase } from '../lib/supabase';
+import { AREAS } from '../lib/focusAreas';
+import { REGIONS } from '../lib/crisis';
+import { REGION_KEY, DEFAULT_REGION } from '../lib/trackers';
+import { getCamouflageEnabled, setCamouflageEnabled } from '../lib/camouflage';
+import { isAppLockEnabled, enableAppLock, disableAppLock, hasDecoyPin } from '../lib/appLock';
+import { useLocalState } from '../lib/localStore';
 
 export default function Settings() {
   const { palette } = useTheme();
   const router = useRouter();
-  const { profile } = useProfile();
+  const { profile, refresh } = useProfile();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
   const { confirm, Confirm } = useConfirm();
   const [exporting, setExporting] = useState(false);
+  // Local editing state, seeded from the real profile once it loads —
+  // undefined means "not yet touched," so an empty selection (deliberately
+  // deselecting everything) doesn't get confused with "hasn't loaded yet."
+  const [editingAreas, setEditingAreas] = useState<string[] | undefined>(undefined);
+  const [savingAreas, setSavingAreas] = useState(false);
+  const selectedAreas = editingAreas ?? profile?.focusAreas ?? [];
+  const areasChanged = editingAreas !== undefined
+    && JSON.stringify([...editingAreas].sort()) !== JSON.stringify([...(profile?.focusAreas ?? [])].sort());
+
+  function toggleArea(key: string) {
+    setEditingAreas((prev) => {
+      const base = prev ?? profile?.focusAreas ?? [];
+      return base.includes(key) ? base.filter((k) => k !== key) : [...base, key];
+    });
+  }
+
+  async function saveAreas() {
+    if (!editingAreas) return;
+    setSavingAreas(true);
+    const { data: auth } = await supabase.auth.getUser();
+    const uid = auth?.user?.id;
+    if (!uid) { setSavingAreas(false); return show('Not signed in.', 'error'); }
+    const { error } = await supabase.from('profiles').update({ focus_areas: editingAreas }).eq('id', uid);
+    setSavingAreas(false);
+    if (error) return show(error.message, 'error');
+    setEditingAreas(undefined);
+    show('Focus areas updated', 'success');
+    refresh();
+  }
   const [deleting, setDeleting] = useState(false);
+  const [{ region }, setRegionState] = useLocalState(REGION_KEY, DEFAULT_REGION);
+  const [camouflageEnabled, setCamouflageEnabledState] = useState(false);
+  useEffect(() => { getCamouflageEnabled().then(setCamouflageEnabledState); }, []);
+  async function onToggleCamouflage(next: boolean) {
+    await setCamouflageEnabled(next);
+    setCamouflageEnabledState(next);
+  }
+
+  const [appLockEnabled, setAppLockEnabledState] = useState(false);
+  const [decoyPinSet, setDecoyPinSet] = useState(false);
+  useEffect(() => {
+    isAppLockEnabled().then(setAppLockEnabledState);
+    hasDecoyPin().then(setDecoyPinSet);
+  }, []);
+
+  const PIN_RE = /^\d{4,8}$/;
+
+  function setupAppLock() {
+    prompt('Set a PIN', 'Choose a 4-8 digit PIN to lock Équilibre.', (pin) => {
+      const p = (pin ?? '').trim();
+      if (!PIN_RE.test(p)) return show('PIN must be 4-8 digits.', 'error');
+      confirm(
+        'Add a decoy PIN too?',
+        "A separate PIN that opens a version of the app where Journal and Community show nothing real — for a moment when you're forced to hand over your phone. Optional.",
+        [
+          { text: 'Skip', onPress: () => finishAppLockSetup(p) },
+          { text: 'Add decoy PIN', onPress: () => promptDecoyPin(p) },
+        ],
+      );
+    }, 'secure-text', '', 'number-pad');
+  }
+
+  function promptDecoyPin(realPin: string) {
+    prompt('Set a decoy PIN', 'Must be different from your real PIN.', (pin) => {
+      const p = (pin ?? '').trim();
+      if (!PIN_RE.test(p)) return show('PIN must be 4-8 digits.', 'error');
+      if (p === realPin) return show('Decoy PIN must be different from your real PIN.', 'error');
+      finishAppLockSetup(realPin, p);
+    }, 'secure-text', '', 'number-pad');
+  }
+
+  async function finishAppLockSetup(realPin: string, decoyPin?: string) {
+    await enableAppLock(realPin, decoyPin);
+    setAppLockEnabledState(true);
+    setDecoyPinSet(!!decoyPin);
+    show('PIN lock enabled', 'success');
+  }
+
+  function turnOffAppLock() {
+    confirm('Turn off PIN lock?', "You'll no longer need a PIN to open Équilibre.", [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Turn off', style: 'destructive', onPress: async () => {
+          await disableAppLock();
+          setAppLockEnabledState(false);
+          setDecoyPinSet(false);
+          show('PIN lock turned off', 'success');
+        },
+      },
+    ]);
+  }
 
   async function onExport() {
     setExporting(true);
@@ -71,8 +169,16 @@ export default function Settings() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute', which needs the actual screen
+          as its positioning context, not the ScrollView's own scrolling
+          content — rendered as a sibling of the ScrollView here instead of
+          inside it, or a toast fired from something below the fold renders
+          off-screen above whatever's currently visible. Prompt/Confirm are
+          unaffected — both use a real <Modal>, which already escapes the
+          normal view tree. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Prompt />
       <Confirm />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 16 }}>
@@ -81,14 +187,135 @@ export default function Settings() {
       </View>
 
       {/* Profile */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Card style={{ marginBottom: 12 }}>
         <Text style={{ fontWeight: '700', color: palette.text, fontSize: 16 }}>{profile?.displayName ?? 'Friend'}</Text>
         <Text variant="muted" style={{ fontSize: 12, marginTop: 4 }}>
           {profile?.accountType === 'adult' ? 'Adult account' :
             profile?.linkMode === 'linked' ? 'Under-18 · linked to a guardian' : 'Under-18 · private account'}
         </Text>
         <Text variant="muted" style={{ fontSize: 12, marginTop: 2 }}>{profile?.xp ?? 0} XP · {profile?.streak ?? 0}-day streak</Text>
-      </View>
+      </Card>
+
+      {/* Focus areas — onboarding's own copy ("Choose any — you can change
+          this later") promised this, but until now there was nowhere to
+          actually do it: focus_areas was written once at onboarding and
+          never editable again, so anyone who onboarded before a newer area
+          (e.g. Vaping) existed had no way to add it short of a fresh
+          account. Same toggle list and visual pattern as onboarding's own
+          picker (lib/focusAreas.ts), just editable after the fact. */}
+      <Card style={{ marginBottom: 12 }}>
+        <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 10 }}>Focus areas</Text>
+        <View style={{ gap: 8 }}>
+          {AREAS.map((a) => {
+            const sel = selectedAreas.includes(a.key);
+            return (
+              <Pressable
+                key={a.key}
+                onPress={() => toggleArea(a.key)}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 12,
+                  backgroundColor: sel ? palette.surfaceAlt : 'transparent',
+                  borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
+                  borderRadius: 14, padding: 12,
+                }}
+              >
+                <View style={{
+                  width: 22, height: 22, borderRadius: 7, borderWidth: 1.5,
+                  borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
+                  backgroundColor: sel ? palette.accent : 'transparent',
+                }}>
+                  {sel && <Icon name="check-sm" size={12} color="#fff" strokeWidth={2.2} />}
+                </View>
+                <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={a.icon} size={14} color="#fff" />
+                </View>
+                <Text style={{ fontSize: 13.5, color: palette.text, flex: 1 }}>{a.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {areasChanged && (
+          <Button title="Save changes" onPress={saveAreas} loading={savingAreas} style={{ marginTop: 12 }} />
+        )}
+      </Card>
+
+      {/* Region — decides which country's crisis helpline shows on Support,
+          the Journal crisis card, and the always-on CrisisAccess button
+          (lib/crisis.ts's REGION_HELPLINES). Used to be hardcoded to India
+          regardless of who was actually using the app. */}
+      <Card style={{ marginBottom: 12 }}>
+        <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 10 }}>Region</Text>
+        <Text variant="muted" style={{ fontSize: 12, marginBottom: 10 }}>
+          Decides which crisis helpline we show you.
+        </Text>
+        <View style={{ gap: 8 }}>
+          {REGIONS.map((r) => {
+            const sel = region === r.code;
+            return (
+              <Pressable
+                key={r.code}
+                onPress={() => setRegionState({ region: r.code })}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 12,
+                  backgroundColor: sel ? palette.surfaceAlt : 'transparent',
+                  borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
+                  borderRadius: 14, padding: 12,
+                }}
+              >
+                <View style={{
+                  width: 22, height: 22, borderRadius: 11, borderWidth: 1.5,
+                  borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
+                  backgroundColor: sel ? palette.accent : 'transparent',
+                }}>
+                  {sel && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#fff' }} />}
+                </View>
+                <Text style={{ fontSize: 13.5, color: palette.text, flex: 1 }}>{r.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      {/* Quick Hide — off by default (an accidental shake shouldn't ever
+          surprise someone with this). When on, shaking the phone instantly
+          covers the app with a plain decoy Notes screen (no Équilibre
+          branding at all); triple-tap the decoy to come back. */}
+      <Card style={{ marginBottom: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', color: palette.text }}>Quick Hide</Text>
+            <Text variant="muted" style={{ fontSize: 12, marginTop: 4 }}>
+              Shake your phone to instantly hide Équilibre behind a plain decoy screen. Triple-tap the decoy to come back.
+            </Text>
+          </View>
+          <Switch
+            value={camouflageEnabled}
+            onValueChange={onToggleCamouflage}
+            trackColor={{ true: palette.accent, false: palette.border }}
+            thumbColor={Platform.OS === 'android' ? palette.surface : undefined}
+          />
+        </View>
+      </Card>
+
+      {/* PIN Lock + Decoy PIN — off by default. A real vault would need every
+          screen to respect decoy mode; this covers Journal and Community
+          only (the two most sensitive). See lib/appLock.ts's header comment
+          for the honest scope. */}
+      <Card style={{ marginBottom: 12 }}>
+        <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 4 }}>PIN Lock</Text>
+        <Text variant="muted" style={{ fontSize: 12, marginBottom: 10 }}>
+          {appLockEnabled
+            ? decoyPinSet
+              ? 'PIN lock is on, with a decoy PIN set.'
+              : 'PIN lock is on. No decoy PIN set.'
+            : 'Require a PIN to open Équilibre, with an optional decoy PIN that shows a blank Journal and Community instead of your real ones.'}
+        </Text>
+        {appLockEnabled ? (
+          <Button title="Turn off PIN lock" variant="ghost" danger onPress={turnOffAppLock} />
+        ) : (
+          <Button title="Set up PIN lock" variant="ghost" onPress={setupAppLock} />
+        )}
+      </Card>
 
       {/* Theme (dark mode + purchasable Sunset/Midnight) lives on the You
           tab, where it can sit next to the reward-shop ownership state that
@@ -98,23 +325,24 @@ export default function Settings() {
       <Button title="Theme" variant="ghost" onPress={() => router.push('/tabs/profile')} />
 
       {/* Weekly PDF */}
-      <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <Card style={{ marginBottom: 12 }}>
         <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 6 }}>Weekly reflection</Text>
         <Text variant="muted" style={{ fontSize: 12, marginBottom: 10 }}>
           A warm summary of your week as a PDF. Your journal is never included.
         </Text>
         <Button title="Export weekly PDF" onPress={onExport} loading={exporting} />
-      </View>
+      </Card>
 
       {/* More screens */}
       <Text variant="label" style={{ marginTop: 8, marginBottom: 10 }}>More</Text>
       <Button title="🏅 Badges" variant="ghost" onPress={() => router.push('/badges')} />
       <Button title="📖 Wisdom & quotes" variant="ghost" onPress={() => router.push('/quotes')} />
+      <Button title="✨ How Équilibre works" variant="ghost" onPress={() => router.push('/tour')} />
       <Button title="Privacy Policy" variant="ghost" onPress={() => router.push('/privacy')} />
       <Button title="Terms of Service" variant="ghost" onPress={() => router.push('/terms')} />
 
       {/* Logout */}
-      <Button title="Sign out" onPress={onLogout} style={{ marginTop: 20 }} />
+      <Button title="Sign out" variant="ghost" onPress={onLogout} style={{ marginTop: 20 }} />
 
       {/* Danger zone */}
       <Text variant="label" style={{ marginTop: 24, marginBottom: 10 }}>Danger zone</Text>
@@ -128,12 +356,11 @@ export default function Settings() {
       <Text variant="muted" style={{ fontSize: 11, marginTop: 6, textAlign: 'center' }}>
         Permanently deletes your account and everything tied to it. Cannot be undone.
       </Text>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, marginBottom: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 14, padding: 16, marginBottom: 12 },
 });

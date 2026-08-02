@@ -99,8 +99,21 @@ export default function AlcoholScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute', which positions relative to
+          the nearest view in the tree — inside the ScrollView below, that
+          was its scrolling CONTENT, not the actual screen. Coping tools
+          sits well below the fold (stats, chart, buttons, the recovery
+          card all come first), so tapping "Quick distraction" or
+          "Motivation" fired the toast correctly, but it rendered up near
+          the top of the scrolled-away content, off-screen above whatever
+          the user could actually see — indistinguishable from doing
+          nothing. Rendered here, as a sibling of the ScrollView instead of
+          inside it, it's fixed to the real viewport regardless of scroll
+          position. Prompt/Confirm don't have this problem — both use a
+          real <Modal>, which already escapes the normal view tree. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Prompt />
       <Confirm />
       <View style={styles.header}>
@@ -143,7 +156,7 @@ export default function AlcoholScreen() {
                   <View
                     style={{
                       height: `${height}%`,
-                      backgroundColor: outcome === 'free' ? colors.rose : colors.blushDeep,
+                      backgroundColor: outcome === 'free' ? palette.accent : palette.surfaceAlt,
                       borderRadius: 6,
                     }}
                   />
@@ -154,7 +167,7 @@ export default function AlcoholScreen() {
           })}
         </View>
         <Mini style={{ textAlign: 'center', marginTop: 8 }}>
-          <Text style={{ color: colors.rose }}>■</Text> drink-free · <Text style={{ color: colors.blushDeep }}>■</Text> logged
+          <Text style={{ color: palette.accent }}>■</Text> drink-free · <Text style={{ color: palette.surfaceAlt }}>■</Text> logged
         </Mini>
       </Card>
 
@@ -183,15 +196,17 @@ export default function AlcoholScreen() {
             Next: {nextAlcoholMilestone.label} {formatMilestoneEta(nextAlcoholMilestone.days, alcoholFreeStreak)}
           </Mini>
         )}
-        <View style={{ width: '100%', marginTop: 16, gap: 9 }}>
+        {/* paddingRight clears the persistent crisis-access button fixed at
+            the screen's bottom-right */}
+        <View style={{ width: '100%', marginTop: 16, gap: 9, paddingRight: 44 }}>
           {ALCOHOL_MILESTONES.map((m) => {
             const done = alcoholFreeStreak >= m.days;
             return (
               <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <View style={{
                   width: 18, height: 18, borderRadius: 9, borderWidth: 1.5,
-                  borderColor: done ? colors.rose : palette.border,
-                  backgroundColor: done ? colors.rose : 'transparent',
+                  borderColor: done ? palette.accent : palette.border,
+                  backgroundColor: done ? palette.accent : 'transparent',
                   alignItems: 'center', justifyContent: 'center',
                 }}>
                   {done && <Icon name="check-sm" size={10} color="#fff" strokeWidth={2.4} />}
@@ -244,7 +259,8 @@ export default function AlcoholScreen() {
           Struggling right now? Tap to reach a trusted contact or support line.
         </Text>
       </Pressable>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

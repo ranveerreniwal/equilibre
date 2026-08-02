@@ -9,18 +9,26 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { FlatList, View, StyleSheet, Linking, Pressable } from 'react-native';
+import { FlatList, View, StyleSheet, Linking, Pressable, ActivityIndicator } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
+import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { useConfirm } from '../lib/useConfirm';
 import { saveJournal, listJournal, XP } from '../lib/actions';
 import { apiGet } from '../lib/api';
-import { detectCrisis, HELPLINES } from '../lib/crisis';
+import { detectCrisis, helplinesForRegion, GLOBAL_HELPLINE_DIRECTORY } from '../lib/crisis';
+import { REGION_KEY, DEFAULT_REGION } from '../lib/trackers';
+import { useLocalState } from '../lib/localStore';
 import { ensureAiConsent } from '../lib/aiConsent';
+import { isDecoyMode } from '../lib/decoyMode';
 
-interface Entry { id: string; body: string; created_at: string; }
+interface Entry { id: string; body: string; created_at: string; burnAt: string | null; }
+
+function hoursLeft(burnAt: string): number {
+  return Math.max(0, Math.ceil((new Date(burnAt).getTime() - Date.now()) / (60 * 60 * 1000)));
+}
 
 export default function Journal() {
   const { palette } = useTheme();
@@ -32,19 +40,39 @@ export default function Journal() {
   const [body, setBody] = useState('');
   const [entries, setEntries] = useState<Entry[]>([]);
   const [showCrisis, setShowCrisis] = useState(false);
+  const [burnEntry, setBurnEntry] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [loadingEntries, setLoadingEntries] = useState(true);
+  const [entriesError, setEntriesError] = useState(false);
+  const [{ region }] = useLocalState(REGION_KEY, DEFAULT_REGION);
+  const helplines = helplinesForRegion(region);
 
   const load = useCallback(async () => {
-    // H1: yesterday's entry only gets sent to Anthropic for an adaptive
-    // prompt with explicit consent — declining still gets a real prompt,
-    // just from the non-AI library instead.
-    const aiConsent = await ensureAiConsent(confirm);
+    // Decoy PIN / Vault (lib/decoyMode.ts): if the last unlock used the
+    // decoy PIN, never fetch or show real past entries — always render as a
+    // brand-new, empty journal instead. This is one of the small number of
+    // screens that actually enforces decoy mode; see that file's own header
+    // comment for what is and isn't covered.
+    if (isDecoyMode()) {
+      setEntries([]);
+      setEntriesError(false);
+      setLoadingEntries(false);
+      return;
+    }
+    // H1/0055: yesterday's entry only gets sent to Anthropic for an adaptive
+    // prompt once consent is recorded server-side — declining still gets a
+    // real prompt, just from the non-AI library instead. The route checks
+    // its own record of the choice this triggers (lib/aiConsent.ts), so
+    // there's nothing to pass along here beyond just asking.
+    await ensureAiConsent(confirm);
     const [p, list] = await Promise.all([
-      apiGet<{ prompt: string }>(`/api/journal-prompt?aiConsent=${aiConsent}`),
+      apiGet<{ prompt: string }>('/api/journal-prompt'),
       listJournal(),
     ]);
     if (p?.prompt) setPrompt(p.prompt);
+    setEntriesError(!list.ok);
     if (list.ok) setEntries(list.data);
+    setLoadingEntries(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -57,19 +85,27 @@ export default function Journal() {
 
   async function submit() {
     if (!body.trim()) return show('Write something first.', 'error');
+    // Decoy mode: never actually write to the real journal — a coercer
+    // typing into what looks like a normal entry shouldn't create a real,
+    // permanent row. Fake the same success feedback so the illusion holds.
+    if (isDecoyMode()) {
+      setBody('');
+      show(`+${XP.journal} XP`, 'success');
+      return;
+    }
     const crisis = detectCrisis(body);
     setBusy(true);
-    const res = await saveJournal(body.trim(), crisis);
+    const res = await saveJournal(body.trim(), crisis, burnEntry);
     setBusy(false);
     if (!res.ok) return show(res.error, 'error');
     setBody('');
-    show(`+${XP.journal} XP`, 'success');
+    setBurnEntry(false);
+    show(burnEntry ? `+${XP.journal} XP · this one burns in 24h` : `+${XP.journal} XP`, 'success');
     load();
   }
 
   const listHeader = (
     <>
-      <Feedback />
       <Confirm />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
@@ -86,7 +122,7 @@ export default function Journal() {
           <Text variant="muted" style={{ marginBottom: 12 }}>
             If things feel heavy, reaching out can help. These are free and confidential.
           </Text>
-          {HELPLINES.map((h) => (
+          {helplines.map((h) => (
             <Pressable
               key={h.name}
               onPress={() => {
@@ -106,6 +142,9 @@ export default function Journal() {
               <Text variant="muted" style={{ fontSize: 11 }}>{h.note}</Text>
             </Pressable>
           ))}
+          <Pressable onPress={() => Linking.openURL(GLOBAL_HELPLINE_DIRECTORY.url).catch(() => show('Could not open that link', 'error'))} style={{ paddingVertical: 8 }}>
+            <Text style={{ color: palette.accent, textDecorationLine: 'underline', fontSize: 12.5 }}>{GLOBAL_HELPLINE_DIRECTORY.label}</Text>
+          </Pressable>
           <Button title="Dismiss" variant="ghost" onPress={() => setShowCrisis(false)} style={{ marginTop: 8 }} />
         </Card>
       )}
@@ -122,30 +161,74 @@ export default function Journal() {
           maxLength={5000}
           style={{ height: 140, textAlignVertical: 'top' }}
         />
-        <Button title="Save entry" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
+        <Pressable
+          onPress={() => setBurnEntry((v) => !v)}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: burnEntry }}
+        >
+          <Icon name="flame" size={16} color={burnEntry ? palette.accent : palette.textMuted} />
+          <Text style={{ color: burnEntry ? palette.text : palette.textMuted, fontSize: 13, flex: 1 }}>
+            Auto-delete this entry after 24 hours
+          </Text>
+          <View style={{
+            width: 20, height: 20, borderRadius: 6, borderWidth: 1.5,
+            borderColor: burnEntry ? palette.accent : palette.border,
+            backgroundColor: burnEntry ? palette.accent : 'transparent',
+            alignItems: 'center', justifyContent: 'center',
+          }}>
+            {burnEntry && <Icon name="check" size={13} color={palette.accentInk} />}
+          </View>
+        </Pressable>
+        <Button title="Save entry" onPress={submit} loading={busy} style={{ marginTop: 12 }} />
       </Card>
     </>
   );
 
   return (
-    <FlatList
-      style={{ backgroundColor: palette.bg }}
-      contentContainerStyle={styles.wrap}
-      data={entries}
-      keyExtractor={(e) => e.id}
-      ListHeaderComponent={listHeader}
-      ListEmptyComponent={
-        <Mini style={{ textAlign: 'center', marginTop: 20 }}>Your past entries will show up here — write your first one above.</Mini>
-      }
-      renderItem={({ item: e }) => (
-        <Card>
-          <Text style={{ color: palette.text, lineHeight: 20 }} numberOfLines={4}>{e.body}</Text>
-          <Text variant="muted" style={{ fontSize: 11, marginTop: 6 }}>
-            {new Date(e.created_at).toLocaleDateString()}
-          </Text>
-        </Card>
-      )}
-    />
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute', which needs the actual screen
+          as its positioning context — it used to live inside listHeader,
+          which scrolls away with the FlatList's content. Rendered as a
+          sibling of the FlatList here instead, it stays fixed to the real
+          viewport regardless of scroll position. */}
+      <Feedback />
+      <FlatList
+        style={{ backgroundColor: palette.bg }}
+        contentContainerStyle={styles.wrap}
+        data={entries}
+        keyExtractor={(e) => e.id}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={
+          loadingEntries ? (
+            <ActivityIndicator color={palette.accent} style={{ marginTop: 20 }} />
+          ) : entriesError ? (
+            <View style={{ alignItems: 'center', marginTop: 20 }}>
+              <Mini style={{ textAlign: 'center', marginBottom: 10 }}>Couldn't load your past entries.</Mini>
+              <Button title="Retry" variant="ghost" size="sm" onPress={load} />
+            </View>
+          ) : (
+            <Mini style={{ textAlign: 'center', marginTop: 20 }}>Your past entries will show up here — write your first one above.</Mini>
+          )
+        }
+        renderItem={({ item: e }) => (
+          <Card>
+            <Text style={{ color: palette.text, lineHeight: 20 }} numberOfLines={4}>{e.body}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 6 }}>
+              <Text variant="muted" style={{ fontSize: 11 }}>
+                {new Date(e.created_at).toLocaleDateString()}
+              </Text>
+              {e.burnAt && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Icon name="flame" size={12} color={palette.accent} />
+                  <Mini style={{ color: palette.accent }}>Burns in {hoursLeft(e.burnAt)}h</Mini>
+                </View>
+              )}
+            </View>
+          </Card>
+        )}
+      />
+    </View>
   );
 }
 

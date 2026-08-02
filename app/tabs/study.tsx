@@ -37,16 +37,34 @@ const TIMER_PRESETS = [25, 45, 60, 90];
 const BREAK_PRESETS = [5, 10, 15];
 const LOCK_PRESETS = [30, 60, 120];
 
+// Burnout-Proof Pomodoro: a break actively guides the user through something
+// restorative instead of just idling on a countdown. Rotates in order across
+// successive breaks (by round for Method 1, by a running count for Method 2)
+// rather than picking randomly, so the same session doesn't repeat one twice
+// in a row and the set feels intentional rather than a slot machine.
+const BREAK_ACTIVITIES = [
+  { key: 'stretch', glyph: '🧘', title: 'Neck stretch', steps: 'Slowly roll your neck in a circle, then reverse. Drop your chin to your chest and hold for 10 seconds.' },
+  { key: 'hydrate', glyph: '💧', title: 'Hydration break', steps: 'Grab a glass of water and drink it slowly — your brain works better hydrated.' },
+  { key: 'eyes', glyph: '👀', title: 'Eye rest (20-20-20)', steps: 'Look at something 20 feet away for 20 seconds. Blink a few times to refresh your eyes.' },
+];
+
 function fmtClock(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
   const s = totalSeconds % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-// Shown for the one frame while a species' lazy-loaded component resolves
-// (PET_REGISTRY entries are React.lazy — see lib/petSystem/registry.ts).
-function PetFallback({ size }: { size: number }) {
-  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.blushDeep }} />;
+// Shown while a species' lazy-loaded component resolves (PET_REGISTRY
+// entries are React.lazy — see lib/petSystem/registry.ts). In dev mode this
+// can take over a second on a species' first load (833 modules for Fox
+// alone), so a bare empty circle reads as broken — the emoji gives an
+// instant, recognizable placeholder for basically free.
+function PetFallback({ size, emoji }: { size: number; emoji: string }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.blushDeep, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: size * 0.5 }}>{emoji}</Text>
+    </View>
+  );
 }
 
 // Accepts "1h 30m", "1h30m", "90", "2:15" — matches ORIGINAL.html's
@@ -185,6 +203,9 @@ export default function Study() {
   const [customPhase, setCustomPhase] = useState<'work' | 'break'>('work');
   const [customSecondsLeft, setCustomSecondsLeft] = useState(25 * 60);
   const [customRunning, setCustomRunning] = useState(false);
+  // Method 2 has no fixed round count to index off of (unlike Method 1's
+  // pomoRound), so a simple running tally stands in for "which break is this".
+  const [customBreakCount, setCustomBreakCount] = useState(0);
   const customTickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
@@ -203,6 +224,7 @@ export default function Study() {
                 };
               });
               setCustomPhase('break');
+              setCustomBreakCount((c) => c + 1);
               awardStudyXp('study_pomodoro').then((res) => {
                 show(res.ok ? `Work session done — +${XP.study_pomodoro} XP, break time` : 'Work session done — break time', 'success');
               });
@@ -226,8 +248,14 @@ export default function Study() {
     setCustomRunning(false);
   }
   function selectBreakLength(mins: number) {
+    // Mirrors selectWorkLength exactly — previously this only updated the
+    // visible countdown if you happened to already be mid-break, so tapping
+    // a break preset from the (far more common) idle work view looked like
+    // it did nothing at all, even though the value was silently recorded.
     setCustomBreakMins(mins);
-    if (customPhase === 'break') setCustomSecondsLeft(mins * 60);
+    setCustomPhase('break');
+    setCustomSecondsLeft(mins * 60);
+    setCustomRunning(false);
   }
   function toggleCustom() { setCustomRunning((r) => !r); }
   function resetCustom() {
@@ -485,8 +513,13 @@ export default function Study() {
   const overdueGoalCount = study.goals.filter((g) => !g.done && daysRemainingLabel(g.dueDate) === 'Overdue').length;
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content. Prompt and
+          TaskVerificationModal are unaffected — both use a real <Modal>. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Prompt />
       <TaskVerificationModal />
       <View style={styles.header}>
@@ -498,7 +531,7 @@ export default function Study() {
 
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Your study pet</Mini>
-        <Suspense fallback={<PetFallback size={130} />}>
+        <Suspense fallback={<PetFallback size={130} emoji={SPECIES_INFO[species].emoji} />}>
           <PetComponent ref={petRef} mood={mood} size={130} />
         </Suspense>
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>{petName}</Text>
@@ -526,7 +559,7 @@ export default function Study() {
       <Card>
         <Mini style={{ textAlign: 'center' }}>Study method 1 · Pomodoro</Mini>
         <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: pomoPhase === 'break' ? colors.good : palette.text }}>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: pomoPhase === 'break' ? palette.good : palette.text }}>
             {fmtClock(pomoSecondsLeft)}
           </Text>
           <Mini style={{ marginTop: 2, textTransform: 'uppercase', letterSpacing: 1 }}>
@@ -535,6 +568,16 @@ export default function Study() {
               : `${pomoPhase === 'work' ? 'Work' : 'Break'} · Round ${pomoRound} of ${POMO_ROUNDS}`}
           </Mini>
         </View>
+        {pomoPhase === 'break' && (() => {
+          const activity = BREAK_ACTIVITIES[(pomoRound - 1) % BREAK_ACTIVITIES.length];
+          return (
+            <View style={{ backgroundColor: palette.surfaceAlt, borderRadius: 14, padding: 14, marginBottom: 4, alignItems: 'center' }}>
+              <Text style={{ fontSize: 26 }}>{activity.glyph}</Text>
+              <Text style={{ fontWeight: '700', color: palette.text, marginTop: 4 }}>{activity.title}</Text>
+              <Mini style={{ textAlign: 'center', marginTop: 4 }}>{activity.steps}</Mini>
+            </View>
+          );
+        })()}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
           <Button
             title={pomoRunning ? 'Pause' : 'Start'}
@@ -550,7 +593,7 @@ export default function Study() {
       <Card>
         <Mini style={{ textAlign: 'center' }}>Study method 2 · Custom timer</Mini>
         <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: customPhase === 'break' ? colors.good : palette.text }}>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 56, color: customPhase === 'break' ? palette.good : palette.text }}>
             {fmtClock(customSecondsLeft)}
           </Text>
           <Mini style={{ marginTop: 2, textTransform: 'uppercase', letterSpacing: 1 }}>
@@ -559,6 +602,16 @@ export default function Study() {
               : (customRunning ? 'Focusing…' : 'Pick a length below')}
           </Mini>
         </View>
+        {customPhase === 'break' && (() => {
+          const activity = BREAK_ACTIVITIES[customBreakCount % BREAK_ACTIVITIES.length];
+          return (
+            <View style={{ backgroundColor: palette.surfaceAlt, borderRadius: 14, padding: 14, marginBottom: 10, alignItems: 'center' }}>
+              <Text style={{ fontSize: 26 }}>{activity.glyph}</Text>
+              <Text style={{ fontWeight: '700', color: palette.text, marginTop: 4 }}>{activity.title}</Text>
+              <Mini style={{ textAlign: 'center', marginTop: 4 }}>{activity.steps}</Mini>
+            </View>
+          );
+        })()}
         <Mini style={{ marginBottom: 4 }}>Work length</Mini>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
           {TIMER_PRESETS.map((m) => (
@@ -654,7 +707,7 @@ export default function Study() {
             setStudy((prev) => ({ ...prev, wheelSpinsCount: prev.wheelSpinsCount + 1 }));
           }}
         />
-        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 18, color: colors.roseDeep, marginVertical: 10, minHeight: 24 }}>
+        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 18, color: palette.accent, marginVertical: 10, minHeight: 24 }}>
           {wheelResult ? wheelResult : spinning ? '…' : 'Give it a spin →'}
         </Text>
         <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
@@ -665,7 +718,7 @@ export default function Study() {
 
       <SectionLabel>Today's study goals</SectionLabel>
       {overdueGoalCount > 0 && (
-        <Mini color={colors.rose} style={{ marginHorizontal: 4, marginBottom: 6 }}>
+        <Mini color={palette.accent} style={{ marginHorizontal: 4, marginBottom: 6 }}>
           {overdueGoalCount} goal{overdueGoalCount === 1 ? '' : 's'} past their deadline — tackle one today
         </Mini>
       )}
@@ -676,7 +729,7 @@ export default function Study() {
             label={g.text}
             subLabel={
               !g.done && daysRemainingLabel(g.dueDate) ? (
-                <Mini color={daysRemainingLabel(g.dueDate) === 'Overdue' ? colors.rose : palette.textMuted}>
+                <Mini color={daysRemainingLabel(g.dueDate) === 'Overdue' ? palette.accent : palette.textMuted}>
                   {daysRemainingLabel(g.dueDate)}
                 </Mini>
               ) : undefined
@@ -702,7 +755,7 @@ export default function Study() {
         <View style={styles.lockOverlay}>
           {confirmingEarly ? (
             <>
-              <Suspense fallback={<PetFallback size={110} />}>
+              <Suspense fallback={<PetFallback size={110} emoji={SPECIES_INFO[species].emoji} />}>
                 <PetComponent ref={lockPetRef} mood="sleepy" sad size={110} />
               </Suspense>
               <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 21, color: '#fff', marginTop: 14, textAlign: 'center', maxWidth: 280 }}>
@@ -732,7 +785,8 @@ export default function Study() {
             would be invisible for the whole lock duration. */}
         <CrisisAccess />
       </Modal>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

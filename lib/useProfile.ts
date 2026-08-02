@@ -2,7 +2,8 @@
 // lib/useProfile.ts — the app's read model for the signed-in user.
 // ----------------------------------------------------------------------------
 // A lightweight hook that loads the current user's profile (name, XP, streak,
-// account type, ban state) plus a set of "active days" used by the heatmap.
+// account type, ban state) plus the set of calendar days the current streak
+// covers, for the Home screen's month calendar.
 // Screens call useProfile() to render; call refresh() after any action that
 // changes XP/streak so the UI stays in sync with the server-authoritative data.
 //
@@ -22,16 +23,19 @@ export interface Profile {
   xp: number;
   petals: number;
   streak: number;
+  lastStreakDay: string | null; // 'YYYY-MM-DD'; null if streak has never been bumped
   communityBanned: boolean;
   banReason: string | null;
   focusAreas: string[] | null; // null = onboarding not completed yet
   preBreakStreak: number | null; // non-null only while a repair offer is live
   streakBrokenAt: string | null; // ISO timestamp; repair window is 48h from this
+  dataCollectionConsentedAt: string | null; // null = needs the re-consent gate (lib/DataConsentGate.tsx)
+  aiDataConsent: boolean | null; // null/false = AI routes use their non-AI fallback (lib/aiConsent.ts)
 }
 
 export interface ProfileState {
   profile: Profile | null;
-  activeDays: Set<string>;   // 'YYYY-MM-DD' strings with any logged activity
+  streakDays: Set<string>;   // 'YYYY-MM-DD' strings the current streak run covers
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
@@ -45,9 +49,24 @@ export function dayKey(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+// The `streak` count of consecutive calendar days ending at `lastStreakDay`
+// (inclusive) — the exact days bump_streak() has credited, so the calendar's
+// fill matches the number next to it instead of an unrelated activity log.
+function computeStreakDays(streak: number, lastStreakDay: string | null): Set<string> {
+  const days = new Set<string>();
+  if (!lastStreakDay || streak <= 0) return days;
+  const last = new Date(`${lastStreakDay}T00:00:00`);
+  for (let i = 0; i < streak; i++) {
+    const d = new Date(last);
+    d.setDate(d.getDate() - i);
+    days.add(dayKey(d));
+  }
+  return days;
+}
+
 export function useProfile(): ProfileState {
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [activeDays, setActiveDays] = useState<Set<string>>(new Set());
+  const [streakDays, setStreakDays] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,7 +83,7 @@ export function useProfile(): ProfileState {
     // Profile row (RLS: self-read).
     const { data: p, error: pErr } = await supabase
       .from('profiles')
-      .select('id, display_name, account_type, link_mode, xp, petals, streak, community_banned, ban_reason, focus_areas, pre_break_streak, streak_broken_at')
+      .select('id, display_name, account_type, link_mode, xp, petals, streak, last_streak_day, community_banned, ban_reason, focus_areas, pre_break_streak, streak_broken_at, data_collection_consented_at, ai_data_consent')
       .eq('id', uid)
       .single();
 
@@ -87,28 +106,16 @@ export function useProfile(): ProfileState {
       xp: p.xp,
       petals: p.petals,
       streak: p.streak,
+      lastStreakDay: p.last_streak_day,
       communityBanned: p.community_banned,
       banReason: p.ban_reason,
       focusAreas: p.focus_areas,
       preBreakStreak: p.pre_break_streak,
       streakBrokenAt: p.streak_broken_at,
+      dataCollectionConsentedAt: p.data_collection_consented_at,
+      aiDataConsent: p.ai_data_consent,
     });
-
-    // Activity for the heatmap: union of check-in + win + journal days over the
-    // last ~370 days. We only need the dates, so select created_at and fold to
-    // day keys. Each query is owner-scoped by RLS.
-    const since = new Date(Date.now() - 370 * 24 * 3600 * 1000).toISOString();
-    const [checkins, wins, journal] = await Promise.all([
-      supabase.from('checkins').select('created_at').gte('created_at', since),
-      supabase.from('wins').select('created_at').gte('created_at', since),
-      supabase.from('journal_entries').select('created_at').gte('created_at', since),
-    ]);
-
-    const days = new Set<string>();
-    for (const row of checkins.data ?? []) days.add(dayKey(new Date(row.created_at)));
-    for (const row of wins.data ?? []) days.add(dayKey(new Date(row.created_at)));
-    for (const row of journal.data ?? []) days.add(dayKey(new Date(row.created_at)));
-    setActiveDays(days);
+    setStreakDays(computeStreakDays(p.streak, p.last_streak_day));
 
     setLoading(false);
   }, []);
@@ -117,5 +124,5 @@ export function useProfile(): ProfileState {
     refresh();
   }, [refresh]);
 
-  return { profile, activeDays, loading, error, refresh };
+  return { profile, streakDays, loading, error, refresh };
 }

@@ -225,12 +225,17 @@ export async function listWins(): Promise<ActionResult<{ id: string; text: strin
 // ----------------------------------------------------------------------------
 // Journal (crisis flag is set by the caller after local keyword scan)
 // ----------------------------------------------------------------------------
-export async function saveJournal(body: string, crisisFlag: boolean): Promise<ActionResult> {
+// Data Auto-Burn: `burn` marks an entry to self-delete 24h after writing —
+// a safe space to vent without a permanent record. burn_at is nullable
+// server-side (migration 0056); omitting it (burn=false) keeps today's
+// permanent-by-default behavior for every existing caller.
+export async function saveJournal(body: string, crisisFlag: boolean, burn = false): Promise<ActionResult> {
   try {
     const id = await uid();
     if (!id) return { ok: false, error: 'Not signed in.' };
     const { error } = await supabase.from('journal_entries').insert({
       user_id: id, body, crisis_flag: crisisFlag,
+      burn_at: burn ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null,
     });
     if (error) return { ok: false, error: error.message };
     await awardXp(XP.journal, 'journal');
@@ -242,14 +247,19 @@ export async function saveJournal(body: string, crisisFlag: boolean): Promise<Ac
   }
 }
 
-export async function listJournal(): Promise<ActionResult<{ id: string; body: string; created_at: string }[]>> {
+export async function listJournal(): Promise<ActionResult<{ id: string; body: string; created_at: string; burnAt: string | null }[]>> {
   const { data, error } = await supabase
     .from('journal_entries')
-    .select('id, body, created_at')
+    .select('id, body, created_at, burn_at')
+    // A burned entry must never render again once its time is up, even the
+    // instant it expires — this check happens on every read rather than
+    // relying only on migration 0056's prune-on-next-write trigger, which
+    // could otherwise leave an expired-but-not-yet-deleted row visible.
+    .or(`burn_at.is.null,burn_at.gt.${new Date().toISOString()}`)
     .order('created_at', { ascending: false })
     .limit(50);
   if (error) return { ok: false, error: error.message };
-  return { ok: true, data: data ?? [] };
+  return { ok: true, data: (data ?? []).map((e: any) => ({ id: e.id, body: e.body, created_at: e.created_at, burnAt: e.burn_at })) };
 }
 
 // ----------------------------------------------------------------------------

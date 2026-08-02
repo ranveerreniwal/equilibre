@@ -3,15 +3,19 @@
 // user-editable trusted contacts (ORIGINAL.html's "Mom" / "Mr. Rao" were
 // hardcoded fakes with toast-only Call/Message buttons — replaced with a
 // real local contact list + real tel:/sms: links), and professional
-// helplines (India — iCall, Vandrevala Foundation, AASRA, matching
-// ORIGINAL.html's exact copy/numbers). No Équilibre-branded contact block —
-// there's no real support channel to put there, and a fake-but-real-looking
-// email/phone on a crisis-adjacent screen is worse than not having one.
+// helplines. Defaults to India (iCall, Vandrevala Foundation, AASRA, matching
+// ORIGINAL.html's exact copy/numbers) but now reads the user's own Region
+// setting (Settings → Region, lib/trackers.ts's REGION_KEY) and shows the
+// matching verified national line instead — was hardcoded to India
+// regardless of who was actually using the app. No Équilibre-branded contact
+// block — there's no real support channel to put there, and a
+// fake-but-real-looking email/phone on a crisis-adjacent screen is worse
+// than not having one.
 //
-// HELPLINES now comes from lib/crisis.ts (the same list lib/CrisisAccess.tsx
-// and app/journal.tsx read) instead of its own separate hardcoded copy — was
-// a second, independently-editable source of truth for the exact same three
-// numbers.
+// Helpline data now comes from lib/crisis.ts (the same source
+// lib/CrisisAccess.tsx and app/journal.tsx read) instead of its own separate
+// hardcoded copy — was a second, independently-editable source of truth for
+// the exact same numbers.
 // ============================================================================
 
 import React, { useState } from 'react';
@@ -20,13 +24,13 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
-import { colors, typography } from '../lib/theme';
+import { typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useConfirm } from '../lib/useConfirm';
 import { useLocalState } from '../lib/localStore';
-import { SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS, SupportContact } from '../lib/trackers';
-import { HELPLINES, GLOBAL_HELPLINE_DIRECTORY } from '../lib/crisis';
+import { SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS, SupportContact, REGION_KEY, DEFAULT_REGION } from '../lib/trackers';
+import { GLOBAL_HELPLINE_DIRECTORY, helplinesForRegion, CULTURE_RESOURCES } from '../lib/crisis';
 
 export default function SupportScreen() {
   const { palette } = useTheme();
@@ -35,14 +39,33 @@ export default function SupportScreen() {
   const { prompt, Prompt } = usePrompt();
   const { confirm, Confirm } = useConfirm();
   const [contacts, setContacts] = useLocalState<SupportContact[]>(SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS);
+  const [{ region }] = useLocalState(REGION_KEY, DEFAULT_REGION);
+  const helplines = helplinesForRegion(region);
 
   function reachOut() {
-    const digits = HELPLINES[0].contact.replace(/\D/g, '');
+    if (!helplines.length) return openDirectory();
+    const digits = helplines[0].contact.replace(/\D/g, '');
     Linking.openURL(`tel:${digits}`).catch(() => show('Could not open the dialer', 'error'));
   }
 
   function openDirectory() {
     Linking.openURL(GLOBAL_HELPLINE_DIRECTORY.url).catch(() => show('Could not open that link', 'error'));
+  }
+
+  // CULTURE_RESOURCES mixes phone lines, text lines, and a plain resource
+  // directory in one list (real orgs reach people differently) — this reads
+  // each entry's own `contact` copy to decide what a tap should actually do,
+  // rather than adding a `type` field that'd just restate what the text
+  // already says.
+  function openCultureResource(r: (typeof CULTURE_RESOURCES)[number]) {
+    if (r.url) return Linking.openURL(r.url).catch(() => show('Could not open that link', 'error'));
+    const textMatch = r.contact.match(/[Tt]ext\s+(\w+)\s+to\s+([\d-]+)/);
+    if (textMatch) {
+      const [, keyword, rawNumber] = textMatch;
+      return Linking.openURL(`sms:${rawNumber.replace(/\D/g, '')}&body=${keyword}`).catch(() => show('Could not open messages', 'error'));
+    }
+    const digits = r.contact.replace(/\D/g, '');
+    if (digits) return Linking.openURL(`tel:${digits}`).catch(() => show('Could not open the dialer', 'error'));
   }
 
   function callContact(c: SupportContact) {
@@ -80,8 +103,13 @@ export default function SupportScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content. Prompt/Confirm
+          are unaffected — both use a real <Modal>. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <Prompt />
       <Confirm />
       <View style={styles.header}>
@@ -110,7 +138,7 @@ export default function SupportScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Button title="Call" size="sm" onPress={() => callContact(c)} style={{ width: 72 }} />
               <Button title="Text" size="sm" variant="ghost" onPress={() => messageContact(c)} style={{ width: 68 }} />
-              <Pressable onPress={() => removeContact(c.id)} hitSlop={8}>
+              <Pressable onPress={() => removeContact(c.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove contact">
                 <Text style={{ color: palette.textMuted, fontSize: 18 }}>×</Text>
               </Pressable>
             </View>
@@ -121,7 +149,10 @@ export default function SupportScreen() {
 
       <SectionLabel>Professional helplines</SectionLabel>
       <Card>
-        {HELPLINES.map((h) => (
+        {helplines.length === 0 && (
+          <Mini style={{ marginBottom: 8 }}>Set your region in Settings to see a local helpline here.</Mini>
+        )}
+        {helplines.map((h) => (
           <Text key={h.name} style={{ fontSize: 13.5, lineHeight: 24, color: palette.text }}>
             <Text style={{ fontWeight: '700' }}>{h.name}</Text> — {h.contact}
           </Text>
@@ -131,7 +162,28 @@ export default function SupportScreen() {
         </Pressable>
         <Button title="Reach out now" icon="chat" onPress={reachOut} style={{ marginTop: 12 }} />
       </Card>
-    </ScrollView>
+
+      <SectionLabel>Identity & culture support</SectionLabel>
+      <Card>
+        <Mini style={{ marginBottom: 8 }}>
+          Support that understands what you're facing, for LGBTQ+ folks and specific cultural backgrounds.
+        </Mini>
+        {CULTURE_RESOURCES.map((r, i) => (
+          <Pressable
+            key={r.name}
+            onPress={() => openCultureResource(r)}
+            style={[styles.contactRow, { borderBottomColor: palette.border }, i === CULTURE_RESOURCES.length - 1 && { borderBottomWidth: 0 }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', color: palette.text, fontSize: 13.5 }}>{r.name}</Text>
+              <Text style={{ color: palette.accent, fontSize: 12.5, marginTop: 2 }}>{r.contact}</Text>
+              <Mini style={{ fontSize: 11, marginTop: 2 }}>{r.note}</Mini>
+            </View>
+          </Pressable>
+        ))}
+      </Card>
+      </ScrollView>
+    </View>
   );
 }
 

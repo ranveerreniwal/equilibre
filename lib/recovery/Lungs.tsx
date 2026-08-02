@@ -29,6 +29,7 @@ import { Animated, Easing } from 'react-native';
 import Svg, { Path, Rect, Circle, Ellipse, G, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { useTheme } from '../ThemeProvider';
 import { computeTobaccoRecoveryChannels } from './tobaccoTimeline';
+import { computeVapingRecoveryChannels } from './vapingTimeline';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const AnimatedG = Animated.createAnimatedComponent(G);
@@ -60,9 +61,16 @@ const RIGHT_SPECKLES: [number, number, number][] = [
 export interface LungsProps {
   daysSmokeFree: number;
   size?: number;
+  // 'vaping' skips the tar-speckle animation entirely — vaping doesn't
+  // involve combustion, so the "tar clearing" visual (and the
+  // clearProgress channel it's driven by) doesn't have a real vaping
+  // equivalent to represent. See lib/recovery/vapingTimeline.ts's header
+  // for why its milestone set is deliberately different, not just
+  // recomputed from the same smoking-specific channels.
+  variant?: 'smoking' | 'vaping';
 }
 
-export function Lungs({ daysSmokeFree, size = 150 }: LungsProps) {
+export function Lungs({ daysSmokeFree, size = 150, variant = 'smoking' }: LungsProps) {
   const { palette } = useTheme();
 
   const vitalityAnim = useRef(new Animated.Value(0)).current;
@@ -72,19 +80,33 @@ export function Lungs({ daysSmokeFree, size = 150 }: LungsProps) {
   const breathe = useRef(new Animated.Value(0)).current;
 
   // Data-driven: eases toward the new channel targets whenever real
-  // smoke-free days change, never a snap — same "recovering," not
+  // smoke/vape-free days change, never a snap — same "recovering," not
   // "reset," feel the rest of the app's transitions use.
   useEffect(() => {
-    const c = computeTobaccoRecoveryChannels(daysSmokeFree);
     const duration = 900;
     const easing = Easing.inOut(Easing.cubic);
+    if (variant === 'vaping') {
+      const c = computeVapingRecoveryChannels(daysSmokeFree);
+      Animated.parallel([
+        Animated.timing(vitalityAnim, { toValue: c.vitality, duration, easing, useNativeDriver: true }),
+        // No tar to clear here — speckles stay fully hidden regardless of
+        // days free (see the render below, which also skips the group
+        // entirely for this variant; keeping the animated value at 0 too
+        // so nothing could flash in if that ever changes).
+        Animated.timing(speckleAnim, { toValue: 0, duration, easing, useNativeDriver: true }),
+        Animated.timing(glowAnim, { toValue: c.glow, duration, easing, useNativeDriver: true }),
+        Animated.timing(easeAnim, { toValue: c.breathingEase, duration, easing, useNativeDriver: true }),
+      ]).start();
+      return;
+    }
+    const c = computeTobaccoRecoveryChannels(daysSmokeFree);
     Animated.parallel([
       Animated.timing(vitalityAnim, { toValue: c.vitality, duration, easing, useNativeDriver: true }),
       Animated.timing(speckleAnim, { toValue: 1 - c.clearProgress, duration, easing, useNativeDriver: true }),
       Animated.timing(glowAnim, { toValue: c.glow, duration, easing, useNativeDriver: true }),
       Animated.timing(easeAnim, { toValue: c.breathingEase, duration, easing, useNativeDriver: true }),
     ]).start();
-  }, [daysSmokeFree, vitalityAnim, speckleAnim, glowAnim, easeAnim]);
+  }, [daysSmokeFree, variant, vitalityAnim, speckleAnim, glowAnim, easeAnim]);
 
   // Idle: a constant gentle breathing loop, same "always alive" idea as
   // Fox's breathing — kept simple and unvarying rather than also tying its
@@ -145,10 +167,12 @@ export function Lungs({ daysSmokeFree, size = 150 }: LungsProps) {
         <Ellipse cx={34} cy={100} rx={11} ry={16} fill="#FFFFFF" opacity={0.14} transform="rotate(-18 34 100)" />
         <Ellipse cx={126} cy={100} rx={11} ry={16} fill="#FFFFFF" opacity={0.14} transform="rotate(18 126 100)" />
 
-        <AnimatedG opacity={speckleAnim}>
-          {LEFT_SPECKLES.map(([cx, cy, r], i) => <Circle key={`l${i}`} cx={cx} cy={cy} r={r} fill={TAR} fillOpacity={0.8} />)}
-          {RIGHT_SPECKLES.map(([cx, cy, r], i) => <Circle key={`r${i}`} cx={cx} cy={cy} r={r} fill={TAR} fillOpacity={0.8} />)}
-        </AnimatedG>
+        {variant === 'smoking' && (
+          <AnimatedG opacity={speckleAnim}>
+            {LEFT_SPECKLES.map(([cx, cy, r], i) => <Circle key={`l${i}`} cx={cx} cy={cy} r={r} fill={TAR} fillOpacity={0.8} />)}
+            {RIGHT_SPECKLES.map(([cx, cy, r], i) => <Circle key={`r${i}`} cx={cx} cy={cy} r={r} fill={TAR} fillOpacity={0.8} />)}
+          </AnimatedG>
+        )}
       </Svg>
     </Animated.View>
   );

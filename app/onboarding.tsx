@@ -1,13 +1,15 @@
 // ============================================================================
-// app/onboarding.tsx — the first-run flow. Steps 0-2 and 5 are from
-// ORIGINAL.html's #ob; steps 3-4 are new (personalisation Tier 2.4).
+// app/onboarding.tsx — the first-run flow. Steps 0, 2, 3, and 6 are from
+// ORIGINAL.html's #ob; steps 4-5 are personalisation Tier 2.4; step 1 (the
+// feature tour) is content-shared with app/tour.tsx via lib/featureTour.ts so
+// a user can revisit it later from Settings.
 // ----------------------------------------------------------------------------
-// Runs once after signup, before Home: intro -> name -> focus-area picker ->
-// why-now -> what's-helped-before -> "plan ready". Saves display_name +
-// focus_areas to the profile (server); the two new answers save locally only
-// (lib/trackers.ts's ONBOARDING_CONTEXT_KEY) and seed an initial Tone
-// default. app/_layout routes here whenever a signed-in user's focus_areas
-// is still null.
+// Runs once after signup, before Home: intro -> feature tour -> name ->
+// focus-area picker -> why-now -> what's-helped-before -> "plan ready". Saves
+// display_name + focus_areas to the profile (server); the two personalisation
+// answers save locally only (lib/trackers.ts's ONBOARDING_CONTEXT_KEY) and
+// seed an initial Tone default. app/_layout routes here whenever a signed-in
+// user's focus_areas is still null.
 // ============================================================================
 
 import React, { useState } from 'react';
@@ -15,28 +17,19 @@ import { View, StyleSheet, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Button, BackButton } from '../lib/ui';
-import { Icon, IconName } from '../lib/icons';
+import { Icon } from '../lib/icons';
 import { Logo } from '../lib/Logo';
-import { colors, typography } from '../lib/theme';
+import { typography } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { useFeedback } from '../lib/useFeedback';
 import { useMarkOnboardingDone } from './_layout';
 import { setJSON, sanitizeName } from '../lib/localStore';
+import { AREAS, DEFAULT_SELECTED } from '../lib/focusAreas';
+import { TOUR_FEATURES } from '../lib/featureTour';
 import {
   ONBOARDING_CONTEXT_KEY, OnboardingMotivation, OnboardingPastHelp,
   TONE_KEY, Tone,
 } from '../lib/trackers';
-
-interface AreaOption { key: string; label: string; icon: IconName; color: string }
-const AREAS: AreaOption[] = [
-  { key: 'tobacco', label: 'Tobacco', icon: 'tobacco', color: colors.catTobacco },
-  { key: 'alcohol', label: 'Alcohol', icon: 'alcohol', color: colors.catAlcohol },
-  { key: 'mind', label: 'Emotional wellbeing', icon: 'mind', color: colors.catMind },
-  { key: 'study', label: 'Academics', icon: 'academics', color: colors.catStudy },
-  { key: 'screen', label: 'Technology', icon: 'screen', color: colors.catScreen },
-];
-// Matches ORIGINAL.html's default-selected onboarding options exactly.
-const DEFAULT_SELECTED = ['tobacco', 'mind', 'study', 'screen'];
 
 // Two new questions (not in ORIGINAL.html — see personalisation Tier 2.4):
 // why the user is here, and what's helped before. Both feed
@@ -73,7 +66,7 @@ export default function Onboarding() {
   const [motivation, setMotivation] = useState<OnboardingMotivation | null>(null);
   const [pastHelp, setPastHelp] = useState<OnboardingPastHelp[]>([]);
   const [saving, setSaving] = useState(false);
-  const STEP_COUNT = 6;
+  const STEP_COUNT = 7;
 
   function toggleArea(key: string) {
     setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
@@ -110,7 +103,7 @@ export default function Onboarding() {
         <Logo size={26} />
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text }}>Équilibre</Text>
         {/* Every other multi-step flow in the app (including the very next
-            screen a new user hits, app/auth/minor.tsx) has a real way back.
+            screen a new user hits, app/auth/signup.tsx) has a real way back.
             Onboarding's 6 steps only ever had forward buttons — the step
             dots below are decorative, not tappable — so a user who wanted
             to revisit an earlier answer (e.g. focus areas after answering
@@ -138,6 +131,35 @@ export default function Onboarding() {
       )}
 
       {step === 1 && (
+        <View style={[styles.stepBody, { justifyContent: 'flex-start', paddingTop: 12 }]}>
+          <Text style={{ fontFamily: typography.serifMedium, fontSize: 26, color: palette.text }}>Here's what's inside</Text>
+          <Text style={{ fontSize: 14, color: palette.textMuted, marginTop: 6, marginBottom: 18 }}>
+            A quick look at where everything lives — find this again any time from Settings.
+          </Text>
+          <View style={{ gap: 12 }}>
+            {TOUR_FEATURES.map((f) => (
+              <View
+                key={f.key}
+                style={{
+                  flexDirection: 'row', alignItems: 'center', gap: 14,
+                  backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.border,
+                  borderRadius: 16, padding: 16,
+                }}
+              >
+                <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: palette.accent, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={f.icon} size={19} color={palette.accentInk} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text }}>{f.title}</Text>
+                  <Text style={{ fontSize: 12.5, color: palette.textMuted, marginTop: 2 }}>{f.desc}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {step === 2 && (
         <View style={styles.stepBody}>
           <View style={{ width: '100%' }}>
             <Text style={{ fontFamily: typography.serifMedium, fontSize: 28, color: palette.text }}>What should we call you?</Text>
@@ -161,7 +183,7 @@ export default function Onboarding() {
         </View>
       )}
 
-      {step === 2 && (
+      {step === 3 && (
         <View style={[styles.stepBody, { justifyContent: 'flex-start', paddingTop: 12 }]}>
           <Text style={{ fontFamily: typography.serifMedium, fontSize: 26, color: palette.text }}>Lifestyle check-in</Text>
           <Text style={{ fontSize: 14, color: palette.textMuted, marginTop: 6, marginBottom: 18 }}>
@@ -176,22 +198,22 @@ export default function Onboarding() {
                   onPress={() => toggleArea(a.key)}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 14,
-                    backgroundColor: sel ? colors.blush : palette.surface,
-                    borderWidth: 1.5, borderColor: sel ? colors.rose : palette.border,
+                    backgroundColor: sel ? palette.surfaceAlt : palette.surface,
+                    borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
                     borderRadius: 16, padding: 16,
                   }}
                 >
                   <View style={{
                     width: 26, height: 26, borderRadius: 8, borderWidth: 2,
-                    borderColor: colors.pink, alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: sel ? colors.rose : 'transparent',
+                    borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: sel ? palette.accent : 'transparent',
                   }}>
                     {sel && <Icon name="check-sm" size={14} color="#fff" strokeWidth={2.2} />}
                   </View>
                   <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon name={a.icon} size={19} color="#fff" />
                   </View>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: sel ? colors.ink : palette.text }}>{a.label}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text }}>{a.label}</Text>
                 </Pressable>
               );
             })}
@@ -199,7 +221,7 @@ export default function Onboarding() {
         </View>
       )}
 
-      {step === 3 && (
+      {step === 4 && (
         <View style={[styles.stepBody, { justifyContent: 'flex-start', paddingTop: 12 }]}>
           <Text style={{ fontFamily: typography.serifMedium, fontSize: 26, color: palette.text }}>What's making you want to work on this now?</Text>
           <Text style={{ fontSize: 14, color: palette.textMuted, marginTop: 6, marginBottom: 18 }}>
@@ -214,19 +236,19 @@ export default function Onboarding() {
                   onPress={() => setMotivation(o.key)}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 14,
-                    backgroundColor: sel ? colors.blush : palette.surface,
-                    borderWidth: 1.5, borderColor: sel ? colors.rose : palette.border,
+                    backgroundColor: sel ? palette.surfaceAlt : palette.surface,
+                    borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
                     borderRadius: 16, padding: 16,
                   }}
                 >
                   <View style={{
                     width: 22, height: 22, borderRadius: 11, borderWidth: 2,
-                    borderColor: colors.pink, alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: sel ? colors.rose : 'transparent',
+                    borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: sel ? palette.accent : 'transparent',
                   }}>
                     {sel && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#fff' }} />}
                   </View>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: sel ? colors.ink : palette.text, flex: 1 }}>{o.label}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text, flex: 1 }}>{o.label}</Text>
                 </Pressable>
               );
             })}
@@ -234,7 +256,7 @@ export default function Onboarding() {
         </View>
       )}
 
-      {step === 4 && (
+      {step === 5 && (
         <View style={[styles.stepBody, { justifyContent: 'flex-start', paddingTop: 12 }]}>
           <Text style={{ fontFamily: typography.serifMedium, fontSize: 26, color: palette.text }}>What's helped you before, if anything?</Text>
           <Text style={{ fontSize: 14, color: palette.textMuted, marginTop: 6, marginBottom: 18 }}>
@@ -249,19 +271,19 @@ export default function Onboarding() {
                   onPress={() => togglePastHelp(o.key)}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 14,
-                    backgroundColor: sel ? colors.blush : palette.surface,
-                    borderWidth: 1.5, borderColor: sel ? colors.rose : palette.border,
+                    backgroundColor: sel ? palette.surfaceAlt : palette.surface,
+                    borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
                     borderRadius: 16, padding: 16,
                   }}
                 >
                   <View style={{
                     width: 26, height: 26, borderRadius: 8, borderWidth: 2,
-                    borderColor: colors.pink, alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: sel ? colors.rose : 'transparent',
+                    borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
+                    backgroundColor: sel ? palette.accent : 'transparent',
                   }}>
                     {sel && <Icon name="check-sm" size={14} color="#fff" strokeWidth={2.2} />}
                   </View>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: sel ? colors.ink : palette.text, flex: 1 }}>{o.label}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text, flex: 1 }}>{o.label}</Text>
                 </Pressable>
               );
             })}
@@ -269,7 +291,7 @@ export default function Onboarding() {
         </View>
       )}
 
-      {step === 5 && (
+      {step === 6 && (
         <View style={styles.stepBody}>
           <View>
             <Text style={{ fontFamily: typography.serifMedium, fontSize: 32, color: palette.text }}>Your plan is ready.</Text>
@@ -282,15 +304,15 @@ export default function Onboarding() {
 
       <View style={styles.dots}>
         {Array.from({ length: STEP_COUNT }, (_, i) => i).map((i) => (
-          <View key={i} style={[styles.dot, i === step && styles.dotOn, { backgroundColor: i === step ? colors.rose : colors.blushDeep }]} />
+          <View key={i} style={[styles.dot, i === step && styles.dotOn, { backgroundColor: i === step ? palette.accent : palette.surfaceAlt }]} />
         ))}
       </View>
 
       {step < STEP_COUNT - 1 ? (
         <Button
-          title={step === 0 ? 'Get started' : step === 4 && pastHelp.length === 0 ? 'Skip' : 'Continue'}
+          title={step === 0 ? 'Get started' : step === 5 && pastHelp.length === 0 ? 'Skip' : 'Continue'}
           onPress={() => setStep((s) => s + 1)}
-          disabled={step === 1 && !name.trim() || step === 3 && !motivation}
+          disabled={step === 2 && !name.trim() || step === 4 && !motivation}
         />
       ) : (
         <Button title="Enter Équilibre" onPress={finish} loading={saving} />

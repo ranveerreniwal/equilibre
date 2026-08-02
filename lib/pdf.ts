@@ -29,10 +29,10 @@ import { getJSON, daysBetween } from './localStore';
 import {
   PDF_PREFS_KEY, DEFAULT_PDF_PREFS,
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
+  VAPE_KEY, DEFAULT_VAPE,
   STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN,
 } from './trackers';
 import { supabase } from './supabase';
-import { getAiConsent } from './aiConsent';
 import { colors } from './theme';
 import {
   CORMORANT_REGULAR, CORMORANT_ITALIC,
@@ -86,9 +86,10 @@ function last7Days(): string[] {
 // implies without inventing anything not backed by real state.
 // ---------------------------------------------------------------------------
 async function gatherAreas(selectedAreas: string[], summary: WeeklyResponse['summary']): Promise<AreaRow[]> {
-  const [tobacco, alcohol, study, screenState] = await Promise.all([
+  const [tobacco, alcohol, vape, study, screenState] = await Promise.all([
     getJSON(TOBACCO_KEY, DEFAULT_TOBACCO),
     getJSON(ALCOHOL_KEY, DEFAULT_ALCOHOL),
+    getJSON(VAPE_KEY, DEFAULT_VAPE),
     getJSON(STUDY_KEY, DEFAULT_STUDY),
     getJSON(SCREEN_KEY, DEFAULT_SCREEN),
   ]);
@@ -96,6 +97,7 @@ async function gatherAreas(selectedAreas: string[], summary: WeeklyResponse['sum
   const tobaccoDays = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const days = last7Days();
   const weekFreeDays = days.filter((d) => alcohol.weekLog[d] === 'free').length;
+  const vapeWeekFreeDays = days.filter((d) => vape.weekLog[d] === 'free').length;
   const studyDone = study.goals.filter((g) => g.done).length;
   const studyTotal = study.goals.length;
   const screenThisWeek = days.reduce((sum, d) => sum + (screenState.logs[d] ?? 0), 0);
@@ -127,6 +129,16 @@ async function gatherAreas(selectedAreas: string[], summary: WeeklyResponse['sum
         : weekFreeDays >= 7
           ? 'A completely dry week — well done.'
           : `${weekFreeDays} of 7 days alcohol-free this week.`,
+    },
+    vaping: {
+      key: 'vaping', name: 'Vaping', color: colors.catVaping,
+      statLabel: `${vapeWeekFreeDays} free day${vapeWeekFreeDays === 1 ? '' : 's'}`,
+      pct: Math.min(100, Math.round((vapeWeekFreeDays / 7) * 100)),
+      note: vapeWeekFreeDays === 0
+        ? 'No vape-free days logged yet this week.'
+        : vapeWeekFreeDays >= 7
+          ? 'A completely vape-free week — well done.'
+          : `${vapeWeekFreeDays} of 7 days vape-free this week.`,
     },
     mind: {
       key: 'mind', name: 'Emotional wellbeing', color: colors.catMind,
@@ -415,20 +427,21 @@ export async function exportWeeklyPdf(): Promise<{ ok: true } | { ok: false; err
       return { ok: false, error: `You can download your next report in ${formatLockRemaining(remaining)}.` };
     }
 
-    // H2: respects whatever AI-consent decision was already made — a PDF
-    // export running in the background is the wrong moment to interrupt
-    // with a consent dialog, so this reads the existing choice rather than
-    // prompting.
-    const { granted: aiConsent } = await getAiConsent();
+    // H2/0055: whatever AI-consent decision was already made is now the
+    // route's own concern (it checks the server-recorded value itself, see
+    // backend/routes/weekly-reflection.ts) — nothing to read or pass along
+    // here anymore. A PDF export running in the background was already the
+    // wrong moment to interrupt with a consent dialog even before that
+    // change, so this never prompted either way.
     const [data, prefs, auth] = await Promise.all([
-      apiGet<WeeklyResponse>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}&aiConsent=${aiConsent}`),
+      apiGet<WeeklyResponse>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}`),
       getJSON(PDF_PREFS_KEY, DEFAULT_PDF_PREFS),
       supabase.auth.getUser(),
     ]);
     if (!data?.reflection) return { ok: false, error: 'Could not build your reflection.' };
 
     const uid = auth.data.user?.id;
-    let selectedAreas = ['tobacco', 'alcohol', 'mind', 'study', 'screen'];
+    let selectedAreas = ['tobacco', 'alcohol', 'vaping', 'mind', 'study', 'screen'];
     if (uid) {
       const { data: profile } = await supabase.from('profiles').select('focus_areas').eq('id', uid).single();
       if (profile?.focus_areas?.length) selectedAreas = profile.focus_areas;

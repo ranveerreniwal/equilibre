@@ -22,6 +22,8 @@ import { useTheme } from './ThemeProvider';
 import { Text, Button, Input, Pill, Mini } from './ui';
 import { CrisisAccess } from './CrisisAccess';
 import { apiPost } from './api';
+import { useConfirm } from './useConfirm';
+import { ensureAiConsent } from './aiConsent';
 import { VerificationQuestion, ReflectionPayload, VerificationAnswer, templateQuestionsFor } from '../backend/lib/verificationTemplates';
 
 interface VerifyState {
@@ -31,6 +33,7 @@ interface VerifyState {
 }
 
 export function useTaskVerification() {
+  const { confirm, Confirm } = useConfirm();
   const [state, setState] = useState<VerifyState | null>(null);
   const [questions, setQuestions] = useState<VerificationQuestion[] | null>(null); // null = still loading
   const [source, setSource] = useState<'ai' | 'template'>('template');
@@ -51,6 +54,14 @@ export function useTaskVerification() {
     if (!state) return;
     let cancelled = false;
     (async () => {
+      // 0055: task text is user-written content sent to Anthropic just like
+      // journal entries and weekly summaries — this route previously had no
+      // consent ask at all. Same "decided once, remembered" gate as
+      // journal.tsx/mind.tsx; the route itself checks the server-recorded
+      // choice this triggers, so nothing needs to be threaded into the
+      // request below.
+      await ensureAiConsent(confirm);
+      if (cancelled) return;
       const res = await apiPost<{ questions: VerificationQuestion[]; source: 'ai' | 'template' }>(
         '/api/verification-questions',
         { taskText: state.taskText, subjects: state.subjects },
@@ -152,9 +163,10 @@ export function useTaskVerification() {
           </View>
         </KeyboardAvoidingView>
         <CrisisAccess />
+        <Confirm />
       </Modal>
     );
-  }, [state, questions, selected, otherText, freeText, canSubmit, cancel, submit, skip]);
+  }, [state, questions, selected, otherText, freeText, canSubmit, cancel, submit, skip, Confirm]);
 
   return { verify, TaskVerificationModal };
 }

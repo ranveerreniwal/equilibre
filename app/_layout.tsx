@@ -29,6 +29,11 @@ import { supabase } from '../lib/supabase';
 import { scheduleInactivityNudge } from '../lib/notifications';
 import { CrisisAccess } from '../lib/CrisisAccess';
 import { LevelUpOverlay } from '../lib/LevelUpOverlay';
+import { DoomscrollGuard } from '../lib/DoomscrollGuard';
+import { OfflineBanner } from '../lib/OfflineBanner';
+import { CamouflageOverlay } from '../lib/CamouflageOverlay';
+import { AppLockGate } from '../lib/AppLockGate';
+import { DataConsentGate } from '../lib/DataConsentGate';
 import { Logo } from '../lib/Logo';
 import type { Session } from '@supabase/supabase-js';
 
@@ -144,6 +149,11 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         {/* Every screen, always — no login gate, no per-screen wiring. */}
         <CrisisAccess />
         <LevelUpOverlay />
+        <DoomscrollGuard />
+        <OfflineBanner />
+        <DataConsentGate />
+        <CamouflageOverlay />
+        <AppLockGate />
       </View>
     </OnboardingDoneContext.Provider>
   );

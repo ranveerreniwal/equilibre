@@ -1,13 +1,22 @@
 // ============================================================================
-// lib/auth.ts — age-gated authentication flows.
+// lib/auth.ts — authentication flows.
 // ----------------------------------------------------------------------------
-// Implements the routing tree from the spec:
+// Sign In and Sign Up are the top-level split (app/auth/index.tsx), not age —
+// age only matters for account creation (minor protections, optional
+// guardian linking), never for signing into an account that already exists:
 //
-//                 [Onboarding Entry]
-//                   /            \
-//            [Under 18]         [18+ Adult]
-//             /     \          /    |     \
-//        [Code]  [Email]  [Login][Signup][Forgot]
+//                    [Entry]
+//                   /        \
+//            [Sign In]      [Sign Up]
+//           /    |          /        \
+//      [Login][Forgot] [Below 18]  [Above 18]
+//                       /      \         \
+//                  [Email]  [+Code]    [Email]
+//
+// A guardian code (redeem_guardian_code, migration 0032+) is a single-use,
+// 7-day-expiring link token, not a durable credential — it only ever makes
+// sense as an optional field at account-creation time (minorCodeSignUp),
+// never as its own sign-in method.
 //
 // All functions return a discriminated result so the UI can handle errors
 // cleanly instead of dealing with thrown exceptions everywhere (the spec's
@@ -50,6 +59,31 @@ function isDuplicateEmailError(message: string): boolean {
   return message.toLowerCase().includes('already registered');
 }
 
+// Where Supabase sends the user after they tap the confirmation link in
+// their email. Without this, signUp() falls back to the project's default
+// Site URL (Supabase dashboard default: http://localhost:3000) — a dead
+// end that has nothing to do with this app.
+//
+// Deliberately NOT the equilibre:// custom scheme, even from the native
+// app — a scheme link does nothing when the email is opened somewhere
+// other than the device with the app installed (a Mac's mail client, a
+// different phone), which is exactly the ordinary case of "signed up on
+// my phone, checking email on my laptop." The deployed web build (same
+// codebase, via Expo web) renders the exact same screen and works
+// identically everywhere a browser does, so it's the one redirect target
+// that's actually reliable regardless of where the email gets opened.
+// Same caveat either way: this origin also needs to be added to
+// Supabase's Auth -> URL Configuration -> Redirect URLs allowlist, or
+// Supabase rejects the redirect server-side regardless of what's passed
+// here.
+const WEB_ORIGIN = 'https://getequilibre.com';
+
+function confirmationRedirectTo(): string {
+  return Platform.OS === 'web'
+    ? `${window.location.origin}/auth/confirmed`
+    : `${WEB_ORIGIN}/auth/confirmed`;
+}
+
 // ----------------------------------------------------------------------------
 // ADULT (18+) — signup
 // ----------------------------------------------------------------------------
@@ -57,9 +91,15 @@ export async function adultSignUp(
   email: string,
   password: string,
   displayName: string,
+  dataConsent: boolean,
 ): Promise<AuthResult> {
   const invalid = validateCredentials(email, password, 8);
   if (invalid) return { ok: false, error: invalid };
+  // Defense in depth — the signup screen already disables the button until
+  // this is checked, same as the Terms/Privacy `agreed` checkbox, but this
+  // is the one that actually gets recorded server-side (handle_new_user()),
+  // so it's worth a real check here too rather than trusting the UI alone.
+  if (!dataConsent) return { ok: false, error: 'Please consent to data collection to continue.' };
 
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -68,7 +108,9 @@ export async function adultSignUp(
       data: {
         account_type: 'adult',
         display_name: displayName || email.split('@')[0],
+        data_collection_consent: 'true',
       },
+      emailRedirectTo: confirmationRedirectTo(),
     },
   });
   if (error && !isDuplicateEmailError(error.message)) return { ok: false, error: humanize(error.message) };
@@ -92,17 +134,17 @@ export async function login(email: string, password: string): Promise<AuthResult
 // ----------------------------------------------------------------------------
 export async function forgotPassword(email: string): Promise<AuthResult> {
   if (!EMAIL_RE.test(email)) return { ok: false, error: 'Enter a valid email.' };
-  // The equilibre:// custom scheme only means anything on a device that has
-  // the app installed — a web tester's browser has nowhere to send it, so
-  // the reset link would just do nothing when clicked. On web, point at the
-  // site's own origin instead; the same /auth/reset-password route handles
-  // both (app/_layout.tsx's Gate already treats it as a real screen either
-  // way). NOTE: this origin also needs to be added to Supabase's Auth ->
-  // URL Configuration -> Redirect URLs allowlist once deployed, or Supabase
-  // will reject the redirect server-side regardless of what's passed here.
+  // Same reasoning as confirmationRedirectTo() above — the equilibre://
+  // scheme only means anything on the exact device that has the app
+  // installed, which isn't a safe assumption for where an email gets
+  // opened. The deployed web build's /auth/reset-password route renders
+  // the same real screen and works from any browser. NOTE: this origin
+  // also needs to be added to Supabase's Auth -> URL Configuration ->
+  // Redirect URLs allowlist, or Supabase rejects the redirect
+  // server-side regardless of what's passed here.
   const redirectTo = Platform.OS === 'web'
     ? `${window.location.origin}/auth/reset-password`
-    : 'equilibre://auth/reset-password';
+    : `${WEB_ORIGIN}/auth/reset-password`;
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
@@ -154,6 +196,7 @@ export async function minorEmailSignUp(
   password: string,
   displayName: string,
   birthYear: number,
+  dataConsent: boolean,
 ): Promise<AuthResult> {
   const invalid = validateCredentials(email, password, 8);
   if (invalid) return { ok: false, error: invalid };
@@ -163,6 +206,7 @@ export async function minorEmailSignUp(
   if (!meetsMinimumAge(birthYear)) {
     return { ok: false, error: `Équilibre isn't available for anyone under ${MIN_SIGNUP_AGE} yet.` };
   }
+  if (!dataConsent) return { ok: false, error: 'Please consent to data collection to continue.' };
 
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -173,7 +217,9 @@ export async function minorEmailSignUp(
         link_mode: 'independent',
         display_name: displayName || 'Friend',
         birth_year: String(birthYear),
+        data_collection_consent: 'true',
       },
+      emailRedirectTo: confirmationRedirectTo(),
     },
   });
   if (error && !isDuplicateEmailError(error.message)) return { ok: false, error: humanize(error.message) };
@@ -191,6 +237,7 @@ export async function minorCodeSignUp(
   displayName: string,
   birthYear: number,
   guardianCode: string,
+  dataConsent: boolean,
 ): Promise<AuthResult> {
   const invalid = validateCredentials(email, password, 8);
   if (invalid) return { ok: false, error: invalid };
@@ -203,6 +250,7 @@ export async function minorCodeSignUp(
   if (!/^EQ[A-Z0-9]{4}$/.test(guardianCode.trim().toUpperCase())) {
     return { ok: false, error: 'That guardian code doesn’t look right.' };
   }
+  if (!dataConsent) return { ok: false, error: 'Please consent to data collection to continue.' };
 
   const { data, error: signUpErr } = await supabase.auth.signUp({
     email,
@@ -213,7 +261,9 @@ export async function minorCodeSignUp(
         link_mode: 'linked',
         display_name: displayName || 'Friend',
         birth_year: String(birthYear),
+        data_collection_consent: 'true',
       },
+      emailRedirectTo: confirmationRedirectTo(),
     },
   });
   if (signUpErr && !isDuplicateEmailError(signUpErr.message)) return { ok: false, error: humanize(signUpErr.message) };

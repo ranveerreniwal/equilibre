@@ -41,8 +41,12 @@ export default function Checkin() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
         <Text variant="title">60-second check-in</Text>
@@ -108,7 +112,8 @@ export default function Checkin() {
 
       <ErrorText>{error}</ErrorText>
       <Button title="Save check-in" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

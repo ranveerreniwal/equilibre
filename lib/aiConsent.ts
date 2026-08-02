@@ -9,11 +9,20 @@
 // Decided once, remembered after that — not a repeated interruption. Declining
 // doesn't lose the feature: every AI-backed route already has a genuine
 // non-AI template/fallback (this app's own working rule — "AI features get
-// working NON-AI fallbacks"), so `aiConsent=false` just always takes that
-// path instead of ever attempting the Claude call.
+// working NON-AI fallbacks"), so a decline just always takes that path
+// instead of ever attempting the Claude call.
+//
+// The choice is recorded server-side (migration 0055's ai_data_consent
+// column + record_ai_consent() RPC), not just in local device storage —
+// each AI-backed route (journal-prompt, weekly-reflection,
+// verification-questions) checks that column itself rather than trusting
+// anything the client sends, so this is a real enforcement point, not just
+// a UI speed bump. Local storage here is purely a "have we already asked"
+// cache for the prompt below — it is never itself the source of truth.
 // ============================================================================
 
 import { getJSON, setJSON } from './localStore';
+import { supabase } from './supabase';
 
 const AI_CONSENT_KEY = 'eq_ai_consent_v1';
 
@@ -27,8 +36,16 @@ export async function getAiConsent(): Promise<AiConsentState> {
   return getJSON(AI_CONSENT_KEY, DEFAULT_AI_CONSENT);
 }
 
-export async function setAiConsent(granted: boolean): Promise<void> {
+// Records the choice server-side FIRST, and only caches "decided" locally
+// once that succeeds — if the RPC fails (offline, etc.), local state stays
+// undecided so the user gets asked again next time instead of the app
+// silently believing a choice was saved when the server never got it.
+// Returns whether the write actually succeeded.
+export async function setAiConsent(granted: boolean): Promise<boolean> {
+  const { error } = await supabase.rpc('record_ai_consent', { p_granted: granted });
+  if (error) return false;
   await setJSON(AI_CONSENT_KEY, { decided: true, granted });
+  return true;
 }
 
 type ConfirmFn = (
@@ -52,8 +69,12 @@ export async function ensureAiConsent(confirm: ConfirmFn): Promise<boolean> {
       'Use AI for this?',
       'This sends your journal text or wellness summary to Anthropic (Claude) to generate a personal response. You can say no and still get a warm, non-AI version instead — nothing is lost either way. You can change this later in Profile.',
       [
-        { text: 'Not now', style: 'cancel', onPress: () => { setAiConsent(false); resolve(false); } },
-        { text: 'Yes, use AI', onPress: () => { setAiConsent(true); resolve(true); } },
+        // Awaited, not fire-and-forget — the caller makes its API request
+        // immediately after this resolves, and that request checks the
+        // server-recorded value, so the write has to land before resolving
+        // or a same-instant race could read the old (undecided) state.
+        { text: 'Not now', style: 'cancel', onPress: () => { setAiConsent(false).finally(() => resolve(false)); } },
+        { text: 'Yes, use AI', onPress: () => { setAiConsent(true).then((ok) => resolve(ok)); } },
       ],
     );
   });

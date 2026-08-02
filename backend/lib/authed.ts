@@ -42,6 +42,19 @@ export async function getAuthed(req: Request): Promise<Authed> {
   return { ok: true, userId: data.user.id, email: data.user.email ?? null, db };
 }
 
+// Whether this user has actually consented (migration 0055's ai_data_consent
+// column) to sending their content to Anthropic — checked here, against the
+// server's own record, rather than trusting a client-supplied flag. Every
+// AI-backed route (journal-prompt, weekly-reflection, verification-questions)
+// must call this before calling callAnthropic() with anything user-written;
+// a false/error result should always fall through to that route's own
+// non-AI template, never a bare error, so a consent check failure can't
+// itself break the feature for someone who HAS consented.
+export async function hasAiConsent(authed: Extract<Authed, { ok: true }>): Promise<boolean> {
+  const { data } = await authed.db.from('profiles').select('ai_data_consent').eq('id', authed.userId).single();
+  return data?.ai_data_consent === true;
+}
+
 // M7: Content-Length is a client-supplied header — a caller can send a small
 // or absent Content-Length while actually streaming a much larger body, and
 // req.json() itself has no size limit of its own. This enforces the cap

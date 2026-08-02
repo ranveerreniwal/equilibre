@@ -13,10 +13,12 @@
 // no pulsing, no accent color demanding attention. This should read as
 // "always there if you need it," never as an alarm or an accusation.
 //
-// Resources: India-focused helplines (iCall, Vandrevala, AASRA — matching
-// ORIGINAL.html's own Support screen exactly, this app's actual audience)
-// plus one link out to findahelpline.com, ThroughLine's verified directory
-// of real crisis lines in 175+ countries, for anyone outside India.
+// Resources: defaults to India-focused helplines (iCall, Vandrevala, AASRA —
+// matching ORIGINAL.html's own Support screen exactly) but reads the user's
+// own Region setting (Settings → Region) to show the matching verified
+// national line instead, plus one link out to findahelpline.com,
+// ThroughLine's verified directory of real crisis lines in 175+ countries,
+// for anyone outside the regions with a hardcoded line.
 // ============================================================================
 
 import React, { useState } from 'react';
@@ -25,11 +27,15 @@ import { useSegments } from 'expo-router';
 import { useTheme } from './ThemeProvider';
 import { Text, Button } from './ui';
 import { Icon } from './icons';
-import { HELPLINES, GLOBAL_HELPLINE_DIRECTORY } from './crisis';
+import { GLOBAL_HELPLINE_DIRECTORY, helplinesForRegion } from './crisis';
+import { REGION_KEY, DEFAULT_REGION } from './trackers';
+import { useLocalState } from './localStore';
 
 export function CrisisAccess() {
   const { palette } = useTheme();
   const [open, setOpen] = useState(false);
+  const [{ region }] = useLocalState(REGION_KEY, DEFAULT_REGION);
+  const helplines = helplinesForRegion(region);
   // Design audit fix: a fixed bottom:100 (chosen to clear the tab bar) sat
   // needlessly high on every pushed/detail screen, which has no tab bar to
   // clear — that's why it kept landing on top of real content (a card's
@@ -73,7 +79,7 @@ export function CrisisAccess() {
             </Text>
 
             <View style={{ marginTop: 16, gap: 2 }}>
-              {HELPLINES.map((h) => (
+              {helplines.map((h) => (
                 <Pressable key={h.name} onPress={() => callHelpline(h.contact)} style={styles.row}>
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: palette.text, fontWeight: '600' }}>{h.name}</Text>

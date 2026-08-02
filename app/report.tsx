@@ -6,7 +6,7 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { View, ScrollView, Platform, StyleSheet } from 'react-native';
+import { View, ScrollView, Platform, StyleSheet, ActivityIndicator } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Mini, Button, BackButton, SectionLabel, CheckItem } from '../lib/ui';
@@ -17,6 +17,7 @@ import { useProfile } from '../lib/useProfile';
 import { useLocalState, daysBetween } from '../lib/localStore';
 import {
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
+  VAPE_KEY, DEFAULT_VAPE,
   STUDY_KEY, DEFAULT_STUDY, SCREEN_KEY, DEFAULT_SCREEN,
   PDF_PREFS_KEY, DEFAULT_PDF_PREFS,
 } from '../lib/trackers';
@@ -27,7 +28,7 @@ import { detectPatterns } from '../lib/patternInsights';
 import { MoodTrend, MoodEntry } from '../lib/MoodTrend';
 import { getAiConsent } from '../lib/aiConsent';
 
-const ALL_AREA_KEYS = ['tobacco', 'alcohol', 'mind', 'study', 'screen'];
+const ALL_AREA_KEYS = ['tobacco', 'alcohol', 'vaping', 'mind', 'study', 'screen'];
 
 function last7Days(): string[] {
   const out: string[] = [];
@@ -55,6 +56,7 @@ export default function ReportScreen() {
 
   const [tobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
   const [alcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
+  const [vape] = useLocalState(VAPE_KEY, DEFAULT_VAPE);
   const [study] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
   const [screenState] = useLocalState(SCREEN_KEY, DEFAULT_SCREEN);
   const [summary, setSummary] = useState<WeeklySummary | null>(null);
@@ -63,6 +65,8 @@ export default function ReportScreen() {
   const [pdfLockMs, setPdfLockMs] = useState(0);
   const [patterns, setPatterns] = useState<string[]>([]);
   const [moodEntries, setMoodEntries] = useState<MoodEntry[]>([]);
+  const [loadingSummary, setLoadingSummary] = useState(true);
+  const [summaryError, setSummaryError] = useState(false);
 
   function togglePdfSection(key: keyof typeof pdfPrefs) {
     const onCount = Object.values(pdfPrefs).filter(Boolean).length;
@@ -79,7 +83,9 @@ export default function ReportScreen() {
     // prompts on its own, it just respects the existing decision.
     const { granted: aiConsent } = await getAiConsent();
     const res = await apiGet<{ summary: WeeklySummary }>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}&aiConsent=${aiConsent}`);
+    setSummaryError(!res?.summary);
     if (res?.summary) setSummary(res.summary);
+    setLoadingSummary(false);
     setPdfLockMs(await getPdfLockRemainingMs());
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -105,6 +111,8 @@ export default function ReportScreen() {
   const tobaccoPct = Math.min(100, Math.round((tobaccoDays / 30) * 100));
   const weekFreeDays = last7Days().filter((d) => alcohol.weekLog[d] === 'free').length;
   const alcoholPct = Math.min(100, Math.round((weekFreeDays / 7) * 100));
+  const vapeWeekFreeDays = last7Days().filter((d) => vape.weekLog[d] === 'free').length;
+  const vapingPct = Math.min(100, Math.round((vapeWeekFreeDays / 7) * 100));
   const studyPct = Math.round((study.goals.filter((g) => g.done).length / (study.goals.length || 1)) * 100);
   const screenMinutesThisWeek = last7Days().reduce((sum, d) => sum + (screenState.logs[d] ?? 0), 0);
   const screenPct = 100 - Math.min(100, Math.round((screenMinutesThisWeek / (240 * 7)) * 100));
@@ -112,9 +120,10 @@ export default function ReportScreen() {
   // week), not just "did you tap a mood face once, ever" — was a flat 0/100.
   const mindPct = summary ? Math.min(100, Math.round((summary.check_ins_this_week / 7) * 100)) : 0;
 
-  const areasByKey: Record<string, { name: string; pct: number; icon: 'tobacco' | 'alcohol' | 'mind' | 'academics' | 'screen'; color: string }> = {
+  const areasByKey: Record<string, { name: string; pct: number; icon: 'tobacco' | 'alcohol' | 'vape' | 'mind' | 'academics' | 'screen'; color: string }> = {
     tobacco: { name: 'Tobacco', pct: tobaccoPct, icon: 'tobacco', color: colors.catTobacco },
     alcohol: { name: 'Alcohol', pct: alcoholPct, icon: 'alcohol', color: colors.catAlcohol },
+    vaping: { name: 'Vaping', pct: vapingPct, icon: 'vape', color: colors.catVaping },
     mind: { name: 'Emotional wellbeing', pct: mindPct, icon: 'mind', color: colors.catMind },
     study: { name: 'Academics', pct: studyPct, icon: 'academics', color: colors.catStudy },
     screen: { name: 'Technology', pct: screenPct, icon: 'screen', color: colors.catScreen },
@@ -144,8 +153,12 @@ export default function ReportScreen() {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <View style={styles.header}>
         <BackButton onPress={() => router.back()} />
         <Icon name="trend" size={22} color={palette.text} />
@@ -154,7 +167,7 @@ export default function ReportScreen() {
 
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Overall balance</Mini>
-        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 44, color: colors.roseDeep }}>{overallPct}%</Text>
+        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 44, color: palette.accent }}>{overallPct}%</Text>
         <Mini>your average across your focus areas this week</Mini>
       </Card>
 
@@ -184,6 +197,13 @@ export default function ReportScreen() {
             <Text style={{ fontSize: 13.5, color: palette.text }}>Average mood: {summary.average_mood_1to10 ?? '—'} / 10</Text>
             <Text style={{ fontSize: 13.5, color: palette.text }}>Journal days: {summary.journaled_days}</Text>
             <Text style={{ fontSize: 13.5, color: palette.text }}>Current streak: {summary.current_streak}</Text>
+          </View>
+        ) : loadingSummary ? (
+          <ActivityIndicator color={palette.accent} />
+        ) : summaryError ? (
+          <View style={{ alignItems: 'flex-start' }}>
+            <Mini style={{ marginBottom: 10 }}>Couldn't load this week's activity.</Mini>
+            <Button title="Retry" variant="ghost" size="sm" onPress={load} />
           </View>
         ) : (
           <Mini>No data yet — start completing goals and challenges.</Mini>
@@ -236,7 +256,8 @@ export default function ReportScreen() {
             ? "You can download a new report once every 3 days."
             : "Your report covers the last 7 days and rebuilds from what you actually do in the app."}
       </Mini>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

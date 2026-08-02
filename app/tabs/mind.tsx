@@ -206,13 +206,30 @@ export default function Mind() {
       show('That track is Premium — tap Go Premium on your profile', 'info');
       return;
     }
+    // Stop path: reset the UI state FIRST, native cleanup best-effort after.
+    // Previously this awaited stopAsync()/unloadAsync() before touching
+    // state — if either ever threw (a flaky native audio backend is exactly
+    // the kind of thing that can), the catch below fired its "Could not
+    // load that track" message (wrong for a stop) and playingKey/sound
+    // never cleared. The pill still read as "active," so tapping it again
+    // just re-entered this same branch and threw again — a track that
+    // could start but had no way to ever be turned off from the UI. The
+    // user's intent to stop should never stay hostage to a native call
+    // succeeding.
+    if (playingKey === t.key && sound) {
+      const toStop = sound;
+      setSound(null); setPlayingKey(null);
+      try { await toStop.stopAsync(); await toStop.unloadAsync(); } catch { /* best-effort; UI already reflects stopped */ }
+      return;
+    }
     try {
-      if (playingKey === t.key && sound) {
-        await sound.stopAsync(); await sound.unloadAsync();
+      if (sound) {
+        // Same reasoning as above: a failure unloading the PREVIOUS track
+        // shouldn't block starting the new one, or silently leave `sound`
+        // pointing at a track that's no longer really playing.
+        try { await sound.unloadAsync(); } catch { /* best-effort */ }
         setSound(null); setPlayingKey(null);
-        return;
       }
-      if (sound) { await sound.unloadAsync(); setSound(null); setPlayingKey(null); }
       // staysActiveInBackground: true — this screen's own copy ("plays even
       // while you browse other tabs") promised this; it was previously set
       // to false here, silently stopping playback on backgrounding contrary
@@ -231,10 +248,17 @@ export default function Mind() {
   // ---- wins jar --------------------------------------------------------------
   const [winText, setWinText] = useState('');
   const [wins, setWins] = useState<Win[]>([]);
+  const [submittingWin, setSubmittingWin] = useState(false);
   const loadWins = useCallback(async () => { const r = await listWins(); if (r.ok) setWins(r.data); }, []);
+  // No guard here used to mean a rapid double-tap on "Add" (winText only
+  // clears once the awaited addWin() call resolves) could submit the same
+  // win twice, each awarding XP again — a real double-XP papercut, not just
+  // a cosmetic one.
   async function submitWin() {
-    if (!winText.trim()) return;
+    if (!winText.trim() || submittingWin) return;
+    setSubmittingWin(true);
     const res = await addWin(winText.trim());
+    setSubmittingWin(false);
     if (!res.ok) return show(res.error, 'error');
     setWinText('');
     show(`+${XP.win} XP`, 'success');
@@ -245,12 +269,14 @@ export default function Mind() {
   const [reflection, setReflection] = useState<string | null>(null);
   const [reflectionBusy, setReflectionBusy] = useState(false);
   async function generateReflection() {
-    // H2: the weekly summary (mood, wins, streak, task reflections) only
-    // goes to Anthropic with explicit consent — declining still gets a real,
-    // warm reflection, just the non-AI templated one.
-    const aiConsent = await ensureAiConsent(confirm);
+    // H2/0055: the weekly summary (mood, wins, streak, task reflections)
+    // only goes to Anthropic once consent is recorded server-side —
+    // declining still gets a real, warm reflection, just the non-AI
+    // templated one. The route checks its own record of the choice this
+    // triggers (lib/aiConsent.ts).
+    await ensureAiConsent(confirm);
     setReflectionBusy(true);
-    const res = await apiGet<{ reflection: string }>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}&aiConsent=${aiConsent}`);
+    const res = await apiGet<{ reflection: string }>(`/api/weekly-reflection?tzOffsetMin=${new Date().getTimezoneOffset()}`);
     setReflectionBusy(false);
     if (res?.reflection) setReflection(res.reflection);
     else show('Could not build your reflection right now.', 'error');
@@ -269,8 +295,17 @@ export default function Mind() {
   useFocusEffect(useCallback(() => { loadWins(); loadJournal(); }, [loadWins, loadJournal]));
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      {/* Feedback uses position:'absolute' — rendered as a sibling of the
+          ScrollView, not inside it, so it stays fixed to the real screen
+          instead of the ScrollView's own scrolling content. This is the
+          screen with Calming Sounds' "Could not load that track" error —
+          that toast sits well below the fold, so this bug meant a real
+          load failure there could fire with zero visible feedback, on top
+          of the separate stuck-playback bug already fixed. Confirm is
+          unaffected — it uses a real <Modal>. */}
       <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
       <Confirm />
       <View style={styles.header}>
         <View style={[styles.catLogo, { backgroundColor: colors.catMind }]}>
@@ -317,9 +352,53 @@ export default function Mind() {
         </Card>
       )}
 
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button title="Breathe (1 min)" icon="breathe" size="sm" onPress={startBreathing} style={{ flex: 1 }} />
-        <Button title="Grounding" icon="globe" variant="ghost" size="sm" onPress={startGrounding} style={{ flex: 1 }} />
+      {/* Quest-based reframing: same two tools (completeBreathing/
+          completeGrounding, unchanged XP amounts from lib/actions.ts), just
+          labeled and laid out as short quests rather than bare buttons —
+          a name, what it's for, and the reward up front, the way a game
+          would present an optional side-quest. No new mechanic invented. */}
+      <SectionLabel>Quests</SectionLabel>
+      <View style={{ gap: 10 }}>
+        <Pressable
+          onPress={startBreathing}
+          style={{
+            flexDirection: 'row', alignItems: 'center', gap: 12,
+            backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.border,
+            borderRadius: 16, padding: 14,
+          }}
+        >
+          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: palette.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="breathe" size={20} color={palette.accentInk} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 14.5, color: palette.text }}>Breathing Reset</Text>
+            <Mini style={{ marginTop: 2 }}>A 1-minute guided breath to steady yourself</Mini>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Icon name="gem" size={13} color={palette.accent} />
+            <Mini style={{ color: palette.accent, fontWeight: '700' }}>+{XP.breathing}</Mini>
+          </View>
+        </Pressable>
+        <Pressable
+          onPress={startGrounding}
+          style={{
+            flexDirection: 'row', alignItems: 'center', gap: 12,
+            backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.border,
+            borderRadius: 16, padding: 14,
+          }}
+        >
+          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: palette.accent, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="globe" size={20} color={palette.accentInk} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 14.5, color: palette.text }}>5-4-3-2-1 Grounding</Text>
+            <Mini style={{ marginTop: 2 }}>Notice five things around you to feel more present</Mini>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Icon name="gem" size={13} color={palette.accent} />
+            <Mini style={{ color: palette.accent, fontWeight: '700' }}>+{XP.grounding}</Mini>
+          </View>
+        </Pressable>
       </View>
 
       {breatheOpen && (
@@ -328,7 +407,7 @@ export default function Mind() {
             {phase === 'ready' ? 'Getting ready…' : phase === 'inhale' ? 'Breathe in…' : phase === 'hold' ? 'Hold…' : phase === 'exhale' ? 'Breathe out…' : 'Well done.'}
           </Mini>
           <View style={{ height: 140, alignItems: 'center', justifyContent: 'center' }}>
-            <Animated.View style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: colors.rose, opacity: 0.85, transform: [{ scale }] }} />
+            <Animated.View style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: palette.accent, opacity: 0.85, transform: [{ scale }] }} />
           </View>
           {phase === 'done' ? (
             <Button title="Close" size="sm" variant="ghost" onPress={() => { setBreatheOpen(false); setPhase('ready'); }} />
@@ -421,12 +500,12 @@ export default function Mind() {
         <Mini style={{ marginBottom: 10 }}>Drop in a small win — anything you're proud of.</Mini>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Input placeholder="e.g. Went for a walk today" value={winText} onChangeText={setWinText} maxLength={120} style={{ flex: 1 }} />
-          <Button title="Add" size="sm" onPress={submitWin} style={{ width: 90 }} />
+          <Button title="Add" size="sm" onPress={submitWin} loading={submittingWin} style={{ width: 90 }} />
         </View>
         {wins.length > 0 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
             {wins.slice(0, 8).map((w) => (
-              <View key={w.id} style={{ backgroundColor: colors.blush, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}>
+              <View key={w.id} style={{ backgroundColor: palette.surfaceAlt, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}>
                 <Text style={{ fontSize: 12, color: palette.accent, fontWeight: '600' }}>✓ {w.text}</Text>
               </View>
             ))}
@@ -483,7 +562,8 @@ export default function Mind() {
           Feeling overwhelmed? You're not alone — tap for helplines and trusted adults.
         </Text>
       </Pressable>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 

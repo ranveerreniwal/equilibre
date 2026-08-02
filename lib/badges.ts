@@ -11,7 +11,11 @@
 
 import { levelForXp, cumulativeXpForLevel } from './xp';
 
-export type Focus = 'tobacco' | 'alcohol' | 'mind' | 'study' | 'screen' | '';
+// 'vaping' added for type-consistency with the rest of the app (Home's
+// tiles, report.tsx, onboarding) — no BADGES entry uses it below, since
+// this file's 22 badges stay an exact, verbatim port of ORIGINAL.html's
+// set per the header above, not a place to invent new ones.
+export type Focus = 'tobacco' | 'alcohol' | 'vaping' | 'mind' | 'study' | 'screen' | '';
 
 export interface BadgeDef {
   key: string;
@@ -41,6 +45,7 @@ export interface BadgeStats {
   grassMissions: number;
   tobaccoDays: number;
   alcoholFreeDays: number;
+  vapeFreeDays: number;
   petalsEarnedTotal: number;
   verifiedGoals: number;
   monthCheckins: number;
@@ -134,6 +139,7 @@ export const FOCUS_LABELS: Record<Focus | 'all', string> = {
   all: 'All',
   tobacco: 'Tobacco',
   alcohol: 'Alcohol',
+  vaping: 'Vaping',
   mind: 'Emotional wellbeing',
   study: 'Academics',
   screen: 'Technology',

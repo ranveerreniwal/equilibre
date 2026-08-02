@@ -15,7 +15,7 @@ export type IconName =
   | 'wave' | 'star' | 'owl' | 'no-smoke' | 'wellbeing' | 'mood-low' | 'mood-meh'
   | 'mood-good' | 'mood-great' | 'starface' | 'person1' | 'person2' | 'clapper'
   | 'camera2' | 'play' | 'pause' | 'pin' | 'shield' | 'clock-circle' | 'arrow-up'
-  | 'check-circle' | 'petal' | 'tobacco' | 'alcohol' | 'academics' | 'screen' | 'search' | 'headphones';
+  | 'check-circle' | 'petal' | 'tobacco' | 'alcohol' | 'vape' | 'academics' | 'screen' | 'search' | 'headphones' | 'keyboard';
 
 function paths(name: IconName): { viewBox: string; el: React.ReactNode } {
   switch (name) {
@@ -121,6 +121,8 @@ function paths(name: IconName): { viewBox: string; el: React.ReactNode } {
       return { viewBox: '0 0 24 24', el: <G><Path d="M3 16h11a3 3 0 100-6" /><Path d="M3 20h13" /><Line x1={4} y1={4} x2={20} y2={20} /></G> };
     case 'alcohol':
       return { viewBox: '0 0 24 24', el: <G><Path d="M7 3h10l-1 6a4 4 0 01-8 0L7 3z" /><Line x1={12} y1={13} x2={12} y2={19} /><Line x1={8} y1={21} x2={16} y2={21} /></G> };
+    case 'vape':
+      return { viewBox: '0 0 24 24', el: <G><Rect x={9} y={10} width={6} height={12} rx={2} /><Path d="M11 10V7a1 1 0 012 0v3" /><Path d="M6 4c1.1 0 1.1 1.6 2.2 1.6S9.3 4 10.4 4s1.1 1.6 2.2 1.6S13.7 4 14.8 4s1.1 1.6 2.2 1.6" /></G> };
     case 'screen':
       return { viewBox: '0 0 24 24', el: <G><Rect x={6} y={2.5} width={12} height={19} rx={2.4} /><Line x1={10} y1={19} x2={14} y2={19} /></G> };
     case 'wellbeing':
@@ -167,6 +169,24 @@ function paths(name: IconName): { viewBox: string; el: React.ReactNode } {
             <Path d="M4 15v-3a8 8 0 0116 0v3" strokeLinecap="round" />
             <Rect x={2.5} y={14} width={4} height={7} rx={2} />
             <Rect x={17.5} y={14} width={4} height={7} rx={2} />
+          </G>
+        ),
+      };
+    case 'keyboard':
+      return {
+        viewBox: '0 0 24 24',
+        el: (
+          <G>
+            <Rect x={2.5} y={6} width={19} height={13} rx={2} />
+            <Line x1={5.5} y1={9.5} x2={5.5} y2={9.5} strokeLinecap="round" strokeWidth={2.4} />
+            <Line x1={9} y1={9.5} x2={9} y2={9.5} strokeLinecap="round" strokeWidth={2.4} />
+            <Line x1={12.5} y1={9.5} x2={12.5} y2={9.5} strokeLinecap="round" strokeWidth={2.4} />
+            <Line x1={16} y1={9.5} x2={16} y2={9.5} strokeLinecap="round" strokeWidth={2.4} />
+            <Line x1={19} y1={9.5} x2={19} y2={9.5} strokeLinecap="round" strokeWidth={2.4} />
+            <Line x1={7} y1={13} x2={7} y2={13} strokeLinecap="round" strokeWidth={2.4} />
+            <Line x1={10.5} y1={13} x2={14} y2={13} strokeLinecap="round" strokeWidth={2.4} />
+            <Line x1={17.5} y1={13} x2={17.5} y2={13} strokeLinecap="round" strokeWidth={2.4} />
+            <Line x1={7} y1={16} x2={17.5} y2={16} strokeLinecap="round" strokeWidth={2.4} />
           </G>
         ),
       };
