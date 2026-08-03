@@ -15,7 +15,7 @@
 //
 // in your server environment. Until then, getAdminClient() returns null and
 // callers return a clear "not configured" result instead of throwing — same
-// pattern as backend/lib/claude.ts's callAnthropic().
+// pattern as backend/lib/ai.ts's callAI().
 // ============================================================================
 
 import { createClient, SupabaseClient } from '@supabase/supabase-js';

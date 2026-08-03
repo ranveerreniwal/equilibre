@@ -68,10 +68,6 @@ export interface StudyGoal { id: string; text: string; done: boolean; dueDate?: 
 export interface Flashcard { id: string; front: string; back: string; }
 export interface StudyState {
   goals: StudyGoal[];
-  // Build step 6: species picker + rename, once a second animal (Panda)
-  // proved the multi-animal architecture out. See lib/petSystem/registry.ts.
-  petSpecies: string;
-  petNames: Record<string, string>; // per-species custom name
   // Keyed by 'YYYY-MM-DD' (todayKey()), same pattern as ScreenState.logs —
   // was a plain incrementing number that never reset, so the Fox's mood
   // read "studied today" as permanently true after the very first session.
@@ -94,8 +90,6 @@ export const DEFAULT_STUDY: StudyState = {
     { id: 'g2', text: 'Revise for 30 minutes', done: false },
     { id: 'g3', text: 'Solve 20 practice questions', done: false },
   ],
-  petSpecies: 'fox',
-  petNames: {},
   focusMinutesByDay: {},
   focusSessionsCount: 0,
   wheelSpinsCount: 0,

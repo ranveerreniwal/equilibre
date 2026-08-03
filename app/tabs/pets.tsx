@@ -1,0 +1,451 @@
+// ============================================================================
+// app/tabs/pets.tsx — Pets. Adopt-Me-style collect/hatch/grow/trade game
+// replacing the old single, local-only Study companion (see
+// supabase/migrations/0057_pet_system.sql and lib/petSystem/petStore.ts for
+// the server-backed ownership model this screen reads/writes).
+// ----------------------------------------------------------------------------
+// All 8 species components (lib/petSystem/*.tsx) are reused unchanged — this
+// screen is the game/ownership layer around them, not new pet art.
+// ============================================================================
+
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { View, ScrollView, Pressable, Animated, Easing, StyleSheet } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useTheme } from '../../lib/ThemeProvider';
+import { Text, Card, SectionLabel, Mini, Button, Pill } from '../../lib/ui';
+import { Icon } from '../../lib/icons';
+import { colors, typography } from '../../lib/theme';
+import { useFeedback } from '../../lib/useFeedback';
+import { usePrompt } from '../../lib/usePrompt';
+import { useConfirm } from '../../lib/useConfirm';
+import { useProfile } from '../../lib/useProfile';
+import { PetHandle, PetTrick, PET_TRICKS } from '../../lib/petSystem/motion';
+import { SPECIES_INFO, PET_REGISTRY } from '../../lib/petSystem/registry';
+import { RARITY_LABEL, RARITY_SPECIES, RARITY_GLOW, RarityTier, EGG_TIERS, GROWTH_STAGE_LABEL, CARE_POINTS_PER_STAGE, NEON_LABEL, PETS_NEEDED_TO_COMBINE } from '../../lib/petSystem/rarity';
+import {
+  UserPet, UserEgg, TradeOffer,
+  listMyPets, listMyEggs, buyEgg, setActivePet, renamePet,
+  listTradeOffers, createTradeOffer, cancelTradeOffer, acceptTradeOffer, combineNeon,
+} from '../../lib/petSystem/petStore';
+import { HatchModal } from '../../lib/petSystem/HatchModal';
+import { NeonGlow } from '../../lib/petSystem/NeonGlow';
+import { haptics } from '../../lib/haptics';
+
+function PetFallback({ size, emoji }: { size: number; emoji: string }) {
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.blushDeep, alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ fontSize: size * 0.5 }}>{emoji}</Text>
+    </View>
+  );
+}
+
+// A gentle, continuous idle rock — makes an uncracked egg in the Hatchery
+// feel alive rather than a static sticker, distinct from HatchModal's much
+// bigger anticipation wobble at the actual moment of hatching.
+function EggWobble() {
+  const rock = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(rock, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(rock, { toValue: -1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, []);
+  return (
+    <Animated.Text
+      style={{
+        fontSize: 26,
+        transform: [{ rotate: rock.interpolate({ inputRange: [-1, 1], outputRange: ['-6deg', '6deg'] }) }],
+      }}
+    >
+      🥚
+    </Animated.Text>
+  );
+}
+
+export default function Pets() {
+  const { palette } = useTheme();
+  const { show, Feedback } = useFeedback();
+  const { prompt, Prompt } = usePrompt();
+  const { confirm, Confirm } = useConfirm();
+  const { profile, refresh: refreshProfile } = useProfile();
+
+  const [pets, setPets] = useState<UserPet[]>([]);
+  const [eggs, setEggs] = useState<UserEgg[]>([]);
+  const [offers, setOffers] = useState<TradeOffer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const petRef = React.useRef<PetHandle>(null);
+  const [trickPlaying, setTrickPlaying] = useState(false);
+  const [acceptingOfferId, setAcceptingOfferId] = useState<string | null>(null);
+  const [offeringPetPicker, setOfferingPetPicker] = useState(false);
+
+  const load = useCallback(async () => {
+    const [petsRes, eggsRes, offersRes] = await Promise.all([listMyPets(), listMyEggs(), listTradeOffers()]);
+    if (petsRes.ok) setPets(petsRes.data);
+    if (eggsRes.ok) setEggs(eggsRes.data);
+    if (offersRes.ok) setOffers(offersRes.data);
+    setLoading(false);
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const activePet = pets.find((p) => p.id === profile?.activePetId) ?? null;
+  const ActivePetComponent = activePet ? PET_REGISTRY[activePet.species_key] : null;
+
+  // Neon combining: any group of >=4 Full Grown pets sharing a species AND
+  // neon tier (0 or 1 — Mega-Neon, tier 2, is the ceiling) is combinable.
+  const combineGroups = React.useMemo(() => {
+    const groups = new Map<string, UserPet[]>();
+    for (const p of pets) {
+      if (p.growth_stage < 4 || p.neon_level >= 2) continue;
+      const key = `${p.species_key}:${p.neon_level}`;
+      const list = groups.get(key) ?? [];
+      list.push(p);
+      groups.set(key, list);
+    }
+    return [...groups.entries()]
+      .filter(([, list]) => list.length >= PETS_NEEDED_TO_COMBINE)
+      .map(([key, list]) => ({ speciesKey: list[0].species_key, neonLevel: Number(key.split(':')[1]), count: list.length }));
+  }, [pets]);
+
+  async function onCombine(speciesKey: UserPet['species_key'], neonLevel: number) {
+    const nextLabel = NEON_LABEL[neonLevel + 1];
+    confirm(
+      `Combine into ${nextLabel}?`,
+      `This uses up 4 Full Grown ${SPECIES_INFO[speciesKey].name}s and creates one ${nextLabel} ${SPECIES_INFO[speciesKey].name}. This can't be undone.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Combine', onPress: async () => {
+            const res = await combineNeon(speciesKey, neonLevel);
+            if (!res.ok) return show(res.error, 'error');
+            haptics.success();
+            show(`You made a ${nextLabel} ${res.data.nickname}!`, 'success');
+            load();
+          },
+        },
+      ],
+    );
+  }
+
+  function doTrick() {
+    if (!activePet) return;
+    const trick = PET_TRICKS[Math.floor(Math.random() * PET_TRICKS.length)] as PetTrick;
+    petRef.current?.playTrick(trick);
+    setTrickPlaying(true);
+    setTimeout(() => setTrickPlaying(false), 1400);
+  }
+
+  function doRename(pet: UserPet) {
+    prompt('Rename your pet', `Give ${pet.nickname} a new name.`, async (text) => {
+      const name = text?.trim();
+      if (!name) return show("Name can't be empty", 'error');
+      const res = await renamePet(pet.id, name.slice(0, 20));
+      if (!res.ok) return show(res.error, 'error');
+      show('Renamed', 'success');
+      load();
+    }, 'plain-text', pet.nickname);
+  }
+
+  async function onSetActive(pet: UserPet) {
+    const res = await setActivePet(pet.id);
+    if (!res.ok) return show(res.error, 'error');
+    show(`${pet.nickname} is now your companion`, 'success');
+    refreshProfile();
+  }
+
+  // The actual hatch RPC call + full wobble/crack/reveal animation both live
+  // inside HatchModal now — this screen just tracks which egg (if any) is
+  // currently being hatched.
+  const [hatchingEgg, setHatchingEgg] = useState<UserEgg | null>(null);
+  function onHatchDone(pet: UserPet) {
+    setHatchingEgg(null);
+    load();
+    show(`${pet.nickname} joined your collection`, 'success');
+  }
+  function onHatchError(msg: string) {
+    setHatchingEgg(null);
+    show(msg, 'error');
+  }
+
+  async function onBuyEgg(tier: RarityTier) {
+    const cost = EGG_TIERS.find((e) => e.tier === tier)?.cost ?? 0;
+    confirm(`Buy a ${RARITY_LABEL[tier]} egg?`, `Costs ${cost} Petals.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Buy', onPress: async () => {
+          const res = await buyEgg(tier);
+          if (!res.ok) return show(res.error, 'error');
+          show('Egg added to your Hatchery', 'success');
+          load();
+          refreshProfile();
+        },
+      },
+    ]);
+  }
+
+  function onOfferTrade(pet: UserPet) {
+    prompt(
+      'Offer this pet for trade',
+      'What rarity do you want in return? Leave blank for any.',
+      async (text) => {
+        const wantRarity = (text?.trim().toLowerCase().replace(/[\s-]/g, '_') || null) as RarityTier | null;
+        if (wantRarity && !(wantRarity in RARITY_LABEL)) {
+          return show('Not a real rarity — try Common, Uncommon, Rare, Ultra-Rare, or Legendary.', 'error');
+        }
+        const res = await createTradeOffer(pet.id, wantRarity);
+        if (!res.ok) return show(res.error, 'error');
+        show('Trade offer posted', 'success');
+        load();
+      },
+      'plain-text',
+    );
+  }
+
+  function onCancelOffer(offer: TradeOffer) {
+    confirm('Cancel this trade offer?', undefined, [
+      { text: 'Keep it', style: 'cancel' },
+      {
+        text: 'Cancel offer', style: 'destructive', onPress: async () => {
+          const res = await cancelTradeOffer(offer.id);
+          if (!res.ok) return show(res.error, 'error');
+          load();
+        },
+      },
+    ]);
+  }
+
+  async function onAcceptWith(offer: TradeOffer, myPet: UserPet) {
+    setAcceptingOfferId(null);
+    setOfferingPetPicker(false);
+    const res = await acceptTradeOffer(offer.id, myPet.id);
+    if (!res.ok) return show(res.error, 'error');
+    show('Trade complete!', 'success');
+    load();
+    refreshProfile();
+  }
+
+  const myOpenOffers = offers.filter((o) => o.offer_user_id === profile?.id);
+  const othersOpenOffers = offers.filter((o) => o.offer_user_id !== profile?.id);
+  const eligibleForAccept = (offer: TradeOffer) =>
+    pets.filter((p) => !offer.want_rarity || p.rarity === offer.want_rarity);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <Feedback />
+      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+        <Prompt />
+        <Confirm />
+        <View style={styles.header}>
+          <View style={[styles.catLogo, { backgroundColor: colors.rose }]}>
+            <Icon name="paw" size={19} color="#fff" />
+          </View>
+          <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text, flex: 1 }}>Pets</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Icon name="petal" size={16} color={palette.accent} />
+            <Text style={{ fontWeight: '700', color: palette.text }}>{profile?.petals ?? 0}</Text>
+          </View>
+        </View>
+
+        <HatchModal egg={hatchingEgg} onDone={onHatchDone} onError={onHatchError} />
+
+        {/* Active pet hero card */}
+        <Card variant="tint" style={{ alignItems: 'center' }}>
+          <Mini>Your companion</Mini>
+          {activePet && ActivePetComponent ? (
+            <>
+              <NeonGlow neonLevel={activePet.neon_level} size={130}>
+                <Suspense fallback={<PetFallback size={130} emoji={SPECIES_INFO[activePet.species_key].emoji} />}>
+                  <ActivePetComponent ref={petRef} mood="happy" size={130} />
+                </Suspense>
+              </NeonGlow>
+              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>
+                {activePet.neon_level > 0 ? `${NEON_LABEL[activePet.neon_level]} ` : ''}{activePet.nickname}
+              </Text>
+              <Mini style={{ marginTop: 2 }}>
+                {RARITY_LABEL[activePet.rarity]} · {GROWTH_STAGE_LABEL[activePet.growth_stage]}
+              </Mini>
+              <Mini style={{ marginTop: 2 }}>
+                {activePet.growth_stage >= 4
+                  ? 'Full Grown'
+                  : `${activePet.care_points % CARE_POINTS_PER_STAGE}/${CARE_POINTS_PER_STAGE} to ${GROWTH_STAGE_LABEL[activePet.growth_stage + 1]}`}
+              </Mini>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                <Button title="Do a trick" variant="ghost" size="sm" onPress={doTrick} disabled={trickPlaying} style={{ width: 120 }} />
+                <Button title="Rename" variant="ghost" size="sm" onPress={() => doRename(activePet)} style={{ width: 100 }} />
+              </View>
+            </>
+          ) : (
+            <>
+              <PetFallback size={100} emoji="🥚" />
+              <Text style={{ color: palette.text, marginTop: 10, textAlign: 'center' }}>No companion yet — hatch an egg below to get started.</Text>
+            </>
+          )}
+        </Card>
+
+        {/* Collection */}
+        <SectionLabel>My collection ({pets.length})</SectionLabel>
+        {pets.length === 0 ? (
+          <Card><Mini>Your hatched pets will show up here.</Mini></Card>
+        ) : (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {pets.map((p) => {
+              const isActive = p.id === profile?.activePetId;
+              const glow = RARITY_GLOW[p.rarity];
+              return (
+                <Pressable
+                  key={p.id}
+                  onPress={() => (isActive ? doRename(p) : onSetActive(p))}
+                  onLongPress={() => onOfferTrade(p)}
+                  style={{
+                    width: '31%', alignItems: 'center', padding: 10, borderRadius: 14,
+                    backgroundColor: isActive ? palette.surfaceAlt : palette.surface,
+                    borderWidth: isActive ? 2 : 1.5, borderColor: glow,
+                    shadowColor: glow, shadowOpacity: isActive ? 0.5 : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 0 },
+                  }}
+                >
+                  <NeonGlow neonLevel={p.neon_level} size={36}>
+                    <Text style={{ fontSize: 30 }}>{SPECIES_INFO[p.species_key].emoji}</Text>
+                  </NeonGlow>
+                  <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: palette.text, marginTop: 4 }}>
+                    {p.neon_level > 0 ? `${NEON_LABEL[p.neon_level]} ` : ''}{p.nickname}
+                  </Text>
+                  <Mini style={{ fontSize: 10, color: glow, fontWeight: '700' }}>{RARITY_LABEL[p.rarity]}</Mini>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
+        {combineGroups.length > 0 && (
+          <Card variant="tint" style={{ marginTop: 10, borderColor: palette.accent }}>
+            <Mini style={{ marginBottom: 8 }}>Ready to combine</Mini>
+            <View style={{ gap: 8 }}>
+              {combineGroups.map((g) => (
+                <View key={`${g.speciesKey}:${g.neonLevel}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <Text style={{ color: palette.text, flex: 1 }}>
+                    {SPECIES_INFO[g.speciesKey].emoji} {g.count} Full Grown {NEON_LABEL[g.neonLevel] || ''} {SPECIES_INFO[g.speciesKey].name}s
+                  </Text>
+                  <Button title={`Make ${NEON_LABEL[g.neonLevel + 1]}`} size="sm" onPress={() => onCombine(g.speciesKey, g.neonLevel)} style={{ width: 140 }} />
+                </View>
+              ))}
+            </View>
+          </Card>
+        )}
+        <Mini style={{ marginTop: 6, marginBottom: 4 }}>Tap a pet to make it your companion. Long-press to offer it for trade.</Mini>
+
+        {/* Hatchery */}
+        <SectionLabel>Hatchery</SectionLabel>
+        {eggs.length > 0 && (
+          <Card style={{ marginBottom: 10 }}>
+            <Mini style={{ marginBottom: 8 }}>Your eggs — tap to hatch</Mini>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {eggs.map((e) => (
+                <Pressable
+                  key={e.id}
+                  onPress={() => setHatchingEgg(e)}
+                  style={{
+                    alignItems: 'center', padding: 10, borderRadius: 12, width: 84,
+                    backgroundColor: palette.surfaceAlt, borderWidth: 1.5, borderColor: RARITY_GLOW[e.rarity_tier],
+                    shadowColor: RARITY_GLOW[e.rarity_tier], shadowOpacity: 0.35, shadowRadius: 6, shadowOffset: { width: 0, height: 0 },
+                  }}
+                >
+                  <EggWobble />
+                  <Mini style={{ fontSize: 10, marginTop: 2, color: RARITY_GLOW[e.rarity_tier], fontWeight: '700' }}>{RARITY_LABEL[e.rarity_tier]}</Mini>
+                </Pressable>
+              ))}
+            </View>
+          </Card>
+        )}
+        <Card>
+          <Mini style={{ marginBottom: 8 }}>Buy an egg with Petals</Mini>
+          <View style={{ gap: 8 }}>
+            {EGG_TIERS.map(({ tier, cost }) => (
+              <Pressable
+                key={tier}
+                onPress={() => onBuyEgg(tier)}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.border }}
+              >
+                <View>
+                  <Text style={{ fontWeight: '700', color: palette.text }}>{RARITY_LABEL[tier]} egg</Text>
+                  <Mini style={{ fontSize: 11 }}>{RARITY_SPECIES[tier].map((s) => SPECIES_INFO[s].name).join(' or ')}</Mini>
+                </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Icon name="petal" size={13} color={palette.accent} />
+                  <Text style={{ fontWeight: '700', color: palette.accent }}>{cost}</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </Card>
+
+        {/* Trade board */}
+        <SectionLabel>Trade board</SectionLabel>
+        {myOpenOffers.length > 0 && (
+          <Card style={{ marginBottom: 10 }}>
+            <Mini style={{ marginBottom: 8 }}>Your open offers</Mini>
+            {myOpenOffers.map((o) => (
+              <View key={o.id} style={styles.offerRow}>
+                <Text style={{ color: palette.text, flex: 1 }}>
+                  {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${o.offer_pet.nickname}` : 'Your pet'}
+                  {' → wants '}{o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
+                </Text>
+                <Button title="Cancel" variant="ghost" size="sm" onPress={() => onCancelOffer(o)} style={{ width: 80 }} />
+              </View>
+            ))}
+          </Card>
+        )}
+        <Card>
+          {othersOpenOffers.length === 0 ? (
+            <Mini>No open trade offers right now — check back later, or post one of your own by long-pressing a pet above.</Mini>
+          ) : othersOpenOffers.map((o) => (
+            <View
+              key={o.id}
+              style={{
+                marginBottom: 10, borderLeftWidth: 4, borderLeftColor: o.offer_pet ? RARITY_GLOW[o.offer_pet.rarity] : palette.border,
+                backgroundColor: palette.surfaceAlt, borderRadius: 10, padding: 10,
+              }}
+            >
+              <View style={styles.offerRow}>
+                <Text style={{ color: palette.text, flex: 1 }}>
+                  {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${RARITY_LABEL[o.offer_pet.rarity]} ${o.offer_pet.nickname}` : 'A pet'}
+                  {' → wants '}{o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
+                </Text>
+                <Button
+                  title="Accept"
+                  size="sm"
+                  onPress={() => { setAcceptingOfferId(o.id); setOfferingPetPicker(true); }}
+                  style={{ width: 80 }}
+                />
+              </View>
+              {acceptingOfferId === o.id && offeringPetPicker && (
+                <View style={{ marginTop: 8, gap: 6 }}>
+                  <Mini>Offer one of your pets in return:</Mini>
+                  {eligibleForAccept(o).length === 0 ? (
+                    <Mini style={{ color: palette.danger }}>You don't have a pet matching what this offer wants.</Mini>
+                  ) : (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                      {eligibleForAccept(o).map((p) => (
+                        <Pill key={p.id} label={`${SPECIES_INFO[p.species_key].emoji} ${p.nickname}`} onPress={() => onAcceptWith(o, p)} />
+                      ))}
+                    </View>
+                  )}
+                  <Button title="Never mind" variant="ghost" size="sm" onPress={() => setAcceptingOfferId(null)} style={{ width: 110 }} />
+                </View>
+              )}
+            </View>
+          ))}
+        </Card>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
+  catLogo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  offerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+});

@@ -15,7 +15,7 @@ export type IconName =
   | 'wave' | 'star' | 'owl' | 'no-smoke' | 'wellbeing' | 'mood-low' | 'mood-meh'
   | 'mood-good' | 'mood-great' | 'starface' | 'person1' | 'person2' | 'clapper'
   | 'camera2' | 'play' | 'pause' | 'pin' | 'shield' | 'clock-circle' | 'arrow-up'
-  | 'check-circle' | 'petal' | 'tobacco' | 'alcohol' | 'vape' | 'academics' | 'screen' | 'search' | 'headphones' | 'keyboard';
+  | 'check-circle' | 'petal' | 'tobacco' | 'alcohol' | 'vape' | 'academics' | 'screen' | 'search' | 'headphones' | 'keyboard' | 'paw';
 
 function paths(name: IconName): { viewBox: string; el: React.ReactNode } {
   switch (name) {
@@ -169,6 +169,19 @@ function paths(name: IconName): { viewBox: string; el: React.ReactNode } {
             <Path d="M4 15v-3a8 8 0 0116 0v3" strokeLinecap="round" />
             <Rect x={2.5} y={14} width={4} height={7} rx={2} />
             <Rect x={17.5} y={14} width={4} height={7} rx={2} />
+          </G>
+        ),
+      };
+    case 'paw':
+      return {
+        viewBox: '0 0 24 24',
+        el: (
+          <G>
+            <Circle cx={7} cy={8.5} r={2} />
+            <Circle cx={12.5} cy={6.5} r={2} />
+            <Circle cx={17.5} cy={8.5} r={2} />
+            <Circle cx={20} cy={13} r={1.8} />
+            <Path d="M12.5 12c-3.2 0-6.5 2.2-6.5 5.5 0 2 1.6 3 3.4 3 1.2 0 2-.6 3.1-.6s1.9.6 3.1.6c1.8 0 3.4-1 3.4-3 0-3.3-3.3-5.5-6.5-5.5z" />
           </G>
         ),
       };

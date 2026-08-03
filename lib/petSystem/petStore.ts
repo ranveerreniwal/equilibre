@@ -1,0 +1,127 @@
+// ============================================================================
+// lib/petSystem/petStore.ts — client wrappers for the Pets tab's server
+// state (supabase/migrations/0057_pet_system.sql). Mirrors lib/actions.ts's
+// style exactly: every mutation returns a typed {ok,error} result instead of
+// throwing, so screens can show calm feedback.
+// ============================================================================
+
+import { supabase } from '../supabase';
+import { ActionResult } from '../actions';
+import { SpeciesId } from './registry';
+import { RarityTier } from './rarity';
+
+export interface UserPet {
+  id: string;
+  user_id: string;
+  species_key: SpeciesId;
+  rarity: RarityTier;
+  nickname: string;
+  growth_stage: number;
+  care_points: number;
+  neon_level: number; // 0 normal, 1 Neon, 2 Mega-Neon (migration 0058)
+  acquired_at: string;
+}
+
+export interface UserEgg {
+  id: string;
+  rarity_tier: RarityTier;
+  source: 'streak_reward' | 'petals_purchase';
+  obtained_at: string;
+}
+
+export interface TradeOffer {
+  id: string;
+  offer_user_id: string;
+  offer_pet_id: string;
+  want_rarity: RarityTier | null;
+  status: 'open' | 'accepted' | 'cancelled';
+  created_at: string;
+  // Joined in listTradeOffers for display — the offered pet's own details.
+  offer_pet?: UserPet;
+}
+
+export async function listMyPets(): Promise<ActionResult<UserPet[]>> {
+  const { data, error } = await supabase
+    .from('user_pets')
+    .select('*')
+    .order('acquired_at', { ascending: false });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: (data ?? []) as UserPet[] };
+}
+
+export async function listMyEggs(): Promise<ActionResult<UserEgg[]>> {
+  const { data, error } = await supabase
+    .from('user_eggs')
+    .select('id, rarity_tier, source, obtained_at')
+    .order('obtained_at', { ascending: false });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: (data ?? []) as UserEgg[] };
+}
+
+export async function hatchEgg(eggId: string): Promise<ActionResult<UserPet>> {
+  const { data, error } = await supabase.rpc('hatch_egg', { p_egg_id: eggId });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data as UserPet };
+}
+
+export async function buyEgg(tier: RarityTier): Promise<ActionResult> {
+  const { error } = await supabase.rpc('buy_egg', { p_tier: tier });
+  if (error) {
+    if (error.message.includes('INSUFFICIENT_PETALS')) return { ok: false, error: "You don't have enough Petals for that egg yet." };
+    return { ok: false, error: error.message };
+  }
+  return { ok: true, data: undefined };
+}
+
+export async function setActivePet(petId: string): Promise<ActionResult> {
+  const { error } = await supabase.rpc('set_active_pet', { p_pet_id: petId });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: undefined };
+}
+
+export async function renamePet(petId: string, nickname: string): Promise<ActionResult> {
+  const { error } = await supabase.from('user_pets').update({ nickname }).eq('id', petId);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: undefined };
+}
+
+// Open offers from everyone (the bulletin board), plus your own non-open
+// ones (RLS already scopes this — see trade_offers_select policy) — the
+// offered pet's own row is joined in for display (species/rarity/nickname)
+// since a bare offer_pet_id tells the UI nothing on its own.
+export async function listTradeOffers(): Promise<ActionResult<TradeOffer[]>> {
+  const { data, error } = await supabase
+    .from('trade_offers')
+    .select('*, offer_pet:user_pets!trade_offers_offer_pet_id_fkey(*)')
+    .eq('status', 'open')
+    .order('created_at', { ascending: false });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: (data ?? []) as unknown as TradeOffer[] };
+}
+
+export async function createTradeOffer(petId: string, wantRarity: RarityTier | null): Promise<ActionResult<string>> {
+  const { data, error } = await supabase.rpc('create_trade_offer', { p_pet_id: petId, p_want_rarity: wantRarity });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data as string };
+}
+
+export async function cancelTradeOffer(offerId: string): Promise<ActionResult> {
+  const { error } = await supabase.rpc('cancel_trade_offer', { p_offer_id: offerId });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: undefined };
+}
+
+export async function acceptTradeOffer(offerId: string, offeringPetId: string): Promise<ActionResult> {
+  const { error } = await supabase.rpc('accept_trade_offer', { p_offer_id: offerId, p_offering_pet_id: offeringPetId });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: undefined };
+}
+
+// Combine 4 Full Grown pets of the same species + neon tier into one glowing
+// pet at the next tier (migration 0058's combine_neon — the 4-in-1 swap
+// happens atomically server-side, this just calls it).
+export async function combineNeon(speciesKey: SpeciesId, neonLevel: number): Promise<ActionResult<UserPet>> {
+  const { data, error } = await supabase.rpc('combine_neon', { p_species_key: speciesKey, p_neon_level: neonLevel });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, data: data as UserPet };
+}

@@ -46,7 +46,7 @@ export async function getAuthed(req: Request): Promise<Authed> {
 // column) to sending their content to Anthropic — checked here, against the
 // server's own record, rather than trusting a client-supplied flag. Every
 // AI-backed route (journal-prompt, weekly-reflection, verification-questions)
-// must call this before calling callAnthropic() with anything user-written;
+// must call this before calling callAI() with anything user-written;
 // a false/error result should always fall through to that route's own
 // non-AI template, never a bare error, so a consent check failure can't
 // itself break the feature for someone who HAS consented.

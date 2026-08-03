@@ -1,7 +1,8 @@
 // ============================================================================
 // app/tabs/study.tsx — Study (ORIGINAL.html #s-study: "Academics").
 // ----------------------------------------------------------------------------
-// Study pet, focus timer, Deep Focus Lock, subject picker, verified goals.
+// A glance at your Pets-tab companion, focus timer, Deep Focus Lock, subject
+// picker, verified goals.
 // Marking a goal done answers a couple of task-specific reflection questions
 // (lib/useTaskVerification.tsx — AI-generated with a template fallback, same
 // mechanism Challenges use) instead of the old photo-capture "honor system"
@@ -11,7 +12,7 @@
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, Modal, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill, CheckItem } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
@@ -23,8 +24,9 @@ import { useLocalState, todayKey } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
 import { awardStudyXp, saveGoalReflection, XP } from '../../lib/actions';
-import { PetHandle, PetTrick, PET_TRICKS } from '../../lib/petSystem/motion';
-import { SPECIES_ORDER, SPECIES_INFO, PET_REGISTRY, isSpeciesBuilt } from '../../lib/petSystem/registry';
+import { PetHandle } from '../../lib/petSystem/motion';
+import { SPECIES_INFO, PET_REGISTRY } from '../../lib/petSystem/registry';
+import { UserPet, listMyPets } from '../../lib/petSystem/petStore';
 import { moodForActivity, MOOD_LABEL } from '../../lib/petSystem/moodEngine';
 import { levelForXp } from '../../lib/xp';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
@@ -89,53 +91,19 @@ export default function Study() {
   const { profile } = useProfile();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
 
-  // Build step 6: species picker + rename, now that a second animal (Panda)
-  // proved the multi-animal architecture out. petSpecies falls back to
-  // 'fox' if it's ever unset or points at a species not yet built.
-  const species = isSpeciesBuilt(study.petSpecies) ? study.petSpecies : 'fox';
-  const PetComponent = PET_REGISTRY[species]!;
-  const petName = study.petNames[species] || SPECIES_INFO[species].name;
-  // Set while a trick animation is playing — swapping species mid-trick
-  // unmounts the old lazy-loaded species component mid-transform (the
-  // engine's pending settle/resumeIdleLoops callback then resolves against
-  // an unmounted instance instead of a clean cut). None of the 8 species'
-  // tricks expose a completion callback up to this screen, so rather than
-  // threading one through 8 files for an edge case, this just disables the
-  // picker for a fixed window generously longer than any trick's longest
-  // animation chain (backflip's is the longest at ~1.1s including its
-  // settle spring) — a slightly-too-long disable window costs nothing; a
-  // too-short one wouldn't actually close the race.
-  const [trickPlaying, setTrickPlaying] = useState(false);
-  function choosePet(id: string) {
-    if (!isSpeciesBuilt(id) || trickPlaying) return;
-    setStudy((prev) => ({ ...prev, petSpecies: id }));
-  }
-  function renamePet() {
-    prompt(
-      'Rename your pet',
-      `Give ${petName} a new name.`,
-      (text) => {
-        if (!text?.trim()) return show('Name can\'t be empty', 'error');
-        setStudy((prev) => ({ ...prev, petNames: { ...prev.petNames, [species]: text.trim().slice(0, 20) } }));
-      },
-      'plain-text',
-      petName,
-    );
-  }
+  // The Study companion is now the Pets tab's active pet (server-backed,
+  // see lib/petSystem/petStore.ts) — Study only shows a small glance at it
+  // and no longer owns species/name/trick state itself. Deep Focus Lock
+  // below still needs the real component (for its sad-reaction), so this
+  // fetch stays even though Study no longer renders a full pet card.
+  const [myPets, setMyPets] = useState<UserPet[]>([]);
+  useFocusEffect(useCallback(() => { listMyPets().then((res) => { if (res.ok) setMyPets(res.data); }); }, []));
+  const activePet = myPets.find((p) => p.id === profile?.activePetId) ?? null;
+  const ActivePetComponent = activePet ? PET_REGISTRY[activePet.species_key] : null;
   // Real activity, not lifetime XP: a real completed session today + the
   // real server streak, nothing invented.
   const studyMinutesToday = study.focusMinutesByDay[todayKey()] ?? 0;
   const mood = moodForActivity(studyMinutesToday, profile?.streak ?? 0);
-  const petRef = useRef<PetHandle>(null);
-  const lastTrickRef = useRef<PetTrick | null>(null);
-  function doTrick() {
-    const choices = PET_TRICKS.filter((t) => t !== lastTrickRef.current);
-    const trick = choices[Math.floor(Math.random() * choices.length)];
-    lastTrickRef.current = trick;
-    petRef.current?.playTrick(trick);
-    setTrickPlaying(true);
-    setTimeout(() => setTrickPlaying(false), 1400);
-  }
 
   // ---- study method 1: Pomodoro timer — FIXED 25min work / 5min break x 3
   // rounds, auto-advancing, no length pickers at all. Sequence: work(1) ->
@@ -529,31 +497,23 @@ export default function Study() {
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Academics</Text>
       </View>
 
+      {/* The full pet experience (hatching, growing, collection, trading)
+          moved to its own Pets tab — this is just a glance at your active
+          companion for continuity, not the whole feature duplicated here. */}
       <Card variant="tint" style={{ alignItems: 'center' }}>
-        <Mini>Your study pet</Mini>
-        <Suspense fallback={<PetFallback size={130} emoji={SPECIES_INFO[species].emoji} />}>
-          <PetComponent ref={petRef} mood={mood} size={130} />
-        </Suspense>
-        <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>{petName}</Text>
-        <Mini style={{ marginTop: 2 }}>Level {petLevel} · {MOOD_LABEL[mood]}</Mini>
-        {/* Gated to happy in production — __DEV__ bypasses it in dev builds
-            only, so tricks stay testable without needing to fake mood. */}
-        {(mood === 'happy' || __DEV__) && (
-          <Button title="Do a trick" variant="ghost" size="sm" onPress={doTrick} style={{ width: 140, marginTop: 10 }} />
+        <Mini>Your companion</Mini>
+        {activePet && ActivePetComponent ? (
+          <>
+            <Suspense fallback={<PetFallback size={90} emoji={SPECIES_INFO[activePet.species_key].emoji} />}>
+              <ActivePetComponent mood={mood} size={90} />
+            </Suspense>
+            <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 18, color: palette.text, marginTop: 4 }}>{activePet.nickname}</Text>
+            <Mini style={{ marginTop: 2 }}>Level {petLevel} · {MOOD_LABEL[mood]}</Mini>
+          </>
+        ) : (
+          <Text style={{ color: palette.text, marginTop: 8, textAlign: 'center' }}>No companion yet — hatch one in the Pets tab.</Text>
         )}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: 14, gap: 8 }}>
-          {SPECIES_ORDER.map((id) => (
-            <Pill
-              key={id}
-              label={`${SPECIES_INFO[id].emoji} ${study.petNames[id] || SPECIES_INFO[id].name}${isSpeciesBuilt(id) ? '' : ' (soon)'}`}
-              active={id === species}
-              locked={!isSpeciesBuilt(id)}
-              disabled={!isSpeciesBuilt(id) || trickPlaying}
-              onPress={() => choosePet(id)}
-            />
-          ))}
-        </View>
-        <Button title="✏️ Rename" variant="ghost" size="sm" onPress={renamePet} style={{ marginTop: 10, width: 140 }} />
+        <Button title="Visit Pets" variant="ghost" size="sm" onPress={() => router.push('/tabs/pets')} style={{ width: 140, marginTop: 10 }} />
       </Card>
 
       <Card>
@@ -755,14 +715,18 @@ export default function Study() {
         <View style={styles.lockOverlay}>
           {confirmingEarly ? (
             <>
-              <Suspense fallback={<PetFallback size={110} emoji={SPECIES_INFO[species].emoji} />}>
-                <PetComponent ref={lockPetRef} mood="sleepy" sad size={110} />
-              </Suspense>
+              {activePet && ActivePetComponent ? (
+                <Suspense fallback={<PetFallback size={110} emoji={SPECIES_INFO[activePet.species_key].emoji} />}>
+                  <ActivePetComponent ref={lockPetRef} mood="sleepy" sad size={110} />
+                </Suspense>
+              ) : (
+                <Icon name="lock" size={44} color="#fff" strokeWidth={1.6} />
+              )}
               <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 21, color: '#fff', marginTop: 14, textAlign: 'center', maxWidth: 280 }}>
-                Are you sure? You'd disappoint {petName}.
+                {activePet ? `Are you sure? You'd disappoint ${activePet.nickname}.` : 'Are you sure you want to finish early?'}
               </Text>
               <Text style={{ fontSize: 13, color: 'rgba(255,255,255,.7)', textAlign: 'center', lineHeight: 19, marginTop: 8, maxWidth: 280 }}>
-                {petName} was rooting for you to finish this session.
+                {activePet ? `${activePet.nickname} was rooting for you to finish this session.` : 'You were rooting for yourself to finish this session.'}
               </Text>
               <Button title="Stay focused" size="sm" onPress={cancelFinishEarly} disabled={finishingEarly} style={{ marginTop: 22, maxWidth: 280 }} />
               <Button title="Finish anyway" variant="ghost" size="sm" onPress={finishEarly} loading={finishingEarly} style={{ marginTop: 10, maxWidth: 280 }} />

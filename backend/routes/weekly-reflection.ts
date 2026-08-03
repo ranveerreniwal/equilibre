@@ -9,7 +9,7 @@
 // ============================================================================
 
 import { getAuthed, hasAiConsent, json } from '../lib/authed';
-import { callAnthropic } from '../lib/claude';
+import { callAI } from '../lib/ai';
 import { ReflectionPayload } from '../lib/verificationTemplates';
 
 // Pulls a few real, non-skipped verification answers out of either
@@ -143,7 +143,7 @@ export async function GET(req: Request): Promise<Response> {
   }
   await authed.db.rpc('log_weekly_reflection_generation');
 
-  const ai = await callAnthropic(
+  const ai = await callAI(
     `Here is a teenager's wellness summary for the past week (JSON):\n\n` +
       `${JSON.stringify(summary, null, 2)}\n\n` +
       `Write a warm, encouraging 120-160 word reflection addressed to them by name. ` +

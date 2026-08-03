@@ -31,6 +31,7 @@ export interface Profile {
   streakBrokenAt: string | null; // ISO timestamp; repair window is 48h from this
   dataCollectionConsentedAt: string | null; // null = needs the re-consent gate (lib/DataConsentGate.tsx)
   aiDataConsent: boolean | null; // null/false = AI routes use their non-AI fallback (lib/aiConsent.ts)
+  activePetId: string | null; // null = hasn't hatched/chosen a pet yet (lib/petSystem/petStore.ts)
 }
 
 export interface ProfileState {
@@ -83,7 +84,7 @@ export function useProfile(): ProfileState {
     // Profile row (RLS: self-read).
     const { data: p, error: pErr } = await supabase
       .from('profiles')
-      .select('id, display_name, account_type, link_mode, xp, petals, streak, last_streak_day, community_banned, ban_reason, focus_areas, pre_break_streak, streak_broken_at, data_collection_consented_at, ai_data_consent')
+      .select('id, display_name, account_type, link_mode, xp, petals, streak, last_streak_day, community_banned, ban_reason, focus_areas, pre_break_streak, streak_broken_at, data_collection_consented_at, ai_data_consent, active_pet_id')
       .eq('id', uid)
       .single();
 
@@ -114,6 +115,7 @@ export function useProfile(): ProfileState {
       streakBrokenAt: p.streak_broken_at,
       dataCollectionConsentedAt: p.data_collection_consented_at,
       aiDataConsent: p.ai_data_consent,
+      activePetId: p.active_pet_id,
     });
     setStreakDays(computeStreakDays(p.streak, p.last_streak_day));
 

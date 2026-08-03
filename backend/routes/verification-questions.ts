@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { getAuthed, hasAiConsent, json, readJsonWithLimit } from '../lib/authed';
-import { callAnthropic } from '../lib/claude';
+import { callAI } from '../lib/ai';
 import { templateQuestionsFor, isValidQuestionSet, VerificationQuestion } from '../lib/verificationTemplates';
 
 // Reject absurdly large request bodies before JSON.parse ever runs — a real
@@ -62,7 +62,7 @@ export async function POST(req: Request): Promise<Response> {
   // against the cap — same discipline as generate_challenges (0016).
   await authed.db.rpc('log_verification_question_generation');
 
-  const ai = await callAnthropic(
+  const ai = await callAI(
     `Task: "${taskText}"${subjects?.length ? `\nThe user's subjects: ${subjects.join(', ')}` : ''}\n\n` +
       'Return ONLY strict JSON matching exactly:\n' +
       '{"questions":[{"question":string,"type":"chips"|"emoji"|"text","options"?:string[]}]}\n\n' +

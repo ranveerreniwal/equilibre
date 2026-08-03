@@ -61,51 +61,47 @@ function json(body, status = 200) {
   });
 }
 
-// backend/lib/claude.ts
-var ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
-var MODEL = "claude-sonnet-4-6";
-var API_VERSION = "2023-06-01";
-async function callAnthropic(userContent, opts = {}) {
-  const key = process.env.ANTHROPIC_API_KEY;
+// backend/lib/ai.ts
+var MODEL = "gemini-2.0-flash";
+var GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+async function callAI(userContent, opts = {}) {
+  const key = process.env.GEMINI_API_KEY;
   if (!key) {
     return {
       ok: false,
       notConfigured: true,
-      error: "AI features are not configured yet. Add ANTHROPIC_API_KEY on the server to enable them."
+      error: "AI features are not configured yet. Add GEMINI_API_KEY on the server to enable them."
     };
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3e4);
   try {
-    const res = await fetch(ANTHROPIC_API_URL, {
+    const res = await fetch(`${GEMINI_API_URL}?key=${key}`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": API_VERSION
-      },
+      headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        model: MODEL,
-        max_tokens: opts.maxTokens ?? 1024,
-        temperature: opts.temperature ?? 0.7,
-        system: opts.system,
-        messages: [{ role: "user", content: userContent }]
+        contents: [{ role: "user", parts: [{ text: userContent }] }],
+        ...opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {},
+        generationConfig: {
+          maxOutputTokens: opts.maxTokens ?? 1024,
+          temperature: opts.temperature ?? 0.7
+        }
       }),
       signal: controller.signal
     });
     if (!res.ok) {
       const detail = await safeErr(res);
-      return { ok: false, error: `Claude API error (${res.status}): ${detail}` };
+      return { ok: false, error: `Gemini API error (${res.status}): ${detail}` };
     }
     const data = await res.json();
-    const text = (data.content ?? []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-    if (!text) return { ok: false, error: "Claude returned an empty response." };
+    const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("\n").trim();
+    if (!text) return { ok: false, error: "Gemini returned an empty response." };
     return { ok: true, text };
   } catch (e) {
     if (e?.name === "AbortError") {
-      return { ok: false, error: "Claude API timed out." };
+      return { ok: false, error: "Gemini API timed out." };
     }
-    return { ok: false, error: `Network error contacting Claude: ${e?.message ?? e}` };
+    return { ok: false, error: `Network error contacting Gemini: ${e?.message ?? e}` };
   } finally {
     clearTimeout(timeout);
   }
@@ -194,7 +190,7 @@ This week you checked in ${summary.check_ins_this_week} time(s)` + (avgMood ? `,
     return json({ reflection: templateFallback(), source: "template", summary });
   }
   await authed.db.rpc("log_weekly_reflection_generation");
-  const ai = await callAnthropic(
+  const ai = await callAI(
     `Here is a teenager's wellness summary for the past week (JSON):
 
 ${JSON.stringify(summary, null, 2)}

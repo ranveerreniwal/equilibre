@@ -33,8 +33,10 @@ import { DoomscrollGuard } from '../lib/DoomscrollGuard';
 import { OfflineBanner } from '../lib/OfflineBanner';
 import { CamouflageOverlay } from '../lib/CamouflageOverlay';
 import { AppLockGate } from '../lib/AppLockGate';
+import { SecurityWarningBanner } from '../lib/SecurityWarningBanner';
 import { DataConsentGate } from '../lib/DataConsentGate';
 import { Logo } from '../lib/Logo';
+import { needsMfaChallenge } from '../lib/mfa';
 import type { Session } from '@supabase/supabase-js';
 
 // Lets app/onboarding.tsx tell the Gate directly "focus_areas is saved now"
@@ -48,12 +50,22 @@ export function useMarkOnboardingDone() {
   return useContext(OnboardingDoneContext);
 }
 
+// Same reasoning, for app/auth/mfa-challenge.tsx: flips needsMfa to false
+// the instant a challenge is verified, instead of waiting for the next
+// `session` change (there isn't one — the session was already real at
+// aal1, verifying just raises it to aal2).
+const MfaDoneContext = createContext<() => void>(() => {});
+export function useMarkMfaDone() {
+  return useContext(MfaDoneContext);
+}
+
 function Gate({ fontsReady }: { fontsReady: boolean }) {
   const { palette } = useTheme();
   const segments = useSegments();
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
   const [needsOnboarding, setNeedsOnboarding] = useState<boolean | null>(null);
+  const [needsMfa, setNeedsMfa] = useState<boolean | null>(null);
   const [paintedOnce, setPaintedOnce] = useState(false);
 
   // Let Slot commit at least one real frame before anything tries to redirect.
@@ -79,6 +91,20 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  // 2FA: a password sign-in alone only reaches 'aal1' when a verified TOTP
+  // factor exists — the session is real but not fully authenticated until
+  // an MFA challenge is passed. Checked independently of onboarding so it
+  // gates BEFORE onboarding/tabs, not alongside them.
+  useEffect(() => {
+    if (!session) {
+      setNeedsMfa(null);
+      return;
+    }
+    let cancelled = false;
+    needsMfaChallenge().then((v) => { if (!cancelled) setNeedsMfa(v); });
+    return () => { cancelled = true; };
+  }, [session]);
 
   // Once signed in, check whether onboarding (focus_areas) is done — this is
   // what decides /onboarding vs /tabs, separate from the auth check above.
@@ -121,20 +147,23 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   }, [session]);
 
   const markOnboardingDone = useCallback(() => setNeedsOnboarding(false), []);
+  const markMfaDone = useCallback(() => setNeedsMfa(false), []);
 
   const inAuth = segments[0] === 'auth';
   const inOnboarding = segments[0] === 'onboarding';
+  const inMfaChallenge = segments[0] === 'auth' && segments[1] === 'mfa-challenge';
   // Establishing a password-recovery session on this screen makes `session`
   // real (same auth state the rest of the app watches) — without this
   // exception, the very next redirect check below would yank the user to
   // /tabs before they ever saw the "set new password" form.
   const inPasswordReset = segments[0] === 'auth' && segments[1] === 'reset-password';
   const canRedirect =
-    fontsReady && !checking && paintedOnce && (!session || needsOnboarding !== null);
+    fontsReady && !checking && paintedOnce && (!session || (needsMfa !== null && (needsMfa || needsOnboarding !== null)));
   const showOverlay = !canRedirect;
 
   return (
     <OnboardingDoneContext.Provider value={markOnboardingDone}>
+    <MfaDoneContext.Provider value={markMfaDone}>
       <View style={{ flex: 1, backgroundColor: palette.bg }}>
         <Stack screenOptions={{ headerShown: false }} />
         {showOverlay && (
@@ -144,8 +173,9 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
           </View>
         )}
         {canRedirect && !session && !inAuth && <Redirect href="/auth" />}
-        {canRedirect && session && needsOnboarding && !inOnboarding && <Redirect href="/onboarding" />}
-        {canRedirect && session && needsOnboarding === false && (inAuth || inOnboarding) && !inPasswordReset && <Redirect href="/tabs" />}
+        {canRedirect && session && needsMfa && !inMfaChallenge && <Redirect href="/auth/mfa-challenge" />}
+        {canRedirect && session && !needsMfa && needsOnboarding && !inOnboarding && <Redirect href="/onboarding" />}
+        {canRedirect && session && !needsMfa && needsOnboarding === false && (inAuth || inOnboarding) && !inPasswordReset && <Redirect href="/tabs" />}
         {/* Every screen, always — no login gate, no per-screen wiring. */}
         <CrisisAccess />
         <LevelUpOverlay />
@@ -154,7 +184,9 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         <DataConsentGate />
         <CamouflageOverlay />
         <AppLockGate />
+        <SecurityWarningBanner />
       </View>
+    </MfaDoneContext.Provider>
     </OnboardingDoneContext.Provider>
   );
 }

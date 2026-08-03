@@ -26,6 +26,7 @@ import { REGION_KEY, DEFAULT_REGION } from '../lib/trackers';
 import { getCamouflageEnabled, setCamouflageEnabled } from '../lib/camouflage';
 import { isAppLockEnabled, enableAppLock, disableAppLock, hasDecoyPin } from '../lib/appLock';
 import { useLocalState } from '../lib/localStore';
+import { getMfaStatus, enrollMfa, confirmMfaEnrollment, disableMfa, EnrollResult } from '../lib/mfa';
 
 export default function Settings() {
   const { palette } = useTheme();
@@ -122,6 +123,47 @@ export default function Settings() {
           setAppLockEnabledState(false);
           setDecoyPinSet(false);
           show('PIN lock turned off', 'success');
+        },
+      },
+    ]);
+  }
+
+  const [mfaEnabled, setMfaEnabled] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaPending, setMfaPending] = useState<EnrollResult | null>(null);
+  useEffect(() => { getMfaStatus().then((s) => { setMfaEnabled(s.enrolled); setMfaFactorId(s.factorId); }); }, []);
+
+  async function startMfaEnroll() {
+    const res = await enrollMfa();
+    if (!res.ok) return show(res.error, 'error');
+    setMfaPending(res.data);
+  }
+
+  function confirmMfaCode() {
+    if (!mfaPending) return;
+    prompt('Enter the 6-digit code', 'From the authenticator app you just added this key to.', async (text) => {
+      const code = (text ?? '').trim();
+      if (code.length !== 6) return show('Enter the 6-digit code.', 'error');
+      const res = await confirmMfaEnrollment(mfaPending.factorId, code);
+      if (!res.ok) return show(res.error, 'error');
+      setMfaEnabled(true);
+      setMfaFactorId(mfaPending.factorId);
+      setMfaPending(null);
+      show('Two-factor authentication is on', 'success');
+    }, 'plain-text', '', 'number-pad');
+  }
+
+  function turnOffMfa() {
+    if (!mfaFactorId) return;
+    confirm('Turn off two-factor authentication?', "You'll only need your password to sign in.", [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Turn off', style: 'destructive', onPress: async () => {
+          const res = await disableMfa(mfaFactorId);
+          if (!res.ok) return show(res.error, 'error');
+          setMfaEnabled(false);
+          setMfaFactorId(null);
+          show('Two-factor authentication turned off', 'success');
         },
       },
     ]);
@@ -314,6 +356,35 @@ export default function Settings() {
           <Button title="Turn off PIN lock" variant="ghost" danger onPress={turnOffAppLock} />
         ) : (
           <Button title="Set up PIN lock" variant="ghost" onPress={setupAppLock} />
+        )}
+      </Card>
+
+      {/* Two-factor authentication — Supabase's own MFA (TOTP), not custom
+          infra. See lib/mfa.ts for the enroll/challenge flow and
+          app/auth/mfa-challenge.tsx for where a signed-in-but-unverified
+          session gets routed until a code is entered. */}
+      <Card style={{ marginBottom: 12 }}>
+        <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 4 }}>Two-factor authentication</Text>
+        <Text variant="muted" style={{ fontSize: 12, marginBottom: 10 }}>
+          {mfaEnabled
+            ? "On — you'll need a code from your authenticator app to sign in."
+            : 'Require a code from an authenticator app (like Google Authenticator or Authy) in addition to your password.'}
+        </Text>
+        {mfaPending ? (
+          <View style={{ backgroundColor: palette.surfaceAlt, borderRadius: 12, padding: 12, marginBottom: 10 }}>
+            <Text variant="muted" style={{ fontSize: 12, marginBottom: 6 }}>
+              In your authenticator app, add a new account and enter this key manually:
+            </Text>
+            <Text style={{ fontWeight: '700', color: palette.text, fontSize: 15, letterSpacing: 1, textAlign: 'center', marginBottom: 10 }}>
+              {mfaPending.secret}
+            </Text>
+            <Button title="I've added it — enter code" size="sm" onPress={confirmMfaCode} />
+            <Button title="Cancel" variant="ghost" size="sm" onPress={() => setMfaPending(null)} style={{ marginTop: 6 }} />
+          </View>
+        ) : mfaEnabled ? (
+          <Button title="Turn off two-factor authentication" variant="ghost" danger onPress={turnOffMfa} />
+        ) : (
+          <Button title="Set up two-factor authentication" variant="ghost" onPress={startMfaEnroll} />
         )}
       </Card>
 

@@ -13,7 +13,7 @@
 // ============================================================================
 
 import { getAuthed, hasAiConsent, json } from '../lib/authed';
-import { callAnthropic } from '../lib/claude';
+import { callAI } from '../lib/ai';
 
 const FALLBACK_PROMPTS = [
   'What is one small thing that went okay today?',
@@ -70,7 +70,7 @@ export async function GET(req: Request): Promise<Response> {
   }
   await authed.db.rpc('log_journal_prompt_generation');
 
-  const ai = await callAnthropic(
+  const ai = await callAI(
     `Yesterday a teenager wrote this private journal entry:\n\n"""${last}"""\n\n` +
       `Write ONE short, warm, non-judgmental follow-up question (max 20 words) ` +
       `that gently invites them to reflect further today. Return only the question.`,
