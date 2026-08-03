@@ -39,13 +39,25 @@ alter table public.profiles
 -- supabase.rpc('award_xp', { p_delta: 400, p_reason: 'x' }) directly and
 -- farm up to the daily cap for free, every day, with zero real activity.
 -- ----------------------------------------------------------------------------
-revoke execute on function public.award_xp(int, text) from authenticated;
--- (Already revoked from public by 0026; this just undoes 0049's mistaken
--- re-grant to authenticated specifically. award_xp_for_reason(), the
+-- Live-verified via pg_proc.proacl (queried directly in the SQL Editor,
+-- not assumed from migration file history): the live database had an
+-- EXPLICIT `anon=X` grant on BOTH award_xp(int,text) AND
+-- award_xp_for_reason(text) — not inherited from PUBLIC, and not something
+-- any migration file in this repo ever issued. Likely origin: Supabase
+-- Studio's dashboard function editor, which has historically defaulted to
+-- checking "anon" when a function is created/edited through that UI rather
+-- than raw SQL — that action leaves no trace in migration history at all.
+-- `revoke ... from authenticated` and later `revoke all ... from public,
+-- anon, authenticated` both left this specific anon grant untouched until
+-- it was targeted explicitly, which is why this repeats the anon revoke
+-- for both functions by name rather than relying on `all`/`public` again.
+revoke execute on function public.award_xp(int, text) from public, anon, authenticated;
+revoke execute on function public.award_xp_for_reason(text) from anon;
+-- award_xp_for_reason() (still authenticated-only, as designed), the
 -- complete_challenge()/claim_reflection_streak() family, and this
 -- migration's own additions all still work unaffected — they call
--- award_xp() as another SECURITY DEFINER function, which runs as its
--- owner regardless of the caller's own grants.)
+-- award_xp() as another SECURITY DEFINER function, which runs as its owner
+-- regardless of the caller's own grants.
 
 -- ----------------------------------------------------------------------------
 -- C-02: migration 0012 deliberately dropped letters_owner_read because RLS
@@ -150,6 +162,7 @@ $$;
 -- there's no need to force a validation pass over historical data to add a
 -- forward-looking guard.
 -- ----------------------------------------------------------------------------
+alter table public.future_letters drop constraint if exists future_letters_unlock_at_future;
 alter table public.future_letters
   add constraint future_letters_unlock_at_future check (unlock_at > created_at) not valid;
 
@@ -194,6 +207,7 @@ create index if not exists idx_checkins_user_goal_created
 -- letters 5000). NOT VALID for the same "don't force-validate historical
 -- data" reasoning as the others above.
 -- ----------------------------------------------------------------------------
+alter table public.profiles drop constraint if exists profiles_display_name_length;
 alter table public.profiles
   add constraint profiles_display_name_length
   check (char_length(display_name) between 1 and 100) not valid;
@@ -201,6 +215,7 @@ alter table public.profiles
 -- ----------------------------------------------------------------------------
 -- L-05: child_locations.accuracy_m had no sanity bound.
 -- ----------------------------------------------------------------------------
+alter table public.child_locations drop constraint if exists child_locations_accuracy_positive;
 alter table public.child_locations
   add constraint child_locations_accuracy_positive
   check (accuracy_m is null or (accuracy_m >= 0 and accuracy_m <= 100000)) not valid;
@@ -448,6 +463,7 @@ create table if not exists public.user_moderation_strikes (
   updated_at    timestamptz not null default now()
 );
 alter table public.user_moderation_strikes enable row level security;
+drop policy if exists user_moderation_strikes_owner_read on public.user_moderation_strikes;
 create policy user_moderation_strikes_owner_read on public.user_moderation_strikes
   for select using (user_id = auth.uid());
 -- No insert/update/delete policy — only record_moderation_strike() (below)
