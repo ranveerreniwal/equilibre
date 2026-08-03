@@ -152,12 +152,12 @@ export async function forgotPassword(email: string): Promise<AuthResult> {
 
 // ----------------------------------------------------------------------------
 // ADULT (18+) — complete a password reset, from the link forgotPassword()
-// emailed. Handles both flows Supabase can send a recovery link in: PKCE
-// (a `?code=` query param, exchanged for a session) and implicit
-// (`#access_token=...&refresh_token=...` in the URL fragment, set directly)
-// — the project's Supabase client doesn't pin flowType, so either can occur
-// depending on dashboard config, and this is not something testable without
-// a real inbox + a real tap on a real link.
+// emailed. lib/supabase.ts now pins flowType: 'pkce' (M-05/L-12, security
+// audit), so the `?code=` branch below is the one that actually fires; the
+// `#access_token=...&refresh_token=...` fragment branch is kept as a
+// fallback for any link issued before that change or outside this client's
+// control, and this is not something testable without a real inbox + a
+// real tap on a real link.
 // ----------------------------------------------------------------------------
 export async function establishRecoverySession(url: string): Promise<AuthResult> {
   const codeMatch = url.match(/[?&]code=([^&]+)/);
@@ -339,7 +339,13 @@ export function meetsMinimumAge(birthYear: number): boolean {
 // Turn raw Supabase/network errors into calm, human messages.
 function humanize(msg: string): string {
   const m = msg.toLowerCase();
-  if (m.includes('already registered')) return 'That email already has an account. Try logging in.';
+  // L-01 (security audit): every signup call site already guards this exact
+  // error with isDuplicateEmailError() before ever reaching humanize(), so
+  // this branch is dead code in practice today — kept here anyway as a
+  // fallback that matches M5's same anti-enumeration intent instead of
+  // contradicting it, in case a future signup path ever calls humanize()
+  // without that guard.
+  if (m.includes('already registered')) return 'Something went wrong creating your account. Please try again.';
   if (m.includes('invalid login')) return 'Email or password is incorrect.';
   if (m.includes('network')) return 'Network hiccup — check your connection and try again.';
   if (m.includes('rate limit')) return 'Too many attempts. Please wait a moment and retry.';

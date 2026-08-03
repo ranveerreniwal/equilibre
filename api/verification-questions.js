@@ -20,6 +20,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // backend/routes/verification-questions.ts
 var verification_questions_exports = {};
 __export(verification_questions_exports, {
+  OPTIONS: () => OPTIONS,
   POST: () => POST
 });
 module.exports = __toCommonJS(verification_questions_exports);
@@ -93,6 +94,30 @@ function json(body, status = 200) {
       "strict-transport-security": "max-age=63072000; includeSubDomains"
     }
   });
+}
+var ALLOWED_ORIGINS = /* @__PURE__ */ new Set(["https://getequilibre.com"]);
+function corsHeadersFor(req) {
+  const origin = req.headers.get("origin");
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Authorization, Content-Type",
+    vary: "Origin"
+  };
+}
+function corsPreflight(req) {
+  return new Response(null, { status: 204, headers: corsHeadersFor(req) });
+}
+function withCors(handler) {
+  return async (req) => {
+    const res = await handler(req);
+    const extra = corsHeadersFor(req);
+    if (Object.keys(extra).length === 0) return res;
+    const headers = new Headers(res.headers);
+    for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+    return new Response(res.body, { status: res.status, headers });
+  };
 }
 
 // backend/lib/ai.ts
@@ -253,7 +278,7 @@ function isValidQuestionSet(value) {
 
 // backend/routes/verification-questions.ts
 var MAX_REQUEST_BYTES = 16 * 1024;
-async function POST(req) {
+async function handlePOST(req) {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
   const bodyRes = await readJsonWithLimit(req, MAX_REQUEST_BYTES);
@@ -308,7 +333,10 @@ Return ONLY the JSON object \u2014 no markdown, no commentary.`,
   }
   return json({ questions, source: "ai" });
 }
+var POST = withCors(handlePOST);
+var OPTIONS = corsPreflight;
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  OPTIONS,
   POST
 });

@@ -12,7 +12,7 @@
 // we do not store anything Claude returns beyond the prompt string.
 // ============================================================================
 
-import { getAuthed, hasAiConsent, json } from '../lib/authed';
+import { getAuthed, hasAiConsent, json, serverError, withCors, corsPreflight } from '../lib/authed';
 import { callAI } from '../lib/ai';
 
 const FALLBACK_PROMPTS = [
@@ -30,7 +30,7 @@ function fallbackPrompt(): string {
   return FALLBACK_PROMPTS[i];
 }
 
-export async function GET(req: Request): Promise<Response> {
+async function handleGET(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
@@ -53,7 +53,10 @@ export async function GET(req: Request): Promise<Response> {
     .order('created_at', { ascending: false })
     .limit(1);
 
-  if (error) return json({ error: error.message }, 500);
+  // M-01 (security audit): don't leak raw Postgres error detail to clients.
+  if (error) {
+    return serverError('journal-prompt', error, 'Could not load your journal prompt right now.');
+  }
 
   const last = entries?.[0]?.body?.trim();
   if (!last) {
@@ -89,3 +92,7 @@ export async function GET(req: Request): Promise<Response> {
   }
   return json({ prompt: ai.text, source: 'ai' });
 }
+
+// M-03 (security audit): see backend/lib/authed.ts's withCors/corsPreflight.
+export const GET = withCors(handleGET);
+export const OPTIONS = corsPreflight;

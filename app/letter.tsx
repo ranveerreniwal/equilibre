@@ -16,6 +16,7 @@ import { ScrollView, View, Pressable, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import * as Crypto from 'expo-crypto';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Button, Input, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
@@ -48,16 +49,12 @@ function daysLeft(unlockAt: string): number {
   return Math.max(0, Math.ceil(ms / (24 * 3600 * 1000)));
 }
 
-// Non-cryptographic RFC4122 v4 — fine for a storage path segment, and lets
-// us pick the letter's id client-side so photos can be uploaded to
-// letter-photos/{user}/{letterId}/... before the row itself exists.
-function uuidv4(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
+// H-03 (security audit): this used to build its own RFC4122 v4 string with
+// Math.random(), which isn't cryptographically secure — since the id is
+// used as a storage path segment (letter-photos/{user}/{letterId}/...)
+// before the row exists, a predictable id is a weaker defense-in-depth
+// layer than expo-crypto's real CSPRNG-backed randomUUID(), even though
+// RLS independently checks ownership at read time either way.
 
 export default function LetterScreen() {
   const { palette, isDark } = useTheme();
@@ -145,7 +142,7 @@ export default function LetterScreen() {
     if (!body.trim()) return show('Write your letter first.', 'error');
     if (!profile) return show('Still loading your profile — try again in a moment.', 'error');
     setBusy(true);
-    const letterId = uuidv4();
+    const letterId = Crypto.randomUUID();
     const photoPaths: string[] = [];
     for (let i = 0; i < pendingPhotos.length; i++) {
       const path = await uploadPhoto(pendingPhotos[i], profile.id, letterId, i);

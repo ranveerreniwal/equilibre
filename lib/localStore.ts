@@ -6,15 +6,68 @@
 // ============================================================================
 
 import { useCallback, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ChunkedSecureStore } from './chunkedSecureStore';
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
+// M-06 (security audit): substance-use logs (tobacco/alcohol/vape), the AI
+// consent decision, and trusted support contacts were stored the same way as
+// every other local-only tracker — plain AsyncStorage, unencrypted on both
+// iOS (a SQLite file) and Android (SharedPreferences), readable from a
+// device backup or on a jailbroken/rooted device. These specific keys route
+// through the same OS-level secure storage the Supabase session itself
+// already uses (ChunkedSecureStore -> Keychain/Keystore-backed), keyed off
+// the storage key here rather than at each call site — Home's tile
+// summaries, the weekly PDF export, and badge stats all read these same
+// keys via getJSON/useLocalState, and picking the backend per-key means none
+// of those call sites need to change (or risk drifting onto the wrong
+// backend for the same key). Web has no Keychain equivalent — falls back to
+// localStorage there, same precedent as lib/supabase.ts's session storage.
+const SECURE_KEYS = new Set([
+  'eq_tobacco_v1',
+  'eq_alcohol_v1',
+  'eq_vape_v1',
+  'eq_screen_v1',
+  'eq_ai_consent_v1',
+  'eq_support_contacts_v1',
+]);
+
+const secureStorage = {
+  getItem: (key: string): Promise<string | null> =>
+    Platform.OS === 'web'
+      ? Promise.resolve(globalThis.localStorage?.getItem(key) ?? null)
+      : ChunkedSecureStore.getItem(key),
+  setItem: (key: string, value: string): Promise<void> =>
+    Platform.OS === 'web'
+      ? Promise.resolve(globalThis.localStorage?.setItem(key, value))
+      : ChunkedSecureStore.setItem(key, value),
+};
+
+const storageFor = (key: string) => (SECURE_KEYS.has(key) ? secureStorage : AsyncStorage);
+
+// Real installs already have data sitting in plain AsyncStorage under these
+// exact keys from before this change — switching backends outright would
+// make a real user's tobacco quit-date/relapse count or alcohol log look
+// silently wiped. One-time lazy migration: the first read after this ships
+// checks the OLD backend, and if something's there, moves it over and
+// clears the old copy, so it's transparent to every existing call site.
+async function migrateToSecureIfNeeded(key: string): Promise<string | null> {
+  const secureRaw = await secureStorage.getItem(key);
+  if (secureRaw != null) return secureRaw;
+  const legacyRaw = await AsyncStorage.getItem(key);
+  if (legacyRaw == null) return null;
+  await secureStorage.setItem(key, legacyRaw);
+  await AsyncStorage.removeItem(key);
+  return legacyRaw;
+}
+
 export async function getJSON<T>(key: string, fallback: T): Promise<T> {
   try {
-    const raw = await AsyncStorage.getItem(key);
+    const raw = SECURE_KEYS.has(key) ? await migrateToSecureIfNeeded(key) : await storageFor(key).getItem(key);
     if (raw == null) return fallback;
     const parsed = JSON.parse(raw);
     // Shallow-merge onto the default so a field added to a tracker's shape
@@ -32,7 +85,7 @@ export async function getJSON<T>(key: string, fallback: T): Promise<T> {
 
 export async function setJSON(key: string, value: unknown): Promise<void> {
   try {
-    await AsyncStorage.setItem(key, JSON.stringify(value));
+    await storageFor(key).setItem(key, JSON.stringify(value));
   } catch (e) {
     // Best-effort; local trackers are non-critical, so this still doesn't
     // surface to the user or block anything — but a full/corrupt AsyncStorage

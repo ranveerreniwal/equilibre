@@ -115,3 +115,65 @@ export function json(body: unknown, status = 200): Response {
     },
   });
 }
+
+// L-03 (security audit): every route reinvented its own error-response shape
+// — some stripped the Postgres "extension: " prefix, some passed
+// error.message straight through, some logged first and some didn't. These
+// two helpers are now the only two shapes a route should return: a
+// "badRequest" for something the caller sent that they can fix (the DB's own
+// message, prefix stripped, is safe and useful here — it's rejecting THEIR
+// input), and a "serverError" for anything else, which never echoes the raw
+// DB/exception message to the client (M-01) and always logs it server-side
+// with a context tag so it's still diagnosable.
+export function badRequest(error: { message: string }): Response {
+  return json({ error: error.message.replace(/^.*?:\s*/, '') }, 400);
+}
+
+export function serverError(context: string, error: { message: string }, clientMessage: string): Response {
+  console.error(`[${context}]`, error.message);
+  return json({ error: clientMessage }, 500);
+}
+
+// M-03 (security audit): native app calls send no Origin header at all and
+// are unaffected either way; the app's own web build calls these routes
+// same-origin, which browsers never CORS-check. This only matters for some
+// OTHER origin calling in — previously there was no CORS header at all,
+// which fails closed (blocked) for every origin, known or not. Explicitly
+// allowlisting the app's real web origin preserves that fail-closed default
+// for anything NOT on the list, while letting the one origin that's
+// actually this app's own web frontend read responses if it ever needs to
+// call cross-origin (e.g. a future separate marketing/docs subdomain).
+const ALLOWED_ORIGINS = new Set(['https://getequilibre.com']);
+
+function corsHeadersFor(req: Request): Record<string, string> {
+  const origin = req.headers.get('origin');
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
+  return {
+    'access-control-allow-origin': origin,
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'Authorization, Content-Type',
+    vary: 'Origin',
+  };
+}
+
+// Every route exports this directly as its OPTIONS handler for the CORS
+// preflight browsers send before a cross-origin GET/POST with an
+// Authorization header.
+export function corsPreflight(req: Request): Response {
+  return new Response(null, { status: 204, headers: corsHeadersFor(req) });
+}
+
+// Wraps a route's real GET/POST handler so its actual response also carries
+// the matching CORS headers (a preflight passing isn't enough on its own —
+// the browser only exposes the real response to JS if IT also has
+// Access-Control-Allow-Origin).
+export function withCors(handler: (req: Request) => Promise<Response>): (req: Request) => Promise<Response> {
+  return async (req: Request) => {
+    const res = await handler(req);
+    const extra = corsHeadersFor(req);
+    if (Object.keys(extra).length === 0) return res;
+    const headers = new Headers(res.headers);
+    for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+    return new Response(res.body, { status: res.status, headers });
+  };
+}

@@ -7,6 +7,7 @@
 // which is the ONLY control over what a guardian can see.
 // ============================================================================
 
+import * as Crypto from 'expo-crypto';
 import { supabase } from './supabase';
 import { apiGet } from './api';
 
@@ -35,9 +36,15 @@ export async function setParentalSettings(
 // Excludes look-alike characters (0/O, 1/I/L) so a code read aloud or
 // copied by hand isn't ambiguous.
 const UNAMBIGUOUS_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// H-02 (security audit): Math.random() is not cryptographically secure —
+// with only ~810K possible codes (30^4), a predictable PRNG state would
+// make guardian codes (which link to a minor's account) computable rather
+// than needing real brute force. expo-crypto's getRandomValues backs onto
+// the platform's real CSPRNG.
 function randomUnambiguousChars(len: number): string {
+  const bytes = Crypto.getRandomValues(new Uint8Array(len));
   let out = '';
-  for (let i = 0; i < len; i++) out += UNAMBIGUOUS_CHARS[Math.floor(Math.random() * UNAMBIGUOUS_CHARS.length)];
+  for (let i = 0; i < len; i++) out += UNAMBIGUOUS_CHARS[bytes[i] % UNAMBIGUOUS_CHARS.length];
   return out;
 }
 
@@ -47,8 +54,11 @@ export async function generateCode(childLabel: string): Promise<{ ok: true; code
   const id = auth?.user?.id;
   if (!id) return { ok: false, error: 'Not signed in.' };
 
-  // Generate an EQ + 4-char code. Retry a couple of times on collision.
-  for (let attempt = 0; attempt < 3; attempt++) {
+  // Generate an EQ + 4-char code. Retry on collision.
+  // L-10 (security audit): 3 attempts was needlessly tight for a ~810K-code
+  // space — raised so a crowded table doesn't return a false "try again"
+  // to a guardian well before real exhaustion.
+  for (let attempt = 0; attempt < 10; attempt++) {
     const code = 'EQ' + randomUnambiguousChars(4);
     if (!/^EQ[A-Z0-9]{4}$/.test(code)) continue;
     const { error } = await supabase.from('guardian_codes').insert({

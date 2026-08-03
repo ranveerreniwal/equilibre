@@ -20,7 +20,8 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // backend/routes/weekly-reflection.ts
 var weekly_reflection_exports = {};
 __export(weekly_reflection_exports, {
-  GET: () => GET
+  GET: () => GET,
+  OPTIONS: () => OPTIONS
 });
 module.exports = __toCommonJS(weekly_reflection_exports);
 
@@ -59,6 +60,30 @@ function json(body, status = 200) {
       "strict-transport-security": "max-age=63072000; includeSubDomains"
     }
   });
+}
+var ALLOWED_ORIGINS = /* @__PURE__ */ new Set(["https://getequilibre.com"]);
+function corsHeadersFor(req) {
+  const origin = req.headers.get("origin");
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Authorization, Content-Type",
+    vary: "Origin"
+  };
+}
+function corsPreflight(req) {
+  return new Response(null, { status: 204, headers: corsHeadersFor(req) });
+}
+function withCors(handler) {
+  return async (req) => {
+    const res = await handler(req);
+    const extra = corsHeadersFor(req);
+    if (Object.keys(extra).length === 0) return res;
+    const headers = new Headers(res.headers);
+    for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+    return new Response(res.body, { status: res.status, headers });
+  };
 }
 
 // backend/lib/ai.ts
@@ -125,7 +150,7 @@ function reflectionHighlights(rows) {
   }
   return out;
 }
-async function GET(req) {
+async function handleGET(req) {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
   const url = new URL(req.url);
@@ -207,7 +232,10 @@ Write a warm, encouraging 120-160 word reflection addressed to them by name. Ack
   }
   return json({ reflection: ai.text, source: "ai", summary });
 }
+var GET = withCors(handleGET);
+var OPTIONS = corsPreflight;
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  GET
+  GET,
+  OPTIONS
 });

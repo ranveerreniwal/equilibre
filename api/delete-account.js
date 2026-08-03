@@ -20,6 +20,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // backend/routes/delete-account.ts
 var delete_account_exports = {};
 __export(delete_account_exports, {
+  OPTIONS: () => OPTIONS,
   POST: () => POST
 });
 module.exports = __toCommonJS(delete_account_exports);
@@ -46,6 +47,40 @@ async function getAuthed(req) {
   }
   return { ok: true, userId: data.user.id, email: data.user.email ?? null, db };
 }
+async function readJsonWithLimit(req, maxBytes) {
+  if (!req.body) {
+    try {
+      return { ok: true, data: await req.json() };
+    } catch {
+      return { ok: false, status: 400, error: "Invalid JSON body." };
+    }
+  }
+  const reader = req.body.getReader();
+  const chunks = [];
+  let received = 0;
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.byteLength;
+    if (received > maxBytes) {
+      await reader.cancel().catch(() => {
+      });
+      return { ok: false, status: 413, error: "Request too large." };
+    }
+    chunks.push(value);
+  }
+  const combined = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { ok: true, data: JSON.parse(new TextDecoder().decode(combined)) };
+  } catch {
+    return { ok: false, status: 400, error: "Invalid JSON body." };
+  }
+}
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -56,6 +91,34 @@ function json(body, status = 200) {
       "strict-transport-security": "max-age=63072000; includeSubDomains"
     }
   });
+}
+function serverError(context, error, clientMessage) {
+  console.error(`[${context}]`, error.message);
+  return json({ error: clientMessage }, 500);
+}
+var ALLOWED_ORIGINS = /* @__PURE__ */ new Set(["https://getequilibre.com"]);
+function corsHeadersFor(req) {
+  const origin = req.headers.get("origin");
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Authorization, Content-Type",
+    vary: "Origin"
+  };
+}
+function corsPreflight(req) {
+  return new Response(null, { status: 204, headers: corsHeadersFor(req) });
+}
+function withCors(handler) {
+  return async (req) => {
+    const res = await handler(req);
+    const extra = corsHeadersFor(req);
+    if (Object.keys(extra).length === 0) return res;
+    const headers = new Headers(res.headers);
+    for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+    return new Response(res.body, { status: res.status, headers });
+  };
 }
 
 // backend/lib/supabaseAdmin.ts
@@ -76,19 +139,18 @@ function getAdminClient() {
 }
 
 // backend/routes/delete-account.ts
-async function POST(req) {
+async function handlePOST(req) {
   const origin = req.headers.get("origin");
   if (origin && origin !== new URL(req.url).origin) {
     return json({ error: "Request origin not allowed." }, 403);
   }
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
-  let body;
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: "Invalid request body." }, 400);
-  }
+  const { error: rateLimitError } = await authed.db.rpc("check_account_deletion_rate_limit");
+  if (rateLimitError) return json({ error: rateLimitError.message }, 429);
+  const bodyResult = await readJsonWithLimit(req, 1024);
+  if (!bodyResult.ok) return json({ error: bodyResult.error }, bodyResult.status);
+  const body = bodyResult.data;
   if (!body.password || !authed.email) {
     return json({ error: "Password confirmation is required." }, 400);
   }
@@ -112,11 +174,17 @@ async function POST(req) {
       503
     );
   }
+  await authed.db.rpc("log_security_event", { p_action: "account_deletion_requested" });
   const { error } = await admin.auth.admin.deleteUser(authed.userId);
-  if (error) return json({ error: error.message }, 500);
+  if (error) {
+    return serverError("delete-account", error, "Could not delete your account right now. Try again in a moment.");
+  }
   return json({ ok: true });
 }
+var POST = withCors(handlePOST);
+var OPTIONS = corsPreflight;
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
+  OPTIONS,
   POST
 });

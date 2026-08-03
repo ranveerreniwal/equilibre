@@ -26,10 +26,10 @@
 // ============================================================================
 
 import { createClient } from '@supabase/supabase-js';
-import { getAuthed, json } from '../lib/authed';
+import { getAuthed, json, readJsonWithLimit, serverError, withCors, corsPreflight } from '../lib/authed';
 import { getAdminClient } from '../lib/supabaseAdmin';
 
-export async function POST(req: Request): Promise<Response> {
+async function handlePOST(req: Request): Promise<Response> {
   // M6: basic CSRF defense-in-depth for a destructive, state-changing route.
   // A same-origin request either omits Origin or sends one matching the
   // request's own host; a cross-site form/fetch forging this POST from
@@ -43,12 +43,21 @@ export async function POST(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
-  let body: { password?: string };
-  try {
-    body = await req.json();
-  } catch {
-    return json({ error: 'Invalid request body.' }, 400);
-  }
+  // M-02 (security audit): this route had no rate limit of its own — every
+  // other sensitive write path in this schema (guardian codes, location,
+  // content) has one. Bails out here, before reading the body or touching
+  // the admin SDK, if the caller's already made 3 attempts in the last hour.
+  const { error: rateLimitError } = await authed.db.rpc('check_account_deletion_rate_limit');
+  if (rateLimitError) return json({ error: rateLimitError.message }, 429);
+
+  // H-06 (security audit): this used to call req.json() directly with no
+  // size cap, unlike letters+api.ts (64KB) and verification-questions+api.ts
+  // (16KB) — a multi-megabyte body could exhaust server memory during
+  // parsing, before the password check even runs, on the one route that's
+  // truly irreversible.
+  const bodyResult = await readJsonWithLimit<{ password?: string }>(req, 1024);
+  if (!bodyResult.ok) return json({ error: bodyResult.error }, bodyResult.status);
+  const body = bodyResult.data;
   if (!body.password || !authed.email) {
     return json({ error: 'Password confirmation is required.' }, 400);
   }
@@ -79,8 +88,22 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  // M-11 (security audit): every other irreversible/security-relevant action
+  // in this schema has a dedicated audit trail; account deletion — the most
+  // irreversible of all — had none. Best-effort: a logging failure here must
+  // never block a deletion the user is otherwise entitled to, so its own
+  // error (if any) is deliberately not checked.
+  await authed.db.rpc('log_security_event', { p_action: 'account_deletion_requested' });
+
   const { error } = await admin.auth.admin.deleteUser(authed.userId);
-  if (error) return json({ error: error.message }, 500);
+  // M-01 (security audit): don't leak raw admin-SDK error detail to clients.
+  if (error) {
+    return serverError('delete-account', error, 'Could not delete your account right now. Try again in a moment.');
+  }
 
   return json({ ok: true });
 }
+
+// M-03 (security audit): see backend/lib/authed.ts's withCors/corsPreflight.
+export const POST = withCors(handlePOST);
+export const OPTIONS = corsPreflight;

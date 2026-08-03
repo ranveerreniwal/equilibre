@@ -9,13 +9,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@opentelemetry/api": "^1.9.1",
     "@react-native-async-storage/async-storage": "^3.1.1",
     "@react-native-community/slider": "4.5.2",
     "@supabase/supabase-js": "^2.45.0",
     "expo": "~51.0.0",
     "expo-av": "~14.0.0",
     "expo-constants": "~16.0.0",
+    "expo-crypto": "~13.0.2",
     "expo-font": "~12.0.0",
     "expo-haptics": "~13.0.0",
     "expo-image": "~1.13.0",
@@ -44,6 +44,7 @@
   "devDependencies": {
     "@types/react": "^18.2.0",
     "@types/react-native": "^0.72.8",
+    "babel-plugin-transform-remove-console": "^6.9.4",
     "esbuild": "^0.28.1",
     "typescript": "~5.3.0"
   },

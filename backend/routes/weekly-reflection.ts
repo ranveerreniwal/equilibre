@@ -8,7 +8,7 @@
 // snippets — never dumps of the full private journal.
 // ============================================================================
 
-import { getAuthed, hasAiConsent, json } from '../lib/authed';
+import { getAuthed, hasAiConsent, json, withCors, corsPreflight } from '../lib/authed';
 import { callAI } from '../lib/ai';
 import { ReflectionPayload } from '../lib/verificationTemplates';
 
@@ -28,7 +28,7 @@ function reflectionHighlights(
   return out;
 }
 
-export async function GET(req: Request): Promise<Response> {
+async function handleGET(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
@@ -168,3 +168,7 @@ export async function GET(req: Request): Promise<Response> {
 
   return json({ reflection: ai.text, source: 'ai', summary });
 }
+
+// M-03 (security audit): see backend/lib/authed.ts's withCors/corsPreflight.
+export const GET = withCors(handleGET);
+export const OPTIONS = corsPreflight;

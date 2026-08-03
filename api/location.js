@@ -21,6 +21,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var location_exports = {};
 __export(location_exports, {
   GET: () => GET,
+  OPTIONS: () => OPTIONS,
   POST: () => POST
 });
 module.exports = __toCommonJS(location_exports);
@@ -46,6 +47,40 @@ async function getAuthed(req) {
   }
   return { ok: true, userId: data.user.id, email: data.user.email ?? null, db };
 }
+async function readJsonWithLimit(req, maxBytes) {
+  if (!req.body) {
+    try {
+      return { ok: true, data: await req.json() };
+    } catch {
+      return { ok: false, status: 400, error: "Invalid JSON body." };
+    }
+  }
+  const reader = req.body.getReader();
+  const chunks = [];
+  let received = 0;
+  for (; ; ) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.byteLength;
+    if (received > maxBytes) {
+      await reader.cancel().catch(() => {
+      });
+      return { ok: false, status: 413, error: "Request too large." };
+    }
+    chunks.push(value);
+  }
+  const combined = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { ok: true, data: JSON.parse(new TextDecoder().decode(combined)) };
+  } catch {
+    return { ok: false, status: 400, error: "Invalid JSON body." };
+  }
+}
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -57,17 +92,45 @@ function json(body, status = 200) {
     }
   });
 }
+function badRequest(error) {
+  return json({ error: error.message.replace(/^.*?:\s*/, "") }, 400);
+}
+function serverError(context, error, clientMessage) {
+  console.error(`[${context}]`, error.message);
+  return json({ error: clientMessage }, 500);
+}
+var ALLOWED_ORIGINS = /* @__PURE__ */ new Set(["https://getequilibre.com"]);
+function corsHeadersFor(req) {
+  const origin = req.headers.get("origin");
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Authorization, Content-Type",
+    vary: "Origin"
+  };
+}
+function corsPreflight(req) {
+  return new Response(null, { status: 204, headers: corsHeadersFor(req) });
+}
+function withCors(handler) {
+  return async (req) => {
+    const res = await handler(req);
+    const extra = corsHeadersFor(req);
+    if (Object.keys(extra).length === 0) return res;
+    const headers = new Headers(res.headers);
+    for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+    return new Response(res.body, { status: res.status, headers });
+  };
+}
 
 // backend/routes/location.ts
-async function POST(req) {
+async function handlePOST(req) {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
-  let p;
-  try {
-    p = await req.json();
-  } catch {
-    return json({ error: "Invalid JSON body." }, 400);
-  }
+  const pResult = await readJsonWithLimit(req, 1024);
+  if (!pResult.ok) return json({ error: pResult.error }, pResult.status);
+  const p = pResult.data;
   if (typeof p.lat !== "number" || typeof p.lng !== "number") {
     return json({ error: "lat and lng are required numbers." }, 400);
   }
@@ -79,24 +142,30 @@ async function POST(req) {
     p_lng: p.lng,
     p_accuracy: p.accuracy ?? null
   });
-  if (error) return json({ error: error.message.replace(/^.*?:\s*/, "") }, 400);
+  if (error) return badRequest(error);
   return json({ ok: true }, 201);
 }
-async function GET(req) {
+async function handleGET(req) {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
   const url = new URL(req.url);
   const childId = url.searchParams.get("childId");
   if (!childId) return json({ error: "childId query param required." }, 400);
   const { data, error } = await authed.db.from("child_locations").select("lat, lng, accuracy_m, captured_at").eq("user_id", childId).order("captured_at", { ascending: false }).limit(1);
-  if (error) return json({ error: error.message }, 500);
+  if (error) {
+    return serverError("location GET", error, "Could not load location right now.");
+  }
   if (!data || data.length === 0) {
     return json({ shared: false, message: "No location shared, or sharing is off." });
   }
   return json({ shared: true, location: data[0] });
 }
+var POST = withCors(handlePOST);
+var GET = withCors(handleGET);
+var OPTIONS = corsPreflight;
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   GET,
+  OPTIONS,
   POST
 });

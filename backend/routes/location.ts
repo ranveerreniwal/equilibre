@@ -12,18 +12,19 @@
 //                                           (RLS returns nothing unless shared)
 // ============================================================================
 
-import { getAuthed, json } from '../lib/authed';
+import { getAuthed, json, readJsonWithLimit, badRequest, serverError, withCors, corsPreflight } from '../lib/authed';
 
-export async function POST(req: Request): Promise<Response> {
+async function handlePOST(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
-  let p: { lat?: number; lng?: number; accuracy?: number };
-  try {
-    p = await req.json();
-  } catch {
-    return json({ error: 'Invalid JSON body.' }, 400);
-  }
+  // H-07 (security audit): no size cap meant an oversized body got fully
+  // parsed before record_location()'s own rate limiting ever ran — the
+  // payload is always tiny (lat/lng/accuracy), so a generous cap is a pure
+  // DoS guard, not a real functional constraint.
+  const pResult = await readJsonWithLimit<{ lat?: number; lng?: number; accuracy?: number }>(req, 1024);
+  if (!pResult.ok) return json({ error: pResult.error }, pResult.status);
+  const p = pResult.data;
   if (typeof p.lat !== 'number' || typeof p.lng !== 'number') {
     return json({ error: 'lat and lng are required numbers.' }, 400);
   }
@@ -39,12 +40,12 @@ export async function POST(req: Request): Promise<Response> {
     p_lng: p.lng,
     p_accuracy: p.accuracy ?? null,
   });
-  if (error) return json({ error: error.message.replace(/^.*?:\s*/, '') }, 400);
+  if (error) return badRequest(error);
 
   return json({ ok: true }, 201);
 }
 
-export async function GET(req: Request): Promise<Response> {
+async function handleGET(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
@@ -62,9 +63,17 @@ export async function GET(req: Request): Promise<Response> {
     .order('captured_at', { ascending: false })
     .limit(1);
 
-  if (error) return json({ error: error.message }, 500);
+  // M-01 (security audit): don't leak raw Postgres error detail to clients.
+  if (error) {
+    return serverError('location GET', error, 'Could not load location right now.');
+  }
   if (!data || data.length === 0) {
     return json({ shared: false, message: 'No location shared, or sharing is off.' });
   }
   return json({ shared: true, location: data[0] });
 }
+
+// M-03 (security audit): see backend/lib/authed.ts's withCors/corsPreflight.
+export const POST = withCors(handlePOST);
+export const GET = withCors(handleGET);
+export const OPTIONS = corsPreflight;

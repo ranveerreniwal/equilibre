@@ -11,5 +11,15 @@ module.exports = function (api) {
   return {
     presets: ['babel-preset-expo'],
     plugins: ['react-native-reanimated/plugin'],
+    // L-02 (security audit): console.* calls were shipping into production
+    // builds (native release builds and the Vercel web export) as-is,
+    // visible to anyone with device-log or browser-console access. Scoped
+    // to the `production` env only — `npx expo start`/dev builds keep every
+    // console.* call for normal debugging.
+    env: {
+      production: {
+        plugins: ['transform-remove-console'],
+      },
+    },
   };
 };

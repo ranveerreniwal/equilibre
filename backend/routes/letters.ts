@@ -25,7 +25,7 @@
 // regardless, so a forged path just resolves to nothing either way.
 // ============================================================================
 
-import { getAuthed, json, readJsonWithLimit } from '../lib/authed';
+import { getAuthed, json, readJsonWithLimit, badRequest, serverError, withCors, corsPreflight } from '../lib/authed';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Reject absurdly large request bodies before JSON.parse ever runs — a
@@ -35,7 +35,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // received (M7), not the client-supplied Content-Length header.
 const MAX_REQUEST_BYTES = 64 * 1024; // 64KB — room for 5000 chars + 5 photo paths + JSON overhead
 
-export async function POST(req: Request): Promise<Response> {
+async function handlePOST(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
@@ -51,11 +51,11 @@ export async function POST(req: Request): Promise<Response> {
     .rpc('seal_letter', { p_body: payload.body ?? '', p_photo_paths: photoPaths, p_id: payload.id ?? null })
     .single<{ id: string; unlock_at: string }>();
 
-  if (error) return json({ error: error.message.replace(/^.*?:\s*/, '') }, 400);
+  if (error) return badRequest(error);
   return json({ ok: true, unlock_at: data!.unlock_at }, 201);
 }
 
-export async function GET(req: Request): Promise<Response> {
+async function handleGET(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
@@ -65,6 +65,16 @@ export async function GET(req: Request): Promise<Response> {
   // or anywhere else. body comes back already null for anything still sealed.
   const { data, error } = await authed.db.rpc('my_letters');
 
-  if (error) return json({ error: error.message }, 500);
+  // M-01 (security audit): raw Postgres error messages can reveal table/
+  // column/constraint/function names — logged server-side for diagnosis,
+  // never sent to the client verbatim for an unexpected 500.
+  if (error) {
+    return serverError('letters GET', error, 'Could not load your letters. Try again in a moment.');
+  }
   return json({ letters: data ?? [] });
 }
+
+// M-03 (security audit): see backend/lib/authed.ts's withCors/corsPreflight.
+export const POST = withCors(handlePOST);
+export const GET = withCors(handleGET);
+export const OPTIONS = corsPreflight;

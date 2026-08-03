@@ -1,19 +1,22 @@
 // ============================================================================
-// lib/moderation.ts — on-device community content screening.
+// lib/moderation.ts — community content screening.
 // ----------------------------------------------------------------------------
-// Runs entirely on the client before a post/reply is submitted (no text ever
-// leaves the device for this check). Four categories, checked in order of
-// severity. A self-harm match never just blocks — it also routes the user to
-// Support, matching ORIGINAL.html's specific "redirect, don't just block"
-// behavior for that category.
+// Text pattern matching (moderateText) runs entirely on the client before a
+// post/reply is submitted — no text ever leaves the device for this check.
+// Four categories, checked in order of severity. A self-harm match never
+// just blocks — it also routes the user to Support, matching ORIGINAL.html's
+// specific "redirect, don't just block" behavior for that category.
 //
 // Escalating timeouts (warn -> 1min -> 5min -> 30min -> 24hr) are tracked
-// per-device in AsyncStorage, separate from the server-side, admin-set
-// permanent community_banned flag (lib/actions.ts) — this is a fast local
-// speed bump, not the account-level enforcement.
+// server-side (migration 0059's user_moderation_strikes + RPCs) — separate
+// from the server-side, admin-set permanent community_banned flag
+// (lib/actions.ts). M-07 (security audit): this used to live in per-device
+// AsyncStorage, so clearing local data, reinstalling, or logging in on
+// another device fully reset an active timeout; a real strike record now
+// survives all three.
 // ============================================================================
 
-import { getJSON, setJSON } from './localStore';
+import { supabase } from './supabase';
 
 export type ModCategory = 'selfharm' | 'harassment' | 'sexual' | 'profanity';
 
@@ -40,14 +43,21 @@ export function moderateText(text: string): { blocked: boolean; category: ModCat
   return { blocked: false, category: null };
 }
 
-// ---- escalating local timeout ---------------------------------------------
-const STORAGE_KEY = 'eq_mod_strikes_v1';
-const ESCALATION_MS = [0, 0, 60_000, 5 * 60_000, 30 * 60_000, 24 * 3600_000]; // index = strike count
-
+// ---- escalating server-tracked timeout ------------------------------------
 interface ModState { strikes: number; blockedUntil: number | null }
+const EMPTY_STATE: ModState = { strikes: 0, blockedUntil: null };
+
+function rowToState(row: { strikes: number; blocked_until: string | null } | null | undefined): ModState {
+  if (!row) return EMPTY_STATE;
+  return { strikes: row.strikes, blockedUntil: row.blocked_until ? new Date(row.blocked_until).getTime() : null };
+}
 
 export async function getModState(): Promise<ModState> {
-  return getJSON<ModState>(STORAGE_KEY, { strikes: 0, blockedUntil: null });
+  const { data, error } = await supabase
+    .rpc('get_moderation_state')
+    .maybeSingle<{ strikes: number; blocked_until: string | null }>();
+  if (error || !data) return EMPTY_STATE;
+  return rowToState(data);
 }
 
 export function modBlockedRemainingMs(state: ModState): number {
@@ -62,20 +72,15 @@ export function modFormatDuration(ms: number): string {
   return `${hrs} hr`;
 }
 
-// Records a strike and returns the new state (with blockedUntil set per the
-// escalation ladder). A self-harm strike doesn't escalate the timeout the
-// same way — it's about getting the person to Support, not punishing them.
+// Records a strike server-side and returns the new state (with blockedUntil
+// set per the escalation ladder computed in record_moderation_strike()). A
+// self-harm strike doesn't escalate the timeout the same way — it's about
+// getting the person to Support, not punishing them — same special case the
+// RPC itself applies.
 export async function recordStrike(category: ModCategory): Promise<ModState> {
-  const prev = await getModState();
-  if (category === 'selfharm') {
-    const next = { strikes: prev.strikes, blockedUntil: prev.blockedUntil };
-    await setJSON(STORAGE_KEY, next);
-    return next;
-  }
-  const strikes = prev.strikes + 1;
-  const delay = ESCALATION_MS[Math.min(strikes, ESCALATION_MS.length - 1)];
-  const blockedUntil = delay > 0 ? Date.now() + delay : null;
-  const next = { strikes, blockedUntil };
-  await setJSON(STORAGE_KEY, next);
-  return next;
+  const { data, error } = await supabase
+    .rpc('record_moderation_strike', { p_category: category })
+    .maybeSingle<{ strikes: number; blocked_until: string | null }>();
+  if (error || !data) return EMPTY_STATE;
+  return rowToState(data);
 }

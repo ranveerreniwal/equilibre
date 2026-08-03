@@ -32,8 +32,16 @@ const ExpoSecureStoreAdapter = {
 
 // These come from app config / .env — NEVER hard-code the service key here.
 // Only the anon (public) key belongs in the client.
-const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL!;
-const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
+// L-04 (security audit): a bare `!` non-null assertion meant a missing env
+// var crashed at the first supabase.* call with a cryptic "Cannot read
+// property of undefined" rather than a clear message pointing at the actual
+// problem — backend/lib/authed.ts already had proper null checks, this just
+// brings the client in line with that.
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  throw new Error('Missing Supabase configuration. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY.');
+}
 
 // Labels network-layer failures (offline, DNS, connection refused — the
 // request never even reached a server) with which endpoint they hit, before
@@ -62,6 +70,13 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     autoRefreshToken: true,   // silent background refresh
     persistSession: true,     // survive app reloads
     detectSessionInUrl: false,
+    // M-05/L-12 (security audit): pins password-reset (and any other auth
+    // redirect) to the PKCE code-exchange flow everywhere, instead of
+    // leaving it unset and letting the implicit `#access_token=...` flow
+    // occur depending on dashboard config. A token sitting in a URL
+    // fragment is what a same-scheme deep-link-hijacking app could capture;
+    // a one-time `?code=` that's already been exchanged is not.
+    flowType: 'pkce',
   },
   global: {
     fetch: labeledFetch,

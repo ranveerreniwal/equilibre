@@ -20,7 +20,8 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // backend/routes/journal-prompt.ts
 var journal_prompt_exports = {};
 __export(journal_prompt_exports, {
-  GET: () => GET
+  GET: () => GET,
+  OPTIONS: () => OPTIONS
 });
 module.exports = __toCommonJS(journal_prompt_exports);
 
@@ -59,6 +60,34 @@ function json(body, status = 200) {
       "strict-transport-security": "max-age=63072000; includeSubDomains"
     }
   });
+}
+function serverError(context, error, clientMessage) {
+  console.error(`[${context}]`, error.message);
+  return json({ error: clientMessage }, 500);
+}
+var ALLOWED_ORIGINS = /* @__PURE__ */ new Set(["https://getequilibre.com"]);
+function corsHeadersFor(req) {
+  const origin = req.headers.get("origin");
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
+  return {
+    "access-control-allow-origin": origin,
+    "access-control-allow-methods": "GET, POST, OPTIONS",
+    "access-control-allow-headers": "Authorization, Content-Type",
+    vary: "Origin"
+  };
+}
+function corsPreflight(req) {
+  return new Response(null, { status: 204, headers: corsHeadersFor(req) });
+}
+function withCors(handler) {
+  return async (req) => {
+    const res = await handler(req);
+    const extra = corsHeadersFor(req);
+    if (Object.keys(extra).length === 0) return res;
+    const headers = new Headers(res.headers);
+    for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+    return new Response(res.body, { status: res.status, headers });
+  };
 }
 
 // backend/lib/ai.ts
@@ -129,7 +158,7 @@ function fallbackPrompt() {
   const i = (/* @__PURE__ */ new Date()).getDate() % FALLBACK_PROMPTS.length;
   return FALLBACK_PROMPTS[i];
 }
-async function GET(req) {
+async function handleGET(req) {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
   if (!await hasAiConsent(authed)) {
@@ -137,7 +166,9 @@ async function GET(req) {
   }
   const since = new Date(Date.now() - 36 * 3600 * 1e3).toISOString();
   const { data: entries, error } = await authed.db.from("journal_entries").select("body, created_at").gte("created_at", since).order("created_at", { ascending: false }).limit(1);
-  if (error) return json({ error: error.message }, 500);
+  if (error) {
+    return serverError("journal-prompt", error, "Could not load your journal prompt right now.");
+  }
   const last = entries?.[0]?.body?.trim();
   if (!last) {
     return json({ prompt: fallbackPrompt(), source: "library" });
@@ -164,7 +195,10 @@ Write ONE short, warm, non-judgmental follow-up question (max 20 words) that gen
   }
   return json({ prompt: ai.text, source: "ai" });
 }
+var GET = withCors(handleGET);
+var OPTIONS = corsPreflight;
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
-  GET
+  GET,
+  OPTIONS
 });

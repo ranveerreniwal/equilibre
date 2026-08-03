@@ -116,7 +116,10 @@ export default function ScreenTimeScreen() {
       return;
     }
     try {
-      await Location.getCurrentPositionAsync({});
+      // L-09 (security audit): this just proves "you went outside" for a
+      // mission — it never needs street-level precision, unlike the tobacco
+      // trigger-spot map picker, so it doesn't ask for the device's best fix.
+      await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
       setGpsStatus('Location captured — nice work on the mission.');
       doMission();
     } catch {

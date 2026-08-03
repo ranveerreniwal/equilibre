@@ -14,7 +14,7 @@
 // triggers.
 // ============================================================================
 
-import { getAuthed, hasAiConsent, json, readJsonWithLimit } from '../lib/authed';
+import { getAuthed, hasAiConsent, json, readJsonWithLimit, withCors, corsPreflight } from '../lib/authed';
 import { callAI } from '../lib/ai';
 import { templateQuestionsFor, isValidQuestionSet, VerificationQuestion } from '../lib/verificationTemplates';
 
@@ -25,7 +25,7 @@ import { templateQuestionsFor, isValidQuestionSet, VerificationQuestion } from '
 // header, which a caller could understate while streaming more anyway.
 const MAX_REQUEST_BYTES = 16 * 1024; // 16KB
 
-export async function POST(req: Request): Promise<Response> {
+async function handlePOST(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
@@ -103,3 +103,7 @@ export async function POST(req: Request): Promise<Response> {
 
   return json({ questions: questions as VerificationQuestion[], source: 'ai' });
 }
+
+// M-03 (security audit): see backend/lib/authed.ts's withCors/corsPreflight.
+export const POST = withCors(handlePOST);
+export const OPTIONS = corsPreflight;
