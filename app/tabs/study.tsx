@@ -24,6 +24,7 @@ import { useLocalState, todayKey } from '../../lib/localStore';
 import { useProfile } from '../../lib/useProfile';
 import { STUDY_KEY, DEFAULT_STUDY, StudyGoal, Flashcard } from '../../lib/trackers';
 import { awardStudyXp, saveGoalReflection, XP } from '../../lib/actions';
+import { orderBySchedule, nextReview, isCardDue } from '../../lib/spacedRepetition';
 import { PetHandle } from '../../lib/petSystem/motion';
 import { SPECIES_INFO, PET_REGISTRY } from '../../lib/petSystem/registry';
 import { UserPet, listMyPets } from '../../lib/petSystem/petStore';
@@ -367,22 +368,35 @@ export default function Study() {
     );
   }
 
-  // ---- study method 2: active-recall flashcards ----
+  // ---- study method 2: active-recall flashcards, now with spaced repetition ----
+  // (lib/spacedRepetition.ts — research review, Aug 2026). Cards are shown
+  // due-first (soonest-due, then not-yet-due) rather than a flat cycle, so
+  // "Got it" pushes a card further out and "Still learning" brings it right
+  // back — the deck always has something to review even when nothing is
+  // strictly due yet.
   const [cardIdx, setCardIdx] = useState(0);
   const [cardFlipped, setCardFlipped] = useState(false);
-  const safeCardIdx = study.flashcards.length ? Math.min(cardIdx, study.flashcards.length - 1) : 0;
-  const currentCard: Flashcard | undefined = study.flashcards[safeCardIdx];
+  const orderedDeck = orderBySchedule(study.flashcards);
+  const safeCardIdx = orderedDeck.length ? Math.min(cardIdx, orderedDeck.length - 1) : 0;
+  const currentCard: Flashcard | undefined = orderedDeck[safeCardIdx];
+  const currentCardDue = currentCard ? isCardDue(currentCard) : false;
 
   function stepCard(dir: 1 | -1) {
     setCardFlipped(false);
     setCardIdx((i) => {
-      const n = study.flashcards.length;
+      const n = orderedDeck.length;
       if (n === 0) return 0;
       return (i + dir + n) % n;
     });
   }
   function markCard(known: boolean) {
-    if (known) setStudy((prev) => ({ ...prev, flashcardsKnownCount: prev.flashcardsKnownCount + 1 }));
+    if (!currentCard) return;
+    const { box, dueAt } = nextReview(currentCard, known);
+    setStudy((prev) => ({
+      ...prev,
+      flashcards: prev.flashcards.map((c) => (c.id === currentCard.id ? { ...c, box, dueAt } : c)),
+      flashcardsKnownCount: known ? prev.flashcardsKnownCount + 1 : prev.flashcardsKnownCount,
+    }));
     stepCard(1);
   }
   function addFlashcard() {
@@ -390,7 +404,7 @@ export default function Study() {
       if (!front?.trim()) return;
       prompt('Add a flashcard', 'Back — the answer', (back) => {
         if (!back?.trim()) return;
-        const card: Flashcard = { id: `fc-${Date.now()}`, front: front.trim(), back: back.trim() };
+        const card: Flashcard = { id: `fc-${Date.now()}`, front: front.trim(), back: back.trim(), box: 1, dueAt: 0 };
         setStudy((prev) => ({ ...prev, flashcards: [...prev.flashcards, card] }));
       });
     });
@@ -603,11 +617,13 @@ export default function Study() {
                 backgroundColor: palette.surfaceAlt, borderRadius: 16, marginVertical: 10, padding: 16,
               }}
             >
-              <Mini>{cardFlipped ? 'Answer' : 'Question'} · {safeCardIdx + 1}/{study.flashcards.length}</Mini>
+              <Mini>{cardFlipped ? 'Answer' : 'Question'} · {safeCardIdx + 1}/{orderedDeck.length}</Mini>
               <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 19, color: palette.text, textAlign: 'center', marginTop: 8 }}>
                 {cardFlipped ? currentCard.back : currentCard.front}
               </Text>
-              <Mini style={{ marginTop: 10 }}>Tap to flip</Mini>
+              <Mini style={{ marginTop: 10 }}>
+                {currentCardDue ? 'Due now' : `Box ${currentCard.box ?? 1} · reviewed early`} · Tap to flip
+              </Mini>
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="‹" variant="ghost" size="sm" onPress={() => stepCard(-1)} style={{ width: 44 }} />

@@ -65,7 +65,13 @@ export const STUDY_KEY = 'eq_study_v1';
 // verification questions (lib/useTaskVerification.tsx), false/undefined when
 // "Skip these questions" was used instead — feeds the studystar badge.
 export interface StudyGoal { id: string; text: string; done: boolean; dueDate?: string; xpAwarded?: boolean; verified?: boolean; }
-export interface Flashcard { id: string; front: string; back: string; }
+// box/dueAt (research review, Aug 2026: spaced repetition is one of the
+// most well-evidenced study techniques and this deck previously had none —
+// just active recall cycled in a flat loop). Both optional so an existing
+// install's cards (created before this) default to "due now" via `?? 1`/
+// `?? 0` at the read site — see app/tabs/study.tsx — rather than needing a
+// migration.
+export interface Flashcard { id: string; front: string; back: string; box?: number; dueAt?: number; }
 export interface StudyState {
   goals: StudyGoal[];
   // Keyed by 'YYYY-MM-DD' (todayKey()), same pattern as ScreenState.logs —

@@ -18,6 +18,7 @@ import { useLocalState, todayKey } from '../lib/localStore';
 import { ALCOHOL_KEY, DEFAULT_ALCOHOL, TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
 import { currentTimeBand } from '../lib/timeOfDay';
 import { pickRelevantWin } from '../lib/pastWins';
+import { useCravingSupport, CravingSupportCard } from '../lib/CravingSupport';
 import { shouldOfferProactiveSupport } from '../lib/triggerAwareSupport';
 import { toneText } from '../lib/tone';
 import { Liver } from '../lib/recovery/Liver';
@@ -52,12 +53,19 @@ export default function AlcoholScreen() {
   // Gentle, proactive — only surfaces when today's real weekday has a
   // genuine, well-sampled history of being harder, and only in the
   // afternoon/evening window that history actually points to.
-  const proactiveSupport = shouldOfferProactiveSupport(alcohol.weekLog);
+  const proactiveSupport = shouldOfferProactiveSupport(alcohol.weekLog, 'drink');
   // No quitDate field for alcohol (unlike tobacco) — this is a real count of
   // consecutive logged free days, not a fabricated one. See
   // lib/recovery/alcoholTimeline.ts's currentAlcoholFreeStreak.
   const alcoholFreeStreak = currentAlcoholFreeStreak(alcohol.weekLog);
   const { reached: reachedAlcoholMilestone, next: nextAlcoholMilestone } = currentAlcoholMilestones(alcoholFreeStreak);
+
+  // ---- Beat the craving: 5-minute supportive countdown (lib/CravingSupport.tsx) ----
+  // Ported from Tobacco (research review, Aug 2026) — urge surfing isn't
+  // substance-specific, and this screen previously only had a static
+  // "stay strong" toast under Coping tools, no actual timed exercise.
+  const { open: cravingOpen, seconds: cravingSeconds, win: cravingWin, openCraving, close: closeCraving } =
+    useCravingSupport('alcohol', () => show('Craving passed — well done', 'success'));
 
   function formatMilestoneEta(targetDays: number, currentDays: number): string {
     const remaining = targetDays - currentDays;
@@ -171,10 +179,16 @@ export default function AlcoholScreen() {
         </Mini>
       </Card>
 
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
         <Button title="Drink-free today" icon="check" size="sm" onPress={() => markToday('free')} style={{ flex: 1 }} />
         <Button title="Log a drink" variant="ghost" size="sm" onPress={confirmLogDrink} style={{ flex: 1 }} />
       </View>
+
+      {!cravingOpen ? (
+        <Button title="Beat the craving (5-min)" icon="flame" onPress={openCraving} />
+      ) : (
+        <CravingSupportCard seconds={cravingSeconds} win={cravingWin} tone={toneState.tone} onDone={closeCraving} />
+      )}
 
       <SectionLabel>Your recovery</SectionLabel>
       <Card style={{ alignItems: 'center' }}>

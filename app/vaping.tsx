@@ -26,6 +26,8 @@ import { useLocalState, todayKey } from '../lib/localStore';
 import { VAPE_KEY, DEFAULT_VAPE, TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
 import { currentTimeBand } from '../lib/timeOfDay';
 import { pickRelevantWin } from '../lib/pastWins';
+import { useCravingSupport, CravingSupportCard } from '../lib/CravingSupport';
+import { shouldOfferProactiveSupport } from '../lib/triggerAwareSupport';
 import { toneText } from '../lib/tone';
 import { Lungs } from '../lib/recovery/Lungs';
 import { VAPING_MILESTONES, currentVapingMilestones } from '../lib/recovery/vapingTimeline';
@@ -78,6 +80,19 @@ export default function VapingScreen() {
   const puffsAvoided = freeDaysCount * vape.puffsPerPod;
   const vapeFreeStreak = currentVapeFreeStreak(vape.weekLog);
   const { reached: reachedMilestone, next: nextMilestone } = currentVapingMilestones(vapeFreeStreak);
+  // Gentle, proactive — mirrors app/alcohol.tsx's usage exactly (research
+  // review, Aug 2026): only surfaces when today's real weekday has a
+  // genuine, well-sampled history of being harder, and only in the
+  // afternoon/evening window that history actually points to.
+  const proactiveSupport = shouldOfferProactiveSupport(vape.weekLog, 'vape');
+
+  // ---- Beat the craving: 5-minute supportive countdown (lib/CravingSupport.tsx) ----
+  // Ported from Tobacco (research review, Aug 2026) — same rationale as
+  // Alcohol's copy of this: urge surfing isn't substance-specific, and this
+  // screen previously only had a static "stay strong" toast under Coping
+  // tools, no actual timed exercise.
+  const { open: cravingOpen, seconds: cravingSeconds, win: cravingWin, openCraving, close: closeCraving } =
+    useCravingSupport('vaping', () => show('Craving passed — well done', 'success'));
 
   function formatMilestoneEta(targetDays: number, currentDays: number): string {
     const remaining = targetDays - currentDays;
@@ -144,6 +159,14 @@ export default function VapingScreen() {
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Vaping</Text>
       </View>
 
+      {proactiveSupport && (
+        <Card variant="tint" style={{ borderColor: palette.accent, marginBottom: 14 }}>
+          <Text style={{ color: palette.text, fontSize: 13.5, lineHeight: 19 }}>
+            {proactiveSupport.label} evenings have been harder before — your coping tools are right here if you want them.
+          </Text>
+        </Card>
+      )}
+
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
         <StatBox label="Saved" value={`₹${moneySaved.toLocaleString()}`} />
         <StatBox label="Puffs avoided" value={puffsAvoided.toLocaleString()} />
@@ -183,10 +206,16 @@ export default function VapingScreen() {
         </Mini>
       </Card>
 
-      <View style={{ flexDirection: 'row', gap: 10 }}>
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
         <Button title="Vape-free today" icon="check" size="sm" onPress={() => markToday('free')} style={{ flex: 1 }} />
         <Button title="Log a vape" variant="ghost" size="sm" onPress={confirmLogVape} style={{ flex: 1 }} />
       </View>
+
+      {!cravingOpen ? (
+        <Button title="Beat the craving (5-min)" icon="flame" onPress={openCraving} />
+      ) : (
+        <CravingSupportCard seconds={cravingSeconds} win={cravingWin} tone={toneState.tone} onDone={closeCraving} />
+      )}
 
       <SectionLabel>Your recovery</SectionLabel>
       <Card style={{ alignItems: 'center' }}>

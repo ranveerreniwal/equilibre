@@ -18,7 +18,8 @@ import { useLocalState, getJSON, daysBetween } from '../lib/localStore';
 import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation, TOBACCO_LOCATION_LIMIT, TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
 import { toneText } from '../lib/tone';
 import { moderateText } from '../lib/moderation';
-import { pickRelevantWin, PastWin } from '../lib/pastWins';
+import { pickRelevantWin } from '../lib/pastWins';
+import { useCravingSupport, CravingSupportCard } from '../lib/CravingSupport';
 import { tobaccoPersonalBestMessage } from '../lib/personalMilestones';
 import { Lungs } from '../lib/recovery/Lungs';
 import { TOBACCO_MILESTONES, currentTobaccoMilestones } from '../lib/recovery/tobaccoTimeline';
@@ -183,35 +184,9 @@ export default function TobaccoScreen() {
     }, 'plain-text', String(tobacco.costPerDay), 'number-pad');
   }
 
-  // ---- Beat the craving: 5-minute supportive countdown ----
-  const [cravingOpen, setCravingOpen] = useState(false);
-  const [cravingSeconds, setCravingSeconds] = useState(300);
-  const cravingTick = useRef<ReturnType<typeof setInterval> | null>(null);
-  // A real logged win instead of a generic line, when the user has one —
-  // cold start (no wins yet) just shows the existing generic copy, never a
-  // fabricated one.
-  const [cravingWin, setCravingWin] = useState<PastWin | null>(null);
-  function openCraving() {
-    setCravingSeconds(300);
-    setCravingOpen(true);
-    pickRelevantWin('tobacco').then(setCravingWin);
-  }
-  useEffect(() => {
-    if (cravingOpen) {
-      cravingTick.current = setInterval(() => {
-        setCravingSeconds((s) => {
-          if (s <= 1) {
-            if (cravingTick.current) clearInterval(cravingTick.current);
-            setCravingOpen(false);
-            show('Craving passed — well done', 'success');
-            return 300;
-          }
-          return s - 1;
-        });
-      }, 1000);
-    }
-    return () => { if (cravingTick.current) clearInterval(cravingTick.current); };
-  }, [cravingOpen]);
+  // ---- Beat the craving: 5-minute supportive countdown (lib/CravingSupport.tsx) ----
+  const { open: cravingOpen, seconds: cravingSeconds, win: cravingWin, openCraving, close: closeCraving } =
+    useCravingSupport('tobacco', () => show('Craving passed — well done', 'success'));
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg }}>
@@ -259,24 +234,7 @@ export default function TobaccoScreen() {
       {!cravingOpen ? (
         <Button title="Beat the craving (5-min)" icon="flame" onPress={openCraving} />
       ) : (
-        <Card variant="tint" style={{ alignItems: 'center' }}>
-          <Mini>Craving support</Mini>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 40, color: palette.accent, marginVertical: 6 }}>
-            {String(Math.floor(cravingSeconds / 60)).padStart(2, '0')}:{String(cravingSeconds % 60).padStart(2, '0')}
-          </Text>
-          <Text style={{ fontSize: 13, color: palette.text, textAlign: 'center', lineHeight: 19 }}>
-            {toneText(toneState.tone, {
-              gentle: "Cravings peak and pass, usually within a few minutes. Breathe slowly. Drink some water. You don't have to act on this feeling.",
-              direct: "This craving peaks in minutes, then drops. Breathe. Drink water. Ride it out — don't act on it.",
-            })}
-          </Text>
-          {cravingWin && (
-            <Text style={{ fontSize: 13, color: palette.accent, textAlign: 'center', lineHeight: 19, marginTop: 8, fontWeight: '600' }}>
-              You've done this before: "{cravingWin.text}"
-            </Text>
-          )}
-          <Button title="I'm through it" variant="ghost" size="sm" onPress={() => setCravingOpen(false)} style={{ marginTop: 10 }} />
-        </Card>
+        <CravingSupportCard seconds={cravingSeconds} win={cravingWin} tone={toneState.tone} onDone={closeCraving} />
       )}
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
