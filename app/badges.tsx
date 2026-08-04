@@ -1,8 +1,8 @@
 // ============================================================================
 // app/badges.tsx — achievements with focus-area filter + detail popup.
 // ----------------------------------------------------------------------------
-// Shows all badges (ORIGINAL.html's exact 22-badge set, plus one deliberate
-// day-1 addition — see lib/badges.ts's header), unlocked ones highlighted,
+// Shows all badges (ORIGINAL.html's exact 22-badge set, plus a small set of
+// deliberate additions — see lib/badges.ts's header), unlocked ones highlighted,
 // filterable by focus area. Tapping a badge opens a detail modal with exact
 // progress ("4 / 7 days") and a progress bar — matching showBadgeInfo().
 // ============================================================================
@@ -106,7 +106,7 @@ export default function Badges() {
           below (same milestone for everyone). Always visible, never earned
           or locked, since there's nothing to "unlock" about your own past. */}
       <Text variant="muted" style={{ marginBottom: 8 }}>Personal records</Text>
-      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 20 }}>
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>
         <Card style={{ flex: 1, alignItems: 'center' }}>
           <Text style={{ fontSize: 22 }}>🔥</Text>
           <Text style={{ fontWeight: '800', fontSize: 22, color: palette.text, marginTop: 4 }}>
@@ -120,6 +120,33 @@ export default function Badges() {
             {records ? records.bestMonthCheckins : '—'}
           </Text>
           <Mini style={{ textAlign: 'center', marginTop: 2 }}>Best month, check-ins</Mini>
+        </Card>
+      </View>
+      {/* Expanded, gamification-coherence review Aug 2026 — Personal Records
+          previously only covered the two above; these three read the same
+          server-side ledgers everything else already writes to (XP, Petals,
+          community posts), so no new tracking exists just for this row. */}
+      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 20 }}>
+        <Card style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ fontSize: 22 }}>🌸</Text>
+          <Text style={{ fontWeight: '800', fontSize: 22, color: palette.text, marginTop: 4 }}>
+            {records ? records.bestWeekPetals : '—'}
+          </Text>
+          <Mini style={{ textAlign: 'center', marginTop: 2 }}>Best week, Petals</Mini>
+        </Card>
+        <Card style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ fontSize: 22 }}>✦</Text>
+          <Text style={{ fontWeight: '800', fontSize: 22, color: palette.text, marginTop: 4 }}>
+            {records ? records.bestDayXp : '—'}
+          </Text>
+          <Mini style={{ textAlign: 'center', marginTop: 2 }}>Best day, XP</Mini>
+        </Card>
+        <Card style={{ flex: 1, alignItems: 'center' }}>
+          <Text style={{ fontSize: 22 }}>💬</Text>
+          <Text style={{ fontWeight: '800', fontSize: 22, color: palette.text, marginTop: 4 }}>
+            {records ? records.longestPostingStreak : '—'}
+          </Text>
+          <Mini style={{ textAlign: 'center', marginTop: 2 }}>Longest posting streak</Mini>
         </Card>
       </View>
 

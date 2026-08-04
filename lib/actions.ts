@@ -617,15 +617,32 @@ export async function deletePendingChallenge(id: string): Promise<ActionResult> 
 }
 
 // Personal Records — the "your own best," non-fixed counterpart to the fixed
-// Awards badges above (migration 0047). Computed fresh from check-in history
-// on every call rather than a stored high-water mark, so it can't drift out
-// of sync with the real data.
-export interface PersonalRecords { longestStreakEver: number; bestMonthCheckins: number }
+// Awards badges above (migration 0047, expanded 0062). Computed fresh from
+// real ledger/content history on every call rather than a stored
+// high-water mark, so it can't drift out of sync with the real data.
+export interface PersonalRecords {
+  longestStreakEver: number;
+  bestMonthCheckins: number;
+  bestWeekPetals: number;
+  bestDayXp: number;
+  longestPostingStreak: number;
+}
 export async function getPersonalRecords(): Promise<PersonalRecords> {
   const { data, error } = await supabase.rpc('personal_records').maybeSingle();
-  const row = data as { longest_streak_ever: number; best_month_checkins: number } | null;
-  if (error || !row) return { longestStreakEver: 0, bestMonthCheckins: 0 };
-  return { longestStreakEver: row.longest_streak_ever ?? 0, bestMonthCheckins: row.best_month_checkins ?? 0 };
+  const row = data as {
+    longest_streak_ever: number; best_month_checkins: number;
+    best_week_petals: number; best_day_xp: number; longest_posting_streak: number;
+  } | null;
+  if (error || !row) {
+    return { longestStreakEver: 0, bestMonthCheckins: 0, bestWeekPetals: 0, bestDayXp: 0, longestPostingStreak: 0 };
+  }
+  return {
+    longestStreakEver: row.longest_streak_ever ?? 0,
+    bestMonthCheckins: row.best_month_checkins ?? 0,
+    bestWeekPetals: row.best_week_petals ?? 0,
+    bestDayXp: row.best_day_xp ?? 0,
+    longestPostingStreak: row.longest_posting_streak ?? 0,
+  };
 }
 
 // ----------------------------------------------------------------------------
@@ -637,12 +654,14 @@ export async function loadBadgeStats(): Promise<{
   journalEntries: number; posts: number; breathingSessions: number;
   valuesSet: boolean; lettersSealed: number; accessoriesOwned: number;
   monthCheckins: number; monthJournalEntries: number; monthWins: number; monthBreathingSessions: number;
+  legendaryPetsHatched: number; neonPets: number; tradesCompleted: number;
 }> {
   const id = await uid();
   const zero = {
     xp: 0, streak: 0, checkins: 0, wins: 0, journalEntries: 0, posts: 0,
     breathingSessions: 0, valuesSet: false, lettersSealed: 0, accessoriesOwned: 0,
     monthCheckins: 0, monthJournalEntries: 0, monthWins: 0, monthBreathingSessions: 0,
+    legendaryPetsHatched: 0, neonPets: 0, tradesCompleted: 0,
   };
   if (!id) return zero;
 
@@ -654,6 +673,7 @@ export async function loadBadgeStats(): Promise<{
   const [
     prof, checkins, wins, journal, posts, letters, values, inventory, ledger,
     monthCheckins, monthJournal, monthWins, monthLedger,
+    legendaryPets, neonPets, trades,
   ] = await Promise.all([
     supabase.from('profiles').select('xp, streak').eq('id', id).single(),
     supabase.from('checkins').select('id', { count: 'exact', head: true }),
@@ -674,6 +694,13 @@ export async function loadBadgeStats(): Promise<{
     supabase.from('journal_entries').select('id', { count: 'exact', head: true }).gte('created_at', monthStartIso),
     supabase.from('wins').select('id', { count: 'exact', head: true }).gte('created_at', monthStartIso),
     supabase.from('xp_ledger').select('id', { count: 'exact', head: true }).eq('reason', 'breathing').gte('created_at', monthStartIso),
+    // Gamification-coherence review, Aug 2026: badges previously knew
+    // nothing about the Pets system at all. user_pets/trade_offers RLS
+    // already scopes every one of these to the caller's own rows, same as
+    // every other count query above.
+    supabase.from('user_pets').select('id', { count: 'exact', head: true }).eq('rarity', 'legendary'),
+    supabase.from('user_pets').select('id', { count: 'exact', head: true }).gte('neon_level', 1),
+    supabase.from('trade_offers').select('id', { count: 'exact', head: true }).eq('status', 'accepted'),
   ]);
 
   const accessoriesOwned = (inventory.data ?? []).filter((r: any) => r.item_key.startsWith('pet_') && r.qty > 0).length;
@@ -693,5 +720,8 @@ export async function loadBadgeStats(): Promise<{
     monthJournalEntries: monthJournal.count ?? 0,
     monthWins: monthWins.count ?? 0,
     monthBreathingSessions: monthLedger.count ?? 0,
+    legendaryPetsHatched: legendaryPets.count ?? 0,
+    neonPets: neonPets.count ?? 0,
+    tradesCompleted: trades.count ?? 0,
   };
 }

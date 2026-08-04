@@ -8,12 +8,16 @@
 // user's onboarding selection the same way Home's tiles do; '' means
 // universal (always visible, not tied to one focus area).
 //
-// One deliberate exception below (`firstcheckin`, added post-beta-feedback,
-// explicitly approved to break from the verbatim-port rule above): every
-// other badge in this list is either area-specific or needs several
-// occurrences before it fires, so a brand-new user could go their entire
-// first day without unlocking anything regardless of which focus areas they
-// picked. This one guarantees every user gets a real unlock on day 1.
+// A small, deliberate set of exceptions below, each explicitly approved to
+// break from the verbatim-port rule above:
+// - `firstcheckin` (beta feedback, Aug 2026): every other badge is either
+//   area-specific or needs several occurrences before it fires, so a
+//   brand-new user could go their entire first day without unlocking
+//   anything. This guarantees every user gets a real unlock on day 1.
+// - `legendaryhatcher`/`neonmaker`/`trader` (gamification-coherence review,
+//   Aug 2026): the badge system previously had zero awareness of the Pets
+//   system — hatching a Legendary, combining to Neon, or completing a trade
+//   earned nothing here despite being real accomplishments.
 // ============================================================================
 
 import { levelForXp, cumulativeXpForLevel } from './xp';
@@ -59,6 +63,11 @@ export interface BadgeStats {
   monthJournalEntries: number;
   monthWins: number;
   monthBreathingSessions: number;
+  // Gamification-coherence review, Aug 2026 — badges previously had no
+  // Pets-system fields at all (see lib/actions.ts's loadBadgeStats).
+  legendaryPetsHatched: number;
+  neonPets: number;
+  tradesCompleted: number;
   nightOwlEarned: boolean;
   // Badge keys previously recorded server-side (migration 0024) — once a
   // badge's live condition has been true once, it stays earned even if the
@@ -107,6 +116,11 @@ export const BADGES: BadgeDef[] = [
   // the point, not a fidelity slip.
   { key: 'centurion', name: 'Level 5 reached', glyph: '💯', focus: '', how: `Reach Level 5 (${cumulativeXpForLevel(5).toLocaleString()} XP).`, target: cumulativeXpForLevel(5), progress: s => s.xp, earned: s => levelForXp(s.xp) >= 5 },
   { key: 'collector', name: 'Petal collector', glyph: '🌸', focus: '', how: 'Earn 2,000 Petals in total.', target: 2000, progress: s => s.petalsEarnedTotal, earned: s => s.petalsEarnedTotal >= 2000 },
+  // See header comment — gamification-coherence review, Aug 2026: badges
+  // previously had zero awareness of the Pets system.
+  { key: 'legendaryhatcher', name: 'Legendary hatcher', glyph: '✨', focus: '', how: 'Hatch a Legendary pet.', target: 1, progress: s => s.legendaryPetsHatched, earned: s => s.legendaryPetsHatched >= 1 },
+  { key: 'neonmaker', name: 'Neon maker', glyph: '🌈', focus: '', how: 'Combine four matching Full Grown pets into a Neon.', target: 1, progress: s => s.neonPets, earned: s => s.neonPets >= 1 },
+  { key: 'trader', name: 'Trader', glyph: '🔄', focus: '', how: 'Complete your first pet trade.', target: 1, progress: s => s.tradesCompleted, earned: s => s.tradesCompleted >= 1 },
 ];
 
 export function isNight(): boolean {
