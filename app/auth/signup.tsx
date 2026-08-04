@@ -27,6 +27,7 @@ import { Icon } from '../../lib/icons';
 import { Logo } from '../../lib/Logo';
 import { adultSignUp, minorEmailSignUp, minorCodeSignUp, isUnder18, meetsMinimumAge, MIN_SIGNUP_AGE } from '../../lib/auth';
 import { AuthBackdrop } from '../../lib/AuthBackdrop';
+import { track } from '../../lib/analytics';
 
 type AgeGroup = 'below18' | 'above18';
 
@@ -74,7 +75,10 @@ export default function SignUp() {
     if (ageGroup === 'above18') {
       const r = await adultSignUp(email.trim(), password, name.trim(), dataConsent);
       if (!r.ok) { setBusy(false); setError(r.error); }
-      else if (r.needsEmailConfirmation) { setBusy(false); setInfo('Almost there — check your email to confirm your account, then come back and sign in.'); }
+      else {
+        track('signup_completed');
+        if (r.needsEmailConfirmation) { setBusy(false); setInfo('Almost there — check your email to confirm your account, then come back and sign in.'); }
+      }
       return;
     }
 
@@ -92,11 +96,17 @@ export default function SignUp() {
     if (trimmedCode) {
       const r = await minorCodeSignUp(email.trim(), password, name.trim(), y, trimmedCode, dataConsent);
       if (!r.ok) { setBusy(false); setError(r.error); }
-      else if (r.needsEmailConfirmation) { setBusy(false); setInfo('Almost there — check your email to confirm your account, then sign in and add your guardian code from the Family screen.'); }
+      else {
+        track('signup_completed');
+        if (r.needsEmailConfirmation) { setBusy(false); setInfo('Almost there — check your email to confirm your account, then sign in and add your guardian code from the Family screen.'); }
+      }
     } else {
       const r = await minorEmailSignUp(email.trim(), password, name.trim(), y, dataConsent);
       if (!r.ok) { setBusy(false); setError(r.error); }
-      else if (r.needsEmailConfirmation) { setBusy(false); setInfo('Almost there — check your email to confirm your account, then come back and sign in.'); }
+      else {
+        track('signup_completed');
+        if (r.needsEmailConfirmation) { setBusy(false); setInfo('Almost there — check your email to confirm your account, then come back and sign in.'); }
+      }
     }
   }
 

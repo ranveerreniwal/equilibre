@@ -7,6 +7,7 @@
 
 import { supabase } from '../supabase';
 import { ActionResult } from '../actions';
+import { track } from '../analytics';
 import { SpeciesId } from './registry';
 import { RarityTier } from './rarity';
 
@@ -61,6 +62,7 @@ export async function listMyEggs(): Promise<ActionResult<UserEgg[]>> {
 export async function hatchEgg(eggId: string): Promise<ActionResult<UserPet>> {
   const { data, error } = await supabase.rpc('hatch_egg', { p_egg_id: eggId });
   if (error) return { ok: false, error: error.message };
+  track('egg_hatched');
   return { ok: true, data: data as UserPet };
 }
 

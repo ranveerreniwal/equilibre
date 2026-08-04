@@ -12,7 +12,7 @@
 // user's focus_areas is still null.
 // ============================================================================
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
@@ -31,6 +31,7 @@ import { MOODS, MOOD_SCORES } from './tabs/mind';
 import { CHALLENGE_POOL } from './tabs/index';
 import { currentTimeBand } from '../lib/timeOfDay';
 import { requestNotifPermission, setNotifsEnabled } from '../lib/notifications';
+import { track } from '../lib/analytics';
 import {
   ONBOARDING_CONTEXT_KEY, OnboardingMotivation, OnboardingPastHelp,
   TONE_KEY, Tone,
@@ -81,6 +82,8 @@ export default function Onboarding() {
   const [notifsJustEnabled, setNotifsJustEnabled] = useState(false);
   const STEP_COUNT = 8;
 
+  useEffect(() => { track('onboarding_step_viewed', { step }); }, [step]);
+
   function toggleArea(key: string) {
     setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
@@ -99,10 +102,12 @@ export default function Onboarding() {
     const granted = await requestNotifPermission();
     if (!granted) {
       show('Enable notifications for Équilibre in iOS Settings first', 'error');
+      track('notification_permission_result', { granted: false });
       return;
     }
     await setNotifsEnabled(true);
     setNotifsJustEnabled(true);
+    track('notification_permission_result', { granted: true });
   }
 
   // Beta feedback: a new user's first Pets-tab visit was a completely empty
@@ -112,7 +117,8 @@ export default function Onboarding() {
   // grant_starter_egg() (migration 0061) is idempotent server-side, so this
   // is safe to call even if finish() somehow ran twice.
   async function grantStarterEggBestEffort() {
-    await supabase.rpc('grant_starter_egg');
+    const { error } = await supabase.rpc('grant_starter_egg');
+    if (!error) track('starter_egg_granted');
   }
 
   // Beta feedback: "Today's challenges" started completely empty until a
@@ -148,6 +154,7 @@ export default function Onboarding() {
     await setJSON(TONE_KEY, { tone: toneFromMotivation(motivation) });
     try { await seedDayOneChallenges(); } catch { /* best-effort, see above */ }
     try { await grantStarterEggBestEffort(); } catch { /* best-effort, see above */ }
+    track('onboarding_completed', { focusAreas: selected as any });
     markOnboardingDone();
     router.replace('/tabs');
   }

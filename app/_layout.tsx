@@ -27,6 +27,7 @@ import { useFonts } from 'expo-font';
 import { ThemeProvider, useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
 import { scheduleInactivityNudge } from '../lib/notifications';
+import { identifyUser, resetAnalyticsIdentity } from '../lib/analytics';
 import { CrisisAccess } from '../lib/CrisisAccess';
 import { LevelUpOverlay } from '../lib/LevelUpOverlay';
 import { DoomscrollGuard } from '../lib/DoomscrollGuard';
@@ -88,7 +89,13 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         setSession(null);
         setChecking(false);
       });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((e, s) => {
+      setSession(s);
+      // Identified by Supabase's own opaque user id — see lib/analytics.ts's
+      // header for what this app does and doesn't ever send.
+      if (s?.user?.id) identifyUser(s.user.id);
+      else if (e === 'SIGNED_OUT') resetAnalyticsIdentity();
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 

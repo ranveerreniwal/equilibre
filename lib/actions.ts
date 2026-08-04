@@ -13,6 +13,7 @@
 import { supabase } from './supabase';
 import { ReflectionPayload } from '../backend/lib/verificationTemplates';
 import { recordXp } from './levelUpBus';
+import { track } from './analytics';
 
 export const XP = {
   checkin: 10,
@@ -130,6 +131,7 @@ export async function saveCheckin(
     if (error) return { ok: false, error: error.message };
     await awardXp(XP.checkin, 'checkin');
     await bumpStreak();
+    track('checkin_completed');
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
@@ -153,6 +155,8 @@ export async function logMood(score: number): Promise<ActionResult> {
     if (error) return { ok: false, error: error.message };
     await awardXp(XP.mood, 'mood');
     autoCompleteChallenges('mood');
+    // Score itself is never sent — see lib/analytics.ts's header.
+    track('mood_logged', { focusArea: 'mind' });
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
@@ -396,6 +400,7 @@ export async function createPost(body: string): Promise<ActionResult> {
       return { ok: false, error: error.message };
     }
     await awardXp(XP.community_post, 'community_post');
+    track('community_post_created');
     return { ok: true, data: undefined };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
@@ -601,6 +606,7 @@ export async function completeChallenge(
 ): Promise<ActionResult<number>> {
   const { data, error } = await supabase.rpc('complete_challenge', { p_challenge_id: id, p_reflection: reflection });
   if (error) return { ok: false, error: error.message };
+  track('challenge_completed');
   return { ok: true, data: data ?? 0 };
 }
 

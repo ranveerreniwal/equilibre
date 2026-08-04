@@ -47,7 +47,9 @@ _Last updated: [fill in date of actual review]_
 
 If a feature above isn't configured with an API key, you get a template-based result instead, generated entirely on our server with no third party involved — the app behaves identically either way, just without Claude in the loop.
 
-**What we do NOT currently collect.** We do not use third-party analytics or advertising trackers. We do not sell or share your data with advertisers. We do not currently have crash-reporting or analytics tooling integrated (this is a beta limitation, not a privacy feature — if we add it later, this document will be updated first).
+**Product analytics.** We use PostHog, self-hosted on infrastructure we control — not PostHog's own cloud service — to understand how people move through the app: for example, whether someone completes onboarding, logs their first check-in, or hatches their first egg. We only ever record named product milestones, optionally tagged with which focus area (tobacco, alcohol, vaping, mind, study, or screen time) an action relates to. We never send your journal text, mood scores, specific relapse or slip counts, community post content, or any dates or locations to this system. You're identified only by an internal account ID — never your email or display name. This data is never sold, shared with advertisers, or used for advertising, and it never leaves infrastructure we control.
+
+**What we do NOT collect.** We do not use any third-party analytics or advertising trackers — the analytics above run on our own infrastructure, not a third party's. We do not sell or share your data with advertisers. We do not currently have crash-reporting integrated.
 
 ## Notifications
 
