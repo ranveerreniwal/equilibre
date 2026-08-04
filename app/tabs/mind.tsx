@@ -27,14 +27,16 @@ import { MIND_KEY, DEFAULT_MIND, PREMIUM_KEY, DEFAULT_PREMIUM } from '../../lib/
 import { getInventory } from '../../lib/pet';
 import { pickRelevantWin } from '../../lib/pastWins';
 
-const MOODS: { icon: IconName; label: string }[] = [
+// Exported so app/onboarding.tsx's day-1 mood chip (Tier 2.x "payoff moment")
+// can reuse the exact same options instead of a second, driftable copy.
+export const MOODS: { icon: IconName; label: string }[] = [
   { icon: 'mood-low', label: 'low' },
   { icon: 'mood-meh', label: 'meh' },
   { icon: 'mood-good', label: 'good' },
   { icon: 'mood-great', label: 'great' },
   { icon: 'starface', label: 'amazing' },
 ];
-const MOOD_SCORES = [2, 4, 7, 9, 10];
+export const MOOD_SCORES = [2, 4, 7, 9, 10];
 const MOOD_CUSTOM_COLORS = ['#8B6A78', '#C98BA5', '#FF9EC1', '#FF5C93', '#E0407A']; // ORIGINAL.html .mood-custom
 
 // Exact ORIGINAL.html affirms/affirmsBonus (bonus unlocked by the Motivation

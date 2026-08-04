@@ -18,6 +18,11 @@ export function useFeedback() {
   const [msg, setMsg] = useState<string | null>(null);
   const [kind, setKind] = useState<Kind>('info');
   const opacity = useRef(new Animated.Value(0)).current;
+  // Beta feedback ("could use more animation"): this toast only ever faded —
+  // used at nearly every XP award/save/error in the app, so a small entry
+  // pop here reaches all of them at once. translateY starts slightly above
+  // rest position and springs down as it fades in, instead of a flat fade.
+  const translateY = useRef(new Animated.Value(-8)).current;
 
   const show = useCallback((message: string, k: Kind = 'info') => {
     setMsg(message);
@@ -27,12 +32,16 @@ export function useFeedback() {
     // all of them with one change instead of a haptics call at each site.
     if (k === 'success') haptics.success();
     else if (k === 'error') haptics.warning();
-    Animated.sequence([
+    translateY.setValue(-8);
+    Animated.parallel([
       Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
-      Animated.delay(1800),
+      Animated.spring(translateY, { toValue: 0, friction: 6, tension: 150, useNativeDriver: true }),
+    ]).start();
+    Animated.sequence([
+      Animated.delay(1980),
       Animated.timing(opacity, { toValue: 0, duration: 300, useNativeDriver: true }),
     ]).start(() => setMsg(null));
-  }, [opacity]);
+  }, [opacity, translateY]);
 
   const Feedback = useCallback(() => {
     const { palette } = useTheme();
@@ -40,11 +49,11 @@ export function useFeedback() {
     const bg =
       kind === 'success' ? palette.good : kind === 'error' ? palette.danger : palette.accent;
     return (
-      <Animated.View style={[styles.banner, { backgroundColor: bg, opacity }]}>
+      <Animated.View style={[styles.banner, { backgroundColor: bg, opacity, transform: [{ translateY }] }]}>
         <Animated.Text style={styles.text}>{msg}</Animated.Text>
       </Animated.View>
     );
-  }, [msg, kind, opacity]);
+  }, [msg, kind, opacity, translateY]);
 
   return { show, Feedback };
 }

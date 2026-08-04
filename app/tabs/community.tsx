@@ -339,7 +339,19 @@ export default function Community() {
       keyExtractor={(p) => p.id}
       ListHeaderComponent={listHeader}
       ListEmptyComponent={
-        <Mini style={{ textAlign: 'center', marginTop: 20 }}>No posts yet. Be the first to share something kind.</Mini>
+        // Beta feedback: an empty anonymous feed can read as "nobody's here"
+        // for a small cohort — matches the same icon+text empty-state
+        // treatment already used for an empty Pets collection (app/tabs/
+        // pets.tsx), giving this more presence than a muted footnote line.
+        <View style={{ alignItems: 'center', marginTop: 36, paddingHorizontal: 24 }}>
+          <Icon name="heart" size={30} color={palette.accent} />
+          <Text style={{ color: palette.text, marginTop: 12, textAlign: 'center', fontWeight: '600' }}>
+            No posts yet — be the first to share something kind.
+          </Text>
+          <Mini style={{ textAlign: 'center', marginTop: 6 }}>
+            It's anonymous, and everyone here is working on something too.
+          </Mini>
+        </View>
       }
       ListFooterComponent={
         feed.length > 0 ? (

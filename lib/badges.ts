@@ -7,6 +7,13 @@
 // (tobacco/alcohol/mind/study/screen), so badge visibility can filter by the
 // user's onboarding selection the same way Home's tiles do; '' means
 // universal (always visible, not tied to one focus area).
+//
+// One deliberate exception below (`firstcheckin`, added post-beta-feedback,
+// explicitly approved to break from the verbatim-port rule above): every
+// other badge in this list is either area-specific or needs several
+// occurrences before it fires, so a brand-new user could go their entire
+// first day without unlocking anything regardless of which focus areas they
+// picked. This one guarantees every user gets a real unlock on day 1.
 // ============================================================================
 
 import { levelForXp, cumulativeXpForLevel } from './xp';
@@ -67,6 +74,9 @@ export function isEarned(b: BadgeDef, stats: BadgeStats): boolean {
 }
 
 export const BADGES: BadgeDef[] = [
+  // See header comment — the one deliberate non-ORIGINAL.html addition,
+  // guaranteeing every new user unlocks something on day 1.
+  { key: 'firstcheckin', name: 'First check-in', glyph: '🌱', focus: '', how: 'Complete your very first check-in.', target: 1, progress: s => (s.streak >= 1 ? 1 : 0), earned: s => s.streak >= 1 },
   { key: 'streak7', name: '7-day streak', glyph: '🔥', focus: '', how: 'Keep a daily streak going for 7 days.', target: 7, progress: s => s.streak, earned: s => s.streak >= 7 },
   { key: 'smokefree7', name: 'Smoke-free week', glyph: '🚭', focus: 'tobacco', how: 'Stay tobacco-free for 7 days in a row.', target: 7, progress: s => s.tobaccoDays, earned: s => s.tobaccoDays >= 7 },
   { key: 'moodmaster', name: 'Mood master', glyph: '🧠', focus: 'mind', how: 'Log your mood on 5 different occasions.', target: 5, progress: s => s.moodCount, earned: s => s.moodCount >= 5 },

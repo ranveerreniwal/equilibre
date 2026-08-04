@@ -65,8 +65,10 @@ const KIND_HINT: Record<string, string> = {
 // one gets drawn from is decided by lib/adaptiveDifficulty.ts from the
 // user's real streak/completion-rate/mood/relapse data, not randomly.
 // "standard" is exactly the original single-tier pool, unchanged.
-interface ChallengeItem { text: string; avoidLateNight?: boolean }
-const CHALLENGE_POOL: Record<string, Record<DifficultyTier, ChallengeItem[]>> = {
+// Exported so app/onboarding.tsx's day-1 challenge seeding can draw from the
+// exact same pool instead of a second, driftable copy.
+export interface ChallengeItem { text: string; avoidLateNight?: boolean }
+export const CHALLENGE_POOL: Record<string, Record<DifficultyTier, ChallengeItem[]>> = {
   tobacco: {
     gentle: [{ text: 'Notice one moment today you didn\'t reach for a cigarette' }, { text: 'Take 3 slow breaths when you think about smoking' }, { text: 'Text someone just to say hi' }],
     standard: [{ text: 'Note what triggered your last craving' }, { text: 'Chew gum instead today' }, { text: 'Text someone when you feel the urge' }, { text: 'Set aside today\'s cigarette money' }],
@@ -419,7 +421,11 @@ export default function Home() {
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Today's balance</Mini>
         <View style={{ marginVertical: 4 }}>
-          <BalanceRing areas={ringAreas} overallPct={overallPct} />
+          <BalanceRing
+            areas={ringAreas}
+            overallPct={overallPct}
+            empty={overallPct === 0 && Object.keys(balanceHistory.days).length === 0}
+          />
         </View>
         {balanceDelta != null && (
           <Mini style={{ color: balanceDelta >= 0 ? palette.good : palette.textMuted, fontWeight: '700', marginBottom: 2 }}>

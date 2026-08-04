@@ -8,12 +8,13 @@
 // React state holds the value independently of the mask.
 // ============================================================================
 
-import React, { forwardRef, useState } from 'react';
+import React, { forwardRef, useEffect, useRef, useState } from 'react';
 import {
   Text as RNText,
   TextInput,
   Pressable,
   View,
+  Animated,
   ActivityIndicator,
   StyleSheet,
   TextProps,
@@ -68,31 +69,48 @@ export function Button(props: {
   const border = isDark ? colors.ink : isPrimary ? palette.accent : danger ? palette.danger : palette.border;
   const textColor = isDark || isPrimary ? palette.accentInk : danger ? palette.danger : palette.text;
 
+  // Beta feedback ("could use more animation"): the opacity dip on press was
+  // the only motion Button ever had. A real scale-down/spring-back is
+  // Button's one shared home in lib/ui.tsx, so this reaches every button in
+  // the app at once — same house style as LevelUpOverlay/useFeedback (plain
+  // Animated, useNativeDriver, no new dependency).
+  const scale = useRef(new Animated.Value(1)).current;
+  const onPressIn = () => Animated.timing(scale, { toValue: 0.96, duration: 80, useNativeDriver: true }).start();
+  const onPressOut = () => Animated.spring(scale, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }).start();
+
   return (
     <Pressable
       onPress={() => { haptics.tap(); onPress(); }}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
-      style={({ pressed }) => [
-        styles.btn,
-        sm && styles.btnSm,
-        {
-          backgroundColor: bg,
-          borderColor: border,
-          opacity: isDisabled ? 0.5 : pressed ? 0.85 : 1,
-        },
-        style,
-      ]}
     >
-      {loading ? (
-        <ActivityIndicator color={textColor} />
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {icon && <Icon name={icon} size={sm ? 15 : 17} color={textColor} strokeWidth={1.7} />}
-          <RNText style={{ color: textColor, fontFamily: typography.sansBold, fontSize: sm ? 13.5 : 15 }}>{title}</RNText>
-        </View>
+      {({ pressed }) => (
+        <Animated.View
+          style={[
+            styles.btn,
+            sm && styles.btnSm,
+            {
+              backgroundColor: bg,
+              borderColor: border,
+              opacity: isDisabled ? 0.5 : pressed ? 0.85 : 1,
+              transform: [{ scale }],
+            },
+            style,
+          ]}
+        >
+          {loading ? (
+            <ActivityIndicator color={textColor} />
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              {icon && <Icon name={icon} size={sm ? 15 : 17} color={textColor} strokeWidth={1.7} />}
+              <RNText style={{ color: textColor, fontFamily: typography.sansBold, fontSize: sm ? 13.5 : 15 }}>{title}</RNText>
+            </View>
+          )}
+        </Animated.View>
       )}
     </Pressable>
   );
@@ -293,6 +311,24 @@ export function Tile({
   wide?: boolean;
 }) {
   const { palette } = useTheme();
+  // Beta feedback ("could use more animation"): a focus-area tile's progress
+  // updating on Home used to just snap to the new value with no signal that
+  // anything happened. Pulses just the ring badge (not the whole Pressable,
+  // which already has its own static press-scale above) on a live progress
+  // change — never on first mount, via prevProgress.
+  const pulse = useRef(new Animated.Value(1)).current;
+  const prevProgress = useRef(progress);
+  useEffect(() => {
+    if (progress !== prevProgress.current) {
+      pulse.setValue(1);
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 1.18, duration: 140, useNativeDriver: true }),
+        Animated.spring(pulse, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }),
+      ]).start();
+    }
+    prevProgress.current = progress;
+  }, [progress, pulse]);
+
   return (
     <Pressable
       onPress={onPress}
@@ -303,10 +339,10 @@ export function Tile({
         pressed && { transform: [{ scale: 0.97 }] },
       ]}
     >
-      <View style={styles.ringBadge}>
+      <Animated.View style={[styles.ringBadge, { transform: [{ scale: pulse }] }]}>
         <MiniRing size={30} pct={progress} color={color} trackColor={palette.border} />
         <RNText style={[styles.ringBadgeLabel, { color: palette.textMuted }]}>{Math.round(Math.max(0, Math.min(100, progress)))}</RNText>
-      </View>
+      </Animated.View>
       <View style={[styles.catLogo, { backgroundColor: color }]}>
         <Icon name={icon} size={19} color="#fff" />
       </View>
@@ -392,6 +428,23 @@ export function CheckItem({
   rightSlot?: React.ReactNode;
 }) {
   const { palette } = useTheme();
+  // Beta feedback ("could use more animation"): the checkmark used to just
+  // appear instantly when `done` flipped true — no feedback that a tap
+  // landed. Only pops on a live false->true transition (tracked via
+  // wasDone), never on mount for a challenge that was already done when
+  // this row first rendered, matching Button's shared house style.
+  const pop = useRef(new Animated.Value(done ? 1 : 0)).current;
+  const wasDone = useRef(done);
+  useEffect(() => {
+    if (done && !wasDone.current) {
+      pop.setValue(0);
+      Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
+    } else {
+      pop.setValue(done ? 1 : 0);
+    }
+    wasDone.current = done;
+  }, [done, pop]);
+
   return (
     <View style={[styles.checkItem, { borderBottomColor: palette.border }]}>
       <Pressable
@@ -406,7 +459,11 @@ export function CheckItem({
           done && { backgroundColor: colors.good, borderColor: colors.good },
         ]}
       >
-        {done && <Icon name="check-sm" size={13} color="#fff" strokeWidth={2.2} />}
+        {done && (
+          <Animated.View style={{ transform: [{ scale: pop }] }}>
+            <Icon name="check-sm" size={13} color="#fff" strokeWidth={2.2} />
+          </Animated.View>
+        )}
       </Pressable>
       <Pressable onPress={onToggle} style={{ flex: 1 }}>
         <RNText

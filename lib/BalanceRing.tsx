@@ -96,10 +96,20 @@ export function BalanceRing({
   size = 210,
   areas,
   overallPct,
+  empty = false,
 }: {
   size?: number;
   areas: { pct: number; color: string }[];
   overallPct: number;
+  // Beta feedback: a brand-new user's very first Home visit showed a bare
+  // "0% balanced" — a numeric failure reading in the same breath as
+  // onboarding's "your plan is ready." `empty` swaps the center label for
+  // neutral, inviting copy instead; the ring tracks themselves render fine
+  // either way (an all-empty ring just reads as "not started," not as a
+  // number). Caller decides when this applies (app/tabs/index.tsx: no
+  // balance history yet AND no area has any real progress) — as soon as any
+  // real signal exists, even on day 1, the normal percentage takes over.
+  empty?: boolean;
 }) {
   const { palette } = useTheme();
   const { radii, strokeWidth } = ringLayout(areas.length);
@@ -115,13 +125,26 @@ export function BalanceRing({
           regardless of ring count, since the ring stack's own bounding box
           never moves, only how many strokes are drawn inside it. */}
       <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 24, color: palette.text }}>
-            {`${overallPct}%`}
-          </Text>
-          <Text style={{ fontFamily: typography.mono, fontSize: 8, letterSpacing: 0.5, color: palette.textMuted, marginTop: 2 }}>
-            balanced
-          </Text>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 }}>
+          {empty ? (
+            <>
+              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 16, color: palette.text, textAlign: 'center' }}>
+                Let's begin
+              </Text>
+              <Text style={{ fontFamily: typography.mono, fontSize: 8, letterSpacing: 0.5, color: palette.textMuted, marginTop: 4, textAlign: 'center' }}>
+                today's the day
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 24, color: palette.text }}>
+                {`${overallPct}%`}
+              </Text>
+              <Text style={{ fontFamily: typography.mono, fontSize: 8, letterSpacing: 0.5, color: palette.textMuted, marginTop: 2 }}>
+                balanced
+              </Text>
+            </>
+          )}
         </View>
       </View>
     </View>

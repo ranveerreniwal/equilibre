@@ -1,7 +1,8 @@
 // ============================================================================
 // app/badges.tsx — achievements with focus-area filter + detail popup.
 // ----------------------------------------------------------------------------
-// Shows all 22 badges (ORIGINAL.html's exact set), unlocked ones highlighted,
+// Shows all badges (ORIGINAL.html's exact 22-badge set, plus one deliberate
+// day-1 addition — see lib/badges.ts's header), unlocked ones highlighted,
 // filterable by focus area. Tapping a badge opens a detail modal with exact
 // progress ("4 / 7 days") and a progress bar — matching showBadgeInfo().
 // ============================================================================

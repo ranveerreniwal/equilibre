@@ -19,13 +19,18 @@ import { useTheme } from '../lib/ThemeProvider';
 import { Text, Button, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { Logo } from '../lib/Logo';
-import { typography } from '../lib/theme';
+import { colors, typography } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { useFeedback } from '../lib/useFeedback';
 import { useMarkOnboardingDone } from './_layout';
 import { setJSON, sanitizeName } from '../lib/localStore';
 import { AREAS, DEFAULT_SELECTED } from '../lib/focusAreas';
 import { TOUR_FEATURES } from '../lib/featureTour';
+import { logMood, generateChallenges } from '../lib/actions';
+import { MOODS, MOOD_SCORES } from './tabs/mind';
+import { CHALLENGE_POOL } from './tabs/index';
+import { currentTimeBand } from '../lib/timeOfDay';
+import { requestNotifPermission, setNotifsEnabled } from '../lib/notifications';
 import {
   ONBOARDING_CONTEXT_KEY, OnboardingMotivation, OnboardingPastHelp,
   TONE_KEY, Tone,
@@ -66,7 +71,15 @@ export default function Onboarding() {
   const [motivation, setMotivation] = useState<OnboardingMotivation | null>(null);
   const [pastHelp, setPastHelp] = useState<OnboardingPastHelp[]>([]);
   const [saving, setSaving] = useState(false);
-  const STEP_COUNT = 7;
+  // Tier 2.x "payoff moment" (beta feedback: onboarding was all input, no
+  // reward until Home) — an optional one-tap mood log on the final "plan is
+  // ready" step, so real XP/Petals land before the user ever sees the app.
+  const [selectedMood, setSelectedMood] = useState(-1);
+  // Separate from Profile's own reminders toggle — this just primes the OS
+  // permission dialog at signup, while people are already saying yes to
+  // things, instead of leaving it undiscovered in Settings.
+  const [notifsJustEnabled, setNotifsJustEnabled] = useState(false);
+  const STEP_COUNT = 8;
 
   function toggleArea(key: string) {
     setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
@@ -74,6 +87,48 @@ export default function Onboarding() {
 
   function togglePastHelp(key: OnboardingPastHelp) {
     setPastHelp((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  }
+
+  async function pickMood(i: number) {
+    const res = await logMood(MOOD_SCORES[i]);
+    if (!res.ok) return;
+    setSelectedMood(i);
+  }
+
+  async function enableNotifsInline() {
+    const granted = await requestNotifPermission();
+    if (!granted) {
+      show('Enable notifications for Équilibre in iOS Settings first', 'error');
+      return;
+    }
+    await setNotifsEnabled(true);
+    setNotifsJustEnabled(true);
+  }
+
+  // Beta feedback: a new user's first Pets-tab visit was a completely empty
+  // room (zero eggs, zero pets, cheapest egg not yet affordable) — hiding
+  // the hatch-reveal/rarity/Neon system, the most distinctive thing in the
+  // app, exactly when it could have been a first-session "wow" moment.
+  // grant_starter_egg() (migration 0061) is idempotent server-side, so this
+  // is safe to call even if finish() somehow ran twice.
+  async function grantStarterEggBestEffort() {
+    await supabase.rpc('grant_starter_egg');
+  }
+
+  // Beta feedback: "Today's challenges" started completely empty until a
+  // user discovered and tapped Generate/+Add manually — nothing to do on
+  // day 1. Draws from the exact same pool/logic Home's own manual "Generate"
+  // button uses (app/tabs/index.tsx's generateAIChallenges), just triggered
+  // once automatically here instead of waiting for a tap. Best-effort: a
+  // failure must never block finishing onboarding.
+  async function seedDayOneChallenges() {
+    const timeBand = currentTimeBand();
+    const pool = selected
+      .flatMap((a) => CHALLENGE_POOL[a]?.standard ?? [])
+      .filter((item) => !(timeBand === 'lateNight' && item.avoidLateNight))
+      .map((item) => item.text);
+    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
+    if (shuffled.length) await generateChallenges(shuffled);
   }
 
   async function finish() {
@@ -91,6 +146,8 @@ export default function Onboarding() {
     // seed the initial Tone default — never blocks finishing onboarding.
     await setJSON(ONBOARDING_CONTEXT_KEY, { motivation, pastHelp });
     await setJSON(TONE_KEY, { tone: toneFromMotivation(motivation) });
+    try { await seedDayOneChallenges(); } catch { /* best-effort, see above */ }
+    try { await grantStarterEggBestEffort(); } catch { /* best-effort, see above */ }
     markOnboardingDone();
     router.replace('/tabs');
   }
@@ -296,8 +353,56 @@ export default function Onboarding() {
           <View>
             <Text style={{ fontFamily: typography.serifMedium, fontSize: 32, color: palette.text }}>Your plan is ready.</Text>
             <Text style={{ fontSize: 15, color: palette.textMuted, lineHeight: 22, marginTop: 14 }}>
-              A personalized daily rhythm across your focus areas — with streaks, rewards, and support whenever you need it. Two minutes a day is all it takes.
+              A personalized daily rhythm across your focus areas — with streaks, rewards, and support whenever you need it. Two minutes a day is all it takes. There's also an egg waiting for you in Pets — pop in any time to hatch it.
             </Text>
+            <View style={{ marginTop: 26 }}>
+              <Text style={{ fontSize: 13, fontWeight: '700', color: palette.textMuted }}>
+                While you're here — how are you feeling right now?
+              </Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
+                {MOODS.map((m, i) => {
+                  const sel = selectedMood === i;
+                  return (
+                    <Pressable key={m.label} onPress={() => pickMood(i)} hitSlop={6}>
+                      <View style={{
+                        width: 44, height: 44, borderRadius: 22,
+                        backgroundColor: sel ? palette.accent : palette.surface,
+                        borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
+                        alignItems: 'center', justifyContent: 'center',
+                      }}>
+                        <Icon name={m.icon} size={22} color={sel ? palette.accentInk : palette.text} />
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              {selectedMood >= 0 && (
+                <Text style={{ fontSize: 12.5, color: palette.textMuted, marginTop: 10 }}>
+                  Logged — that's your first XP already banked, before you've even opened Home.
+                </Text>
+              )}
+            </View>
+          </View>
+        </View>
+      )}
+
+      {step === 7 && (
+        <View style={styles.stepBody}>
+          <View>
+            <Text style={{ fontFamily: typography.serifMedium, fontSize: 28, color: palette.text }}>Want a gentle nudge?</Text>
+            <Text style={{ fontSize: 14, color: palette.textMuted, marginTop: 6, lineHeight: 20 }}>
+              You'll get a reminder around 8pm, only on days you haven't checked in yet — never at night, never more than once a day. Turn it off anytime in Profile.
+            </Text>
+            <View style={{ marginTop: 22 }}>
+              {notifsJustEnabled ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <Icon name="check-sm" size={16} color={colors.good} strokeWidth={2.2} />
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: palette.text }}>Reminders on</Text>
+                </View>
+              ) : (
+                <Button title="Turn on reminders" variant="ghost" onPress={enableNotifsInline} />
+              )}
+            </View>
           </View>
         </View>
       )}
