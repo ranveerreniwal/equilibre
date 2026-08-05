@@ -20,6 +20,7 @@ export interface UserPet {
   growth_stage: number;
   care_points: number;
   neon_level: number; // 0 normal, 1 Neon, 2 Mega-Neon (migration 0058)
+  is_shiny: boolean; // rare alternate-look variant (migration 0064)
   acquired_at: string;
 }
 

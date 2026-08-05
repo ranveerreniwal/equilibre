@@ -654,14 +654,14 @@ export async function loadBadgeStats(): Promise<{
   journalEntries: number; posts: number; breathingSessions: number;
   valuesSet: boolean; lettersSealed: number; accessoriesOwned: number;
   monthCheckins: number; monthJournalEntries: number; monthWins: number; monthBreathingSessions: number;
-  legendaryPetsHatched: number; neonPets: number; tradesCompleted: number;
+  legendaryPetsHatched: number; neonPets: number; tradesCompleted: number; shinyPetsHatched: number;
 }> {
   const id = await uid();
   const zero = {
     xp: 0, streak: 0, checkins: 0, wins: 0, journalEntries: 0, posts: 0,
     breathingSessions: 0, valuesSet: false, lettersSealed: 0, accessoriesOwned: 0,
     monthCheckins: 0, monthJournalEntries: 0, monthWins: 0, monthBreathingSessions: 0,
-    legendaryPetsHatched: 0, neonPets: 0, tradesCompleted: 0,
+    legendaryPetsHatched: 0, neonPets: 0, tradesCompleted: 0, shinyPetsHatched: 0,
   };
   if (!id) return zero;
 
@@ -673,7 +673,7 @@ export async function loadBadgeStats(): Promise<{
   const [
     prof, checkins, wins, journal, posts, letters, values, inventory, ledger,
     monthCheckins, monthJournal, monthWins, monthLedger,
-    legendaryPets, neonPets, trades,
+    legendaryPets, neonPets, trades, shinyPets,
   ] = await Promise.all([
     supabase.from('profiles').select('xp, streak').eq('id', id).single(),
     supabase.from('checkins').select('id', { count: 'exact', head: true }),
@@ -701,6 +701,9 @@ export async function loadBadgeStats(): Promise<{
     supabase.from('user_pets').select('id', { count: 'exact', head: true }).eq('rarity', 'legendary'),
     supabase.from('user_pets').select('id', { count: 'exact', head: true }).gte('neon_level', 1),
     supabase.from('trade_offers').select('id', { count: 'exact', head: true }).eq('status', 'accepted'),
+    // Shiny variant (migration 0064) — same "count-only, RLS already scopes
+    // to the caller" posture as the three pet queries above it.
+    supabase.from('user_pets').select('id', { count: 'exact', head: true }).eq('is_shiny', true),
   ]);
 
   const accessoriesOwned = (inventory.data ?? []).filter((r: any) => r.item_key.startsWith('pet_') && r.qty > 0).length;
@@ -723,5 +726,6 @@ export async function loadBadgeStats(): Promise<{
     legendaryPetsHatched: legendaryPets.count ?? 0,
     neonPets: neonPets.count ?? 0,
     tradesCompleted: trades.count ?? 0,
+    shinyPetsHatched: shinyPets.count ?? 0,
   };
 }

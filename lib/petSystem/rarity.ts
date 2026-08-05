@@ -73,3 +73,11 @@ export const RARITY_BURST_COUNT: Record<RarityTier, number> = {
 export const NEON_LABEL = ['', 'Neon', 'Mega-Neon'];
 export const NEON_GLOW = ['', '#39E5FF', '#FF3DE0'];
 export const PETS_NEEDED_TO_COMBINE = 4;
+
+// Shiny variant (migration 0064's hatch_egg) — a 1-in-16 alternate look
+// rolled server-side at hatch. Display-only label; the actual roll lives in
+// the migration and must stay in sync with this if it ever changes.
+export const SHINY_ODDS_LABEL = '1 in 16';
+export const SHINY_PREFIX = '✨';
+// Cycled through by lib/petSystem/ShinyAura.tsx's prismatic halo.
+export const SHINY_RAINBOW = ['#FF6B9D', '#FFC24B', '#8CE99A', '#3FD1FF', '#B15CFF'];

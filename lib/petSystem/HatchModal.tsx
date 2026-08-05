@@ -18,7 +18,8 @@ import { colors, typography } from '../theme';
 import { haptics } from '../haptics';
 import { hatchEgg, UserEgg, UserPet } from './petStore';
 import { SPECIES_INFO, PET_REGISTRY } from './registry';
-import { RARITY_LABEL, RARITY_GLOW, RARITY_BURST_COUNT } from './rarity';
+import { RARITY_LABEL, RARITY_GLOW, RARITY_BURST_COUNT, SHINY_RAINBOW } from './rarity';
+import { ShinyAura } from './ShinyAura';
 
 // Mixkit Sound Effects Free License (https://mixkit.co/license/#sfxFree),
 // same sourcing as the rest of this app's audio (lib/tobaccoFacts.ts's
@@ -39,7 +40,7 @@ import { HatchBurst } from './HatchBurst';
 
 const WOBBLE_MS = 1300;
 
-function rarityHaptic(rarity: keyof typeof RARITY_LABEL) {
+function rarityHaptic(rarity: keyof typeof RARITY_LABEL, isShiny: boolean) {
   if (rarity === 'legendary') {
     haptics.success();
     setTimeout(() => haptics.success(), 220);
@@ -49,6 +50,13 @@ function rarityHaptic(rarity: keyof typeof RARITY_LABEL) {
     haptics.tap();
   }
   // common: no extra haptic beyond the Button's own tap that opened this.
+
+  // Shiny stacks its own escalating triple-buzz on top of whatever rarity
+  // already did, so a Shiny Common still feels like something happened.
+  if (isShiny) {
+    setTimeout(() => haptics.success(), 420);
+    setTimeout(() => haptics.success(), 560);
+  }
 }
 
 export function HatchModal({ egg, onDone, onError }: { egg: UserEgg | null; onDone: (pet: UserPet) => void; onError: (msg: string) => void }) {
@@ -94,7 +102,7 @@ export function HatchModal({ egg, onDone, onError }: { egg: UserEgg | null; onDo
         Animated.timing(eggScale, { toValue: 0, duration: 180, easing: Easing.in(Easing.quad), useNativeDriver: true }),
       ]).start(() => {
         setPhase('reveal');
-        rarityHaptic(res.data.rarity);
+        rarityHaptic(res.data.rarity, res.data.is_shiny);
         playHatchSound();
         Animated.spring(petScale, { toValue: 1, friction: 5, tension: 60, useNativeDriver: true }).start();
       });
@@ -104,7 +112,9 @@ export function HatchModal({ egg, onDone, onError }: { egg: UserEgg | null; onDo
 
   if (!egg) return null;
   const glowColor = RARITY_GLOW[pet?.rarity ?? egg.rarity_tier];
-  const burstCount = RARITY_BURST_COUNT[pet?.rarity ?? egg.rarity_tier];
+  // Shiny bursts bigger and in the full rainbow instead of the rarity's
+  // single tint — a Shiny Common still out-dazzles a plain Legendary.
+  const burstCount = Math.round(RARITY_BURST_COUNT[pet?.rarity ?? egg.rarity_tier] * (pet?.is_shiny ? 1.6 : 1));
   const RevealComponent = pet ? PET_REGISTRY[pet.species_key] : null;
 
   return (
@@ -130,11 +140,14 @@ export function HatchModal({ egg, onDone, onError }: { egg: UserEgg | null; onDo
 
         {phase === 'reveal' && pet && RevealComponent && (
           <>
-            <HatchBurst color={glowColor} count={burstCount} />
+            <HatchBurst color={glowColor} colors={pet.is_shiny ? SHINY_RAINBOW : undefined} count={burstCount} />
             <Animated.View style={{ transform: [{ scale: petScale }], alignItems: 'center' }}>
-              <Suspense fallback={<Text style={styles.egg}>{SPECIES_INFO[pet.species_key].emoji}</Text>}>
-                <RevealComponent mood="happy" size={140} />
-              </Suspense>
+              <ShinyAura shiny={pet.is_shiny} size={160}>
+                <Suspense fallback={<Text style={styles.egg}>{SPECIES_INFO[pet.species_key].emoji}</Text>}>
+                  <RevealComponent mood="happy" size={140} />
+                </Suspense>
+              </ShinyAura>
+              {pet.is_shiny && <Text style={styles.shinyLabel}>✨ SHINY! ✨</Text>}
               <Text style={styles.rarityLabel}>{RARITY_LABEL[pet.rarity]}!</Text>
               <Text style={styles.petName}>{pet.nickname}</Text>
               <Button title="Nice!" onPress={() => onDone(pet)} style={{ marginTop: 20, width: 160 }} />
@@ -155,6 +168,7 @@ const styles = StyleSheet.create({
   glow: { position: 'absolute', width: 260, height: 260, borderRadius: 130 },
   egg: { fontSize: 90 },
   waitText: { color: 'rgba(255,255,255,.7)', fontFamily: typography.mono, fontSize: 12, letterSpacing: 1, textTransform: 'uppercase', marginTop: 24 },
+  shinyLabel: { color: '#FFD866', fontFamily: typography.serifSemiBold, fontSize: 16, marginTop: 10, textAlign: 'center', letterSpacing: 1 },
   rarityLabel: { color: '#fff', fontFamily: typography.serifSemiBold, fontSize: 24, marginTop: 14, textAlign: 'center' },
   petName: { color: 'rgba(255,255,255,.85)', fontFamily: typography.serif, fontSize: 16, marginTop: 4 },
 });

@@ -68,6 +68,7 @@ export interface BadgeStats {
   legendaryPetsHatched: number;
   neonPets: number;
   tradesCompleted: number;
+  shinyPetsHatched: number;
   nightOwlEarned: boolean;
   // Badge keys previously recorded server-side (migration 0024) — once a
   // badge's live condition has been true once, it stays earned even if the
@@ -121,6 +122,7 @@ export const BADGES: BadgeDef[] = [
   { key: 'legendaryhatcher', name: 'Legendary hatcher', glyph: '✨', focus: '', how: 'Hatch a Legendary pet.', target: 1, progress: s => s.legendaryPetsHatched, earned: s => s.legendaryPetsHatched >= 1 },
   { key: 'neonmaker', name: 'Neon maker', glyph: '🌈', focus: '', how: 'Combine four matching Full Grown pets into a Neon.', target: 1, progress: s => s.neonPets, earned: s => s.neonPets >= 1 },
   { key: 'trader', name: 'Trader', glyph: '🔄', focus: '', how: 'Complete your first pet trade.', target: 1, progress: s => s.tradesCompleted, earned: s => s.tradesCompleted >= 1 },
+  { key: 'shinyhunter', name: 'Shiny hunter', glyph: '💎', focus: '', how: 'Hatch a Shiny pet (1-in-16 odds on any egg).', target: 1, progress: s => s.shinyPetsHatched, earned: s => s.shinyPetsHatched >= 1 },
 ];
 
 export function isNight(): boolean {

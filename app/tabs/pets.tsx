@@ -21,7 +21,7 @@ import { useConfirm } from '../../lib/useConfirm';
 import { useProfile } from '../../lib/useProfile';
 import { PetHandle, PetTrick, PET_TRICKS } from '../../lib/petSystem/motion';
 import { SPECIES_INFO, PET_REGISTRY } from '../../lib/petSystem/registry';
-import { RARITY_LABEL, RARITY_SPECIES, RARITY_GLOW, RarityTier, EGG_TIERS, GROWTH_STAGE_LABEL, CARE_POINTS_PER_STAGE, NEON_LABEL, PETS_NEEDED_TO_COMBINE } from '../../lib/petSystem/rarity';
+import { RARITY_LABEL, RARITY_SPECIES, RARITY_GLOW, RarityTier, EGG_TIERS, GROWTH_STAGE_LABEL, CARE_POINTS_PER_STAGE, NEON_LABEL, PETS_NEEDED_TO_COMBINE, SHINY_PREFIX, SHINY_ODDS_LABEL } from '../../lib/petSystem/rarity';
 import {
   UserPet, UserEgg, TradeOffer,
   listMyPets, listMyEggs, buyEgg, setActivePet, renamePet,
@@ -29,6 +29,14 @@ import {
 } from '../../lib/petSystem/petStore';
 import { HatchModal } from '../../lib/petSystem/HatchModal';
 import { NeonGlow } from '../../lib/petSystem/NeonGlow';
+import { ShinyAura } from '../../lib/petSystem/ShinyAura';
+
+// `nickname` in a species/rarity name string — used everywhere a pet's
+// name is shown, so Shiny reads as a real prefix on the name itself
+// ("✨ Kiko"), not a separate badge easy to miss.
+function petDisplayName(p: Pick<UserPet, 'nickname' | 'is_shiny'>): string {
+  return p.is_shiny ? `${SHINY_PREFIX} ${p.nickname}` : p.nickname;
+}
 import { haptics } from '../../lib/haptics';
 
 function PetFallback({ size, emoji }: { size: number; emoji: string }) {
@@ -256,13 +264,15 @@ export default function Pets() {
           <Mini>Your companion</Mini>
           {activePet && ActivePetComponent ? (
             <>
-              <NeonGlow neonLevel={activePet.neon_level} size={130}>
-                <Suspense fallback={<PetFallback size={130} emoji={SPECIES_INFO[activePet.species_key].emoji} />}>
-                  <ActivePetComponent ref={petRef} mood="happy" size={130} />
-                </Suspense>
-              </NeonGlow>
+              <ShinyAura shiny={activePet.is_shiny} size={130}>
+                <NeonGlow neonLevel={activePet.neon_level} size={130}>
+                  <Suspense fallback={<PetFallback size={130} emoji={SPECIES_INFO[activePet.species_key].emoji} />}>
+                    <ActivePetComponent ref={petRef} mood="happy" size={130} />
+                  </Suspense>
+                </NeonGlow>
+              </ShinyAura>
               <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 20, color: palette.text, marginTop: 4 }}>
-                {activePet.neon_level > 0 ? `${NEON_LABEL[activePet.neon_level]} ` : ''}{activePet.nickname}
+                {activePet.neon_level > 0 ? `${NEON_LABEL[activePet.neon_level]} ` : ''}{petDisplayName(activePet)}
               </Text>
               <Mini style={{ marginTop: 2 }}>
                 {RARITY_LABEL[activePet.rarity]} · {GROWTH_STAGE_LABEL[activePet.growth_stage]}
@@ -306,11 +316,13 @@ export default function Pets() {
                     shadowColor: glow, shadowOpacity: isActive ? 0.5 : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 0 },
                   }}
                 >
-                  <NeonGlow neonLevel={p.neon_level} size={36}>
-                    <Text style={{ fontSize: 30 }}>{SPECIES_INFO[p.species_key].emoji}</Text>
-                  </NeonGlow>
+                  <ShinyAura shiny={p.is_shiny} size={36}>
+                    <NeonGlow neonLevel={p.neon_level} size={36}>
+                      <Text style={{ fontSize: 30 }}>{SPECIES_INFO[p.species_key].emoji}</Text>
+                    </NeonGlow>
+                  </ShinyAura>
                   <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: palette.text, marginTop: 4 }}>
-                    {p.neon_level > 0 ? `${NEON_LABEL[p.neon_level]} ` : ''}{p.nickname}
+                    {p.neon_level > 0 ? `${NEON_LABEL[p.neon_level]} ` : ''}{petDisplayName(p)}
                   </Text>
                   <Mini style={{ fontSize: 10, color: glow, fontWeight: '700' }}>{RARITY_LABEL[p.rarity]}</Mini>
                 </Pressable>
@@ -361,6 +373,7 @@ export default function Pets() {
         )}
         <Card>
           <Mini style={{ marginBottom: 8 }}>Buy an egg with Petals</Mini>
+          <Mini style={{ marginBottom: 8 }}>Every hatch has a {SHINY_ODDS_LABEL} chance of coming out {SHINY_PREFIX} Shiny — a rare, shimmering variant of any species.</Mini>
           <View style={{ gap: 8 }}>
             {EGG_TIERS.map(({ tier, cost }) => (
               <Pressable
@@ -389,7 +402,7 @@ export default function Pets() {
             {myOpenOffers.map((o) => (
               <View key={o.id} style={styles.offerRow}>
                 <Text style={{ color: palette.text, flex: 1 }}>
-                  {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${o.offer_pet.nickname}` : 'Your pet'}
+                  {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${petDisplayName(o.offer_pet)}` : 'Your pet'}
                   {' → wants '}{o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
                 </Text>
                 <Button title="Cancel" variant="ghost" size="sm" onPress={() => onCancelOffer(o)} style={{ width: 80 }} />
@@ -410,7 +423,7 @@ export default function Pets() {
             >
               <View style={styles.offerRow}>
                 <Text style={{ color: palette.text, flex: 1 }}>
-                  {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${RARITY_LABEL[o.offer_pet.rarity]} ${o.offer_pet.nickname}` : 'A pet'}
+                  {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${RARITY_LABEL[o.offer_pet.rarity]} ${petDisplayName(o.offer_pet)}` : 'A pet'}
                   {' → wants '}{o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
                 </Text>
                 <Button

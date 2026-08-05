@@ -17,7 +17,11 @@ interface Particle {
   delayMs: number;
 }
 
-export function HatchBurst({ color, count, size = 220 }: { color: string; count: number; size?: number }) {
+// `colors`, when passed (Shiny hatches — lib/petSystem/rarity.ts's
+// SHINY_RAINBOW), overrides the single `color` per-particle instead of
+// tinting every particle the same rarity glow — a burst that's visibly
+// multicolored, not just bigger.
+export function HatchBurst({ color, colors, count, size = 220 }: { color: string; colors?: string[]; count: number; size?: number }) {
   const particles = useMemo<Particle[]>(
     () =>
       Array.from({ length: count }, () => ({
@@ -61,7 +65,7 @@ export function HatchBurst({ color, count, size = 220 }: { color: string; count:
               styles.particle,
               {
                 width: p.size, height: p.size, borderRadius: p.size / 2,
-                backgroundColor: color,
+                backgroundColor: colors ? colors[i % colors.length] : color,
                 opacity: a.opacity,
                 transform: [{ translateX: x }, { translateY: y }],
               },
