@@ -138,6 +138,18 @@ export async function saveCheckin(
   }
 }
 
+// The post-checkin celebration (app/checkin.tsx) needs the just-bumped
+// streak number to display, but saveCheckin() itself returns nothing —
+// bump_streak is a separate RPC with no return value. One extra read
+// straight off profiles rather than threading a return value through
+// bumpStreak/saveCheckin's shared ActionResult<void> shape.
+export async function getCurrentStreak(): Promise<number> {
+  const id = await uid();
+  if (!id) return 0;
+  const { data } = await supabase.from('profiles').select('streak').eq('id', id).single();
+  return data?.streak ?? 0;
+}
+
 // ----------------------------------------------------------------------------
 // Mood log (standalone quick mood, distinct from the full check-in)
 // ----------------------------------------------------------------------------

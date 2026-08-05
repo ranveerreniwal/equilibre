@@ -12,6 +12,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, Tile, SectionLabel, Mini, Avatar, CheckItem, Button } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
+import { AnimatedFlame } from '../../lib/AnimatedFlame';
 import { Logo } from '../../lib/Logo';
 import { MonthCalendar } from '../../lib/MonthCalendar';
 import { BalanceRing } from '../../lib/BalanceRing';
@@ -404,7 +405,7 @@ export default function Home() {
             onPress={() => router.push('/report')}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.blush, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}
           >
-            <Icon name="flame" size={16} color={colors.roseDeep} strokeWidth={1.9} />
+            <AnimatedFlame size={16} color={colors.roseDeep} active={streak > 0} />
             <Text style={{ fontWeight: '700', fontSize: 14, color: colors.roseDeep }}>{streak}</Text>
           </Pressable>
           {freezesOwned > 0 && (

@@ -120,7 +120,7 @@ export function HatchModal({ egg, onDone, onError }: { egg: UserEgg | null; onDo
   return (
     <Modal transparent visible animationType="fade">
       <View style={styles.overlay}>
-        <View style={[styles.glow, { backgroundColor: glowColor, opacity: phase === 'wobble' ? glowOpacity : 0.35 }]} />
+        <Animated.View style={[styles.glow, { backgroundColor: glowColor, opacity: phase === 'wobble' ? glowOpacity : 0.35 }]} />
 
         {phase === 'wobble' && (
           <Animated.Text

@@ -409,6 +409,7 @@ export default function Settings() {
       <Button title="🏅 Badges" variant="ghost" onPress={() => router.push('/badges')} />
       <Button title="📖 Wisdom & quotes" variant="ghost" onPress={() => router.push('/quotes')} />
       <Button title="✨ How Équilibre works" variant="ghost" onPress={() => router.push('/tour')} />
+      <Button title="About Équilibre" variant="ghost" onPress={() => router.push('/about')} />
       <Button title="Privacy Policy" variant="ghost" onPress={() => router.push('/privacy')} />
       <Button title="Terms of Service" variant="ghost" onPress={() => router.push('/terms')} />
 
