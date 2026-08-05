@@ -1,0 +1,149 @@
+// ============================================================================
+// app/conversational-journal.tsx — a real back-and-forth journaling
+// conversation (distinct from app/journal.tsx's single daily entry).
+// ----------------------------------------------------------------------------
+// The conversation lives only in this screen's state — nothing is persisted
+// turn-by-turn. "Save to journal" compresses the transcript into one
+// lib/actions.ts saveJournal() call, so it becomes a completely normal
+// journal entry: same crisis-keyword scan, same Data Auto-Burn option.
+// ============================================================================
+
+import React, { useRef, useState } from 'react';
+import { View, ScrollView, StyleSheet, Switch } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
+import { useFeedback } from '../lib/useFeedback';
+import { useLocalState } from '../lib/localStore';
+import { TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
+import { saveJournal, XP } from '../lib/actions';
+import { apiPost } from '../lib/api';
+import { ensureAiConsent } from '../lib/aiConsent';
+import { detectCrisis, helplinesForRegion } from '../lib/crisis';
+import { REGION_KEY, DEFAULT_REGION } from '../lib/trackers';
+import { ChatBubble, ChatTypingBubble, ChatSourceNote, ChatMessage } from '../lib/AiChatThread';
+import { useConfirm } from '../lib/useConfirm';
+
+export default function ConversationalJournal() {
+  const { palette } = useTheme();
+  const router = useRouter();
+  const { show, Feedback } = useFeedback();
+  const { confirm, Confirm } = useConfirm();
+  const [toneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
+  const [{ region }] = useLocalState(REGION_KEY, DEFAULT_REGION);
+  const helplines = helplinesForRegion(region);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState('');
+  const [sending, setSending] = useState(false);
+  const [lastSource, setLastSource] = useState<'ai' | 'template' | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [showCrisis, setShowCrisis] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
+
+  async function send() {
+    const text = input.trim();
+    if (!text || sending) return;
+
+    if (detectCrisis(text)) setShowCrisis(true);
+
+    const allowed = await ensureAiConsent(confirm);
+    const next = [...messages, { role: 'user' as const, content: text }];
+    setMessages(next);
+    setInput('');
+    setSending(true);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+
+    // ensureAiConsent still lets a "not now" through to the route itself —
+    // the route re-checks the server-recorded consent value regardless of
+    // what this client call resolves to, same as every other AI feature.
+    void allowed;
+    const res = await apiPost<{ reply: string; source: 'ai' | 'template' }>('/api/conversational-journal', {
+      messages: next,
+      tone: toneState.tone,
+    });
+    setSending(false);
+    if (!res?.reply) {
+      show('Could not send that — try again.', 'error');
+      return;
+    }
+    setLastSource(res.source);
+    setMessages((prev) => [...prev, { role: 'assistant', content: res.reply }]);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 50);
+  }
+
+  async function saveToJournal() {
+    if (!messages.length) return;
+    setSaving(true);
+    const transcript = messages
+      .map((m) => (m.role === 'user' ? m.content : `— ${m.content}`))
+      .join('\n\n');
+    const crisisFlag = messages.some((m) => m.role === 'user' && detectCrisis(m.content));
+    const res = await saveJournal(transcript, crisisFlag);
+    setSaving(false);
+    if (!res.ok) return show(res.error, 'error');
+    show(`Saved to your journal — +${XP.journal} XP`, 'success');
+    router.back();
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <Feedback />
+      <Confirm />
+      <View style={styles.header}>
+        <BackButton onPress={() => router.back()} />
+        <Text style={{ fontFamily: 'serif', fontSize: 22, color: palette.text, marginLeft: 12 }}>
+          Conversational Journaling
+        </Text>
+      </View>
+
+      {showCrisis && (
+        <Card variant="tint" style={{ marginHorizontal: 20, marginBottom: 10 }}>
+          <Text style={{ fontSize: 13, color: palette.text, lineHeight: 19 }}>
+            That sounds heavy. You don't have to carry it alone — {helplines[0]?.name ?? 'support'} is here: {helplines[0]?.contact ?? ''}
+          </Text>
+          <Button title="Dismiss" variant="ghost" size="sm" onPress={() => setShowCrisis(false)} style={{ marginTop: 8 }} />
+        </Card>
+      )}
+
+      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 12 }}>
+        {messages.length === 0 && (
+          <Mini style={{ textAlign: 'center', marginTop: 20 }}>
+            Write whatever's on your mind — this is a real back-and-forth, not a single prompt.
+          </Mini>
+        )}
+        {messages.map((m, i) => (
+          <ChatBubble key={i} message={m} />
+        ))}
+        {sending && <ChatTypingBubble />}
+      </ScrollView>
+
+      <ChatSourceNote source={lastSource} />
+
+      <View style={styles.composer}>
+        <Input
+          value={input}
+          onChangeText={setInput}
+          placeholder="Write here…"
+          multiline
+          style={{ maxHeight: 100, flex: 1 }}
+        />
+        <Button title="Send" size="sm" onPress={send} disabled={!input.trim() || sending} style={{ marginLeft: 8 }} />
+      </View>
+      {messages.length > 0 && (
+        <Button
+          title="Save to journal"
+          variant="ghost"
+          onPress={saveToJournal}
+          loading={saving}
+          style={{ marginHorizontal: 20, marginBottom: 20 }}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 60, paddingBottom: 14 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 20, paddingBottom: 10 },
+});

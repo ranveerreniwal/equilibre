@@ -336,7 +336,7 @@ export default function ProfileScreen() {
           <Icon name="sparkle" size={20} color={palette.accent} />
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>AI-generated reflections</Text>
-            <Mini>Sends your journal/weekly summary to Anthropic for a personal note. Off still gives you a real, non-AI version.</Mini>
+            <Mini>Sends your journal/weekly summary to our AI provider (Groq) for a personal note. Off still gives you a real, non-AI version.</Mini>
           </View>
         </View>
         <Switch value={aiConsentEnabled} onValueChange={onToggleAiConsent} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />

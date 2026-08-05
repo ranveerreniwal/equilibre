@@ -272,7 +272,7 @@ export default function Mind() {
   const [reflectionBusy, setReflectionBusy] = useState(false);
   async function generateReflection() {
     // H2/0055: the weekly summary (mood, wins, streak, task reflections)
-    // only goes to Anthropic once consent is recorded server-side —
+    // only goes to the AI model once consent is recorded server-side —
     // declining still gets a real, warm reflection, just the non-AI
     // templated one. The route checks its own record of the choice this
     // triggers (lib/aiConsent.ts).
@@ -539,6 +539,40 @@ export default function Mind() {
           <View style={{ flex: 1 }}>
             <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Open your journal</Text>
             <Mini>{journalCount != null ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · ` : ''}Private to you, with a daily prompt</Mini>
+          </View>
+          <Icon name="trend" size={16} color={palette.textMuted} />
+        </Card>
+      </Pressable>
+
+      <Pressable onPress={() => router.push('/conversational-journal')} style={{ marginTop: 10 }}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="chat" size={22} color={palette.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Conversational journaling</Text>
+            <Mini>A real back-and-forth instead of a single prompt</Mini>
+          </View>
+          <Icon name="trend" size={16} color={palette.textMuted} />
+        </Card>
+      </Pressable>
+
+      <SectionLabel>CBT tools</SectionLabel>
+      <Pressable onPress={() => router.push('/distortion-catcher')}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="mind" size={22} color={palette.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Cognitive Distortion Catcher</Text>
+            <Mini>Write a worry, spot the pattern, get a gentle reframe</Mini>
+          </View>
+          <Icon name="trend" size={16} color={palette.textMuted} />
+        </Card>
+      </Pressable>
+
+      <Pressable onPress={() => router.push('/relationship-lab')} style={{ marginTop: 10 }}>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Icon name="community" size={22} color={palette.accent} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Relationship Lab</Text>
+            <Mini>Practice a hard conversation before having it for real</Mini>
           </View>
           <Icon name="trend" size={16} color={palette.textMuted} />
         </Card>

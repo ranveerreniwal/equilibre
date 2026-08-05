@@ -2,14 +2,15 @@
 // app/api/journal-prompt+api.ts — adaptive daily journal prompt.
 // ----------------------------------------------------------------------------
 // GET this endpoint to receive today's journaling prompt. If the user wrote
-// yesterday, we pass that entry to Claude and ask for a warm, specific
-// follow-up question. If not (or if AI isn't configured yet), we fall back to
-// a rotating library of gentle prompts so the feature always works.
+// yesterday, we pass that entry to the AI model (backend/lib/ai.ts, Groq)
+// and ask for a warm, specific follow-up question. If not (or if AI isn't
+// configured yet), we fall back to a rotating library of gentle prompts so
+// the feature always works.
 //
 // Privacy note: the journal is owner-only at the DB level. This route runs as
 // the user (via their token), so it can read their own entry — and no one
-// else's. The entry text is sent to Claude only to generate the next prompt;
-// we do not store anything Claude returns beyond the prompt string.
+// else's. The entry text is sent to the model only to generate the next
+// prompt; we do not store anything it returns beyond the prompt string.
 // ============================================================================
 
 import { getAuthed, hasAiConsent, json, serverError, withCors, corsPreflight } from '../lib/authed';
@@ -34,8 +35,8 @@ async function handleGET(req: Request): Promise<Response> {
   const authed = await getAuthed(req);
   if (!authed.ok) return json({ error: authed.error }, authed.status);
 
-  // H1/0055: journal text only ever gets read here — let alone sent to
-  // Anthropic — once the server's own record shows consent (lib/aiConsent.ts
+  // H1/0055: journal text only ever gets read here — let alone sent to the
+  // AI model — once the server's own record shows consent (lib/aiConsent.ts
   // records it via record_ai_consent()). Checked against the DB, not a
   // client-supplied query param, which used to be trusted verbatim. Without
   // it, skip straight to the library fallback; the entry is never even
@@ -63,7 +64,7 @@ async function handleGET(req: Request): Promise<Response> {
     return json({ prompt: fallbackPrompt(), source: 'library' });
   }
 
-  // Daily cap on the Claude call itself (migration 0036) — same pattern as
+  // Daily cap on the AI call itself (migration 0036) — same pattern as
   // verification-questions (0031). The library fallback below is free to
   // compute, so running out of quota just means a rotating prompt instead
   // of an AI-generated one, not an error.

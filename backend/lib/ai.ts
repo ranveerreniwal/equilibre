@@ -1,47 +1,68 @@
 // ============================================================================
-// backend/lib/ai.ts — server-side AI client, now Google Gemini instead of
-// Anthropic (Gemini has a genuinely free tier; Anthropic doesn't). Replaces
-// backend/lib/claude.ts — same call shape (callAI(userContent, opts) ->
-// ClaudeResult-shaped result) so the 3 call sites only needed an import/name
-// change, not a rewrite.
+// backend/lib/ai.ts — server-side AI client, now Groq instead of Gemini
+// (Gemini's key authenticated but was issued with 0 free-tier quota and
+// stayed that way; Groq's key was tested live against its real API and
+// actually has usable quota). Same call shape as before — callAI(userContent,
+// opts) -> ClaudeResult-shaped result — so the existing 3 call sites
+// (journal-prompt, weekly-reflection, verification-questions) needed zero
+// changes. Extended with an optional `history` for the newer multi-turn
+// features (Conversational Journaling, Relationship Lab) that need more than
+// one exchange — a plain OpenAI-style messages array, since Groq's API is
+// OpenAI-compatible.
 // ----------------------------------------------------------------------------
 // This module runs ONLY on the server (Expo API routes / edge functions). The
 // API key is read from a SERVER env var (no EXPO_PUBLIC_ prefix) so it is
-// never bundled into the client app. Get a free key at aistudio.google.com,
+// never bundled into the client app. Get a free key at console.groq.com,
 // then set:
 //
-//     GEMINI_API_KEY=AIza...
+//     GROQ_API_KEY=gsk_...
 //
 // in your server environment (.env.local for dev, hosting dashboard for
 // prod). Until then, callAI() returns a clear "not configured" result
 // instead of throwing, so the rest of the app keeps working on its non-AI
 // fallbacks — same graceful-degradation contract as before.
+//
+// Every response is also run through isAiOutputSafe() (backend/lib/
+// aiSafety.ts) before it's ever returned to a caller — a real enforcement
+// layer, not just a system-prompt request, and applied here once so it
+// covers every AI feature in the app automatically.
 // ============================================================================
 
-const MODEL = 'gemini-2.0-flash'; // adjust as you like — a free-tier-friendly model
-const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+import { isAiOutputSafe } from './aiSafety';
+
+const MODEL = 'llama-3.3-70b-versatile'; // fast, free-tier-friendly on Groq
+const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 export type ClaudeResult =
   | { ok: true; text: string }
   | { ok: false; error: string; notConfigured?: boolean };
 
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 interface AiCallOptions {
   system?: string;
   maxTokens?: number;
   temperature?: number;
+  // Prior turns, oldest first — userContent is appended as the newest user
+  // message. Omit for the existing single-shot routes; multi-turn features
+  // pass the conversation so far.
+  history?: ChatMessage[];
 }
 
 export async function callAI(
   userContent: string,
   opts: AiCallOptions = {},
 ): Promise<ClaudeResult> {
-  const key = process.env.GEMINI_API_KEY;
+  const key = process.env.GROQ_API_KEY;
   if (!key) {
     // Graceful, not fatal — lets you ship the app and add the key later.
     return {
       ok: false,
       notConfigured: true,
-      error: 'AI features are not configured yet. Add GEMINI_API_KEY on the server to enable them.',
+      error: 'AI features are not configured yet. Add GROQ_API_KEY on the server to enable them.',
     };
   }
 
@@ -52,40 +73,50 @@ export async function callAI(
   const timeout = setTimeout(() => controller.abort(), 30_000);
 
   try {
-    const res = await fetch(`${GEMINI_API_URL}?key=${key}`, {
+    const messages = [
+      ...(opts.system ? [{ role: 'system', content: opts.system }] : []),
+      ...(opts.history ?? []),
+      { role: 'user', content: userContent },
+    ];
+
+    const res = await fetch(GROQ_API_URL, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${key}`,
+      },
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: userContent }] }],
-        ...(opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {}),
-        generationConfig: {
-          maxOutputTokens: opts.maxTokens ?? 1024,
-          temperature: opts.temperature ?? 0.7,
-        },
+        model: MODEL,
+        messages,
+        max_tokens: opts.maxTokens ?? 1024,
+        temperature: opts.temperature ?? 0.7,
       }),
       signal: controller.signal,
     });
 
     if (!res.ok) {
       const detail = await safeErr(res);
-      return { ok: false, error: `Gemini API error (${res.status}): ${detail}` };
+      return { ok: false, error: `Groq API error (${res.status}): ${detail}` };
     }
 
     const data = await res.json();
-    // Candidates -> content.parts[] -> text, same "concatenate text parts"
-    // shape as Anthropic's content blocks.
-    const text: string = (data.candidates?.[0]?.content?.parts ?? [])
-      .map((p: any) => p.text ?? '')
-      .join('\n')
-      .trim();
+    const text: string = (data.choices?.[0]?.message?.content ?? '').trim();
 
-    if (!text) return { ok: false, error: 'Gemini returned an empty response.' };
+    if (!text) return { ok: false, error: 'Groq returned an empty response.' };
+    // Real enforcement, not just a system-prompt request — see
+    // backend/lib/aiSafety.ts's header. Logged server-side (never surfaced
+    // to the user as anything other than "use the template instead") so a
+    // pattern of trips is actually visible to whoever's watching logs.
+    if (!isAiOutputSafe(text)) {
+      console.error('[ai] output failed safety check, falling back to caller template');
+      return { ok: false, error: 'AI response failed a safety check.' };
+    }
     return { ok: true, text };
   } catch (e: any) {
     if (e?.name === 'AbortError') {
-      return { ok: false, error: 'Gemini API timed out.' };
+      return { ok: false, error: 'Groq API timed out.' };
     }
-    return { ok: false, error: `Network error contacting Gemini: ${e?.message ?? e}` };
+    return { ok: false, error: `Network error contacting Groq: ${e?.message ?? e}` };
   } finally {
     clearTimeout(timeout);
   }

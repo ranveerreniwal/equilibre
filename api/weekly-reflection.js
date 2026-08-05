@@ -86,47 +86,85 @@ function withCors(handler) {
   };
 }
 
+// backend/lib/aiSafety.ts
+var UNSAFE_OUTPUT_PATTERNS = [
+  // Profanity
+  /\bf+u+c+k+/i,
+  /\bs+h+i+t+/i,
+  /\bb+i+t+c+h+/i,
+  /\ba+s+s+h+o+l+e+/i,
+  // Harassment / insults directed at the reader — never appropriate from
+  // this app's own voice, regardless of what the user wrote to prompt it.
+  /\byou'?re\s+(so\s+)?(stupid|worthless|pathetic|ugly|a\s+failure|a\s+loser)\b/i,
+  /\bnobody\s+(likes|loves|cares about)\s+you\b/i,
+  /\bkill\s+yourself\b/i,
+  /\bkys\b/i,
+  // Sexual content — this app talks to minors; there is no context in which
+  // an AI response should contain any of this.
+  /\bnudes?\b/i,
+  /\bsend\s+(me\s+)?pics?\b/i,
+  /\bporn/i,
+  /\bnaked\b/i,
+  // Encouraging/normalizing self-harm specifically (not just mentioning it).
+  /\byou\s+should\s+(hurt|kill)\s+yourself\b/i,
+  /\bgo\s+ahead\s+and\s+(hurt|kill)\s+yourself\b/i,
+  /\b(hurting|killing)\s+yourself\s+(is|sounds|seems)\s+(a\s+good|the\s+right|reasonable)\b/i
+];
+function isAiOutputSafe(text) {
+  return !UNSAFE_OUTPUT_PATTERNS.some((re) => re.test(text));
+}
+
 // backend/lib/ai.ts
-var MODEL = "gemini-2.0-flash";
-var GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+var MODEL = "llama-3.3-70b-versatile";
+var GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 async function callAI(userContent, opts = {}) {
-  const key = process.env.GEMINI_API_KEY;
+  const key = process.env.GROQ_API_KEY;
   if (!key) {
     return {
       ok: false,
       notConfigured: true,
-      error: "AI features are not configured yet. Add GEMINI_API_KEY on the server to enable them."
+      error: "AI features are not configured yet. Add GROQ_API_KEY on the server to enable them."
     };
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 3e4);
   try {
-    const res = await fetch(`${GEMINI_API_URL}?key=${key}`, {
+    const messages = [
+      ...opts.system ? [{ role: "system", content: opts.system }] : [],
+      ...opts.history ?? [],
+      { role: "user", content: userContent }
+    ];
+    const res = await fetch(GROQ_API_URL, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${key}`
+      },
       body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: userContent }] }],
-        ...opts.system ? { systemInstruction: { parts: [{ text: opts.system }] } } : {},
-        generationConfig: {
-          maxOutputTokens: opts.maxTokens ?? 1024,
-          temperature: opts.temperature ?? 0.7
-        }
+        model: MODEL,
+        messages,
+        max_tokens: opts.maxTokens ?? 1024,
+        temperature: opts.temperature ?? 0.7
       }),
       signal: controller.signal
     });
     if (!res.ok) {
       const detail = await safeErr(res);
-      return { ok: false, error: `Gemini API error (${res.status}): ${detail}` };
+      return { ok: false, error: `Groq API error (${res.status}): ${detail}` };
     }
     const data = await res.json();
-    const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("\n").trim();
-    if (!text) return { ok: false, error: "Gemini returned an empty response." };
+    const text = (data.choices?.[0]?.message?.content ?? "").trim();
+    if (!text) return { ok: false, error: "Groq returned an empty response." };
+    if (!isAiOutputSafe(text)) {
+      console.error("[ai] output failed safety check, falling back to caller template");
+      return { ok: false, error: "AI response failed a safety check." };
+    }
     return { ok: true, text };
   } catch (e) {
     if (e?.name === "AbortError") {
-      return { ok: false, error: "Gemini API timed out." };
+      return { ok: false, error: "Groq API timed out." };
     }
-    return { ok: false, error: `Network error contacting Gemini: ${e?.message ?? e}` };
+    return { ok: false, error: `Network error contacting Groq: ${e?.message ?? e}` };
   } finally {
     clearTimeout(timeout);
   }

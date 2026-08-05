@@ -299,12 +299,12 @@ export default function Home() {
     if (!genRemaining) {
       return show('Daily generation limit reached — more tomorrow.', 'error');
     }
-    // Non-AI fallback (no Anthropic key configured yet): pick from the
-    // pools for the user's selected focus areas rather than calling out
-    // anywhere. The server still validates the text and enforces the daily
-    // generation cap — this isn't just client-side flavor. Late-night items
-    // (e.g. "step outside") are filtered by device local time — never serve
-    // an outdoor suggestion at 11pm.
+    // Non-AI, pool-based generation — this feature has never called out to
+    // any AI provider, always picks from the pools for the user's selected
+    // focus areas. The server still validates the text and enforces the
+    // daily generation cap — this isn't just client-side flavor. Late-night
+    // items (e.g. "step outside") are filtered by device local time — never
+    // serve an outdoor suggestion at 11pm.
     const timeBand = currentTimeBand();
     const pool = selectedAreas
       .flatMap((a) => CHALLENGE_POOL[a]?.[tier] ?? [])
@@ -344,8 +344,8 @@ export default function Home() {
   }
 
   function addMyGoal() {
-    // No Anthropic key configured yet, so "AI-tracked" is honest-but-manual
-    // for now: you write the goal, there's no automatic progress detection.
+    // "AI-tracked" is honest-but-manual for now: you write the goal, there's
+    // no automatic progress detection.
     prompt('Add a goal', 'What are you working toward?', (text) => {
       if (!text?.trim()) return;
       setMyGoals((prev) => [...prev, { id: `goal-${Date.now()}`, text: text.trim() }]);

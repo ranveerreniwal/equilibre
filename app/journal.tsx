@@ -59,8 +59,8 @@ export default function Journal() {
       setLoadingEntries(false);
       return;
     }
-    // H1/0055: yesterday's entry only gets sent to Anthropic for an adaptive
-    // prompt once consent is recorded server-side — declining still gets a
+    // H1/0055: yesterday's entry only gets sent to the AI model for an
+    // adaptive prompt once consent is recorded server-side — declining still gets a
     // real prompt, just from the non-AI library instead. The route checks
     // its own record of the choice this triggers (lib/aiConsent.ts), so
     // there's nothing to pass along here beyond just asking.
