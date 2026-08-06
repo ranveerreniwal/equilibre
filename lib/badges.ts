@@ -102,6 +102,13 @@ export const BADGES: BadgeDef[] = [
   { key: 'wheelspinner', name: 'Wheel spinner', glyph: '🎡', focus: 'study', how: 'Spin the study wheel 3 times.', target: 3, progress: s => s.wheelSpins, earned: s => s.wheelSpins >= 3 },
   { key: 'focusfinisher', name: 'Focus finisher', glyph: '⏱️', focus: 'study', how: 'Finish at least one focus timer session.', target: 1, progress: s => s.focusSessions, earned: s => s.focusSessions >= 1 },
   { key: 'streak30', name: '30-day streak', glyph: '🌟', focus: '', how: 'Keep a daily streak going for 30 days.', target: 30, progress: s => s.streak, earned: s => s.streak >= 30 },
+  // Long-streak identity tier, one rung above the existing 7/30-day badges —
+  // once earned, isEarned()'s earnedBadgeKeys check keeps it forever even
+  // after the streak that triggered it eventually breaks, same as every
+  // other badge here (see that function's own comment) — so unlike a plain
+  // stat display, this is a durable "you are someone who did this" marker.
+  { key: 'streak100', name: '100-day streak', glyph: '💯', focus: '', how: 'Keep a daily streak going for 100 days.', target: 100, progress: s => s.streak, earned: s => s.streak >= 100 },
+  { key: 'streak365', name: 'One year strong', glyph: '👑', focus: '', how: 'Keep a daily streak going for a full year.', target: 365, progress: s => s.streak, earned: s => s.streak >= 365 },
   { key: 'allbalanced', name: 'All 5 balanced', glyph: '🏆', focus: '', how: 'Make progress in all five focus areas.', target: 1, progress: s => (s.tobaccoDays >= 1 && s.alcoholFreeDays >= 1 && s.moodCount >= 1 && s.focusSessions >= 1 ? 1 : 0), earned: s => s.tobaccoDays >= 1 && s.alcoholFreeDays >= 1 && s.moodCount >= 1 && s.focusSessions >= 1 },
   { key: 'nightowl', name: 'Night owl', glyph: '🌙', focus: '', how: 'Use the app late at night (11 PM–5 AM).', target: 1, progress: s => (s.nightOwlEarned ? 1 : 0), earned: s => s.nightOwlEarned },
   { key: 'smokefree30', name: '30 days smoke-free', glyph: '🚭', focus: 'tobacco', how: 'Stay tobacco-free for 30 days.', target: 30, progress: s => s.tobaccoDays, earned: s => s.tobaccoDays >= 30 },
