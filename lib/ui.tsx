@@ -56,10 +56,19 @@ export function Button(props: {
   loading?: boolean;
   disabled?: boolean;
   danger?: boolean; // ghost-only: red text/border for a destructive choice
+  // Every screen used to hand-guess a pixel width for anything that wasn't a
+  // full-width form submit — 20 different one-off numbers across the app,
+  // none matching (a "Rename" button 100px wide, a "See all badges" button
+  // 150px wide, etc.), each either too tight or leaving an awkward dead gap.
+  // fullWidth=false makes the button hug its own title/icon instead: one
+  // real sizing rule everywhere, not a fresh guess per screen. Pair two of
+  // them with style={{flex:1}} each for an even split row (already this
+  // app's convention for action pairs — see tobacco.tsx's free-day buttons).
+  fullWidth?: boolean;
   style?: ViewStyle;
 }) {
   const { palette } = useTheme();
-  const { title, onPress, variant = 'primary', size = 'md', icon, loading, disabled, danger, style } = props;
+  const { title, onPress, variant = 'primary', size = 'md', icon, loading, disabled, danger, fullWidth = true, style } = props;
   const isPrimary = variant === 'primary';
   const isDark = variant === 'dark';
   const isDisabled = disabled || loading;
@@ -93,6 +102,7 @@ export function Button(props: {
           style={[
             styles.btn,
             sm && styles.btnSm,
+            !fullWidth && styles.btnHug,
             {
               backgroundColor: bg,
               borderColor: border,
@@ -537,6 +547,18 @@ const styles = StyleSheet.create({
   btnSm: {
     paddingVertical: 12,
     borderRadius: 13,
+  },
+  // alignSelf:'flex-start' matters whenever the parent doesn't already
+  // constrain width itself (a plain column View defaults to
+  // alignItems:'stretch', which would otherwise silently pull this right
+  // back to full width) — harmless in a flexDirection:'row' parent, where
+  // the row's main axis already governs sizing. A genuinely centered lone
+  // button (e.g. AppLockGate's PIN screen) overrides this with its own
+  // explicit alignSelf:'center'.
+  btnHug: {
+    width: undefined,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 20,
   },
   input: {
     width: '100%',

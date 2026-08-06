@@ -74,7 +74,7 @@ export function AppLockGate() {
         style={{ width: 200, textAlign: 'center' }}
       />
       {!!error && <Text style={{ color: palette.danger, marginTop: 8, fontSize: 13 }}>{error}</Text>}
-      <Button title="Unlock" onPress={submit} loading={busy} style={{ marginTop: 16, width: 200 }} />
+      <Button title="Unlock" fullWidth={false} onPress={submit} loading={busy} style={{ marginTop: 16, alignSelf: 'center' }} />
     </View>
   );
 }

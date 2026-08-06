@@ -283,8 +283,8 @@ export default function Pets() {
                   : `${activePet.care_points % CARE_POINTS_PER_STAGE}/${CARE_POINTS_PER_STAGE} to ${GROWTH_STAGE_LABEL[activePet.growth_stage + 1]}`}
               </Mini>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                <Button title="Do a trick" variant="ghost" size="sm" onPress={doTrick} disabled={trickPlaying} style={{ width: 120 }} />
-                <Button title="Rename" variant="ghost" size="sm" onPress={() => doRename(activePet)} style={{ width: 100 }} />
+                <Button title="Do a trick" variant="ghost" size="sm" fullWidth={false} onPress={doTrick} disabled={trickPlaying} style={{ flex: 1 }} />
+                <Button title="Rename" variant="ghost" size="sm" fullWidth={false} onPress={() => doRename(activePet)} style={{ flex: 1 }} />
               </View>
             </>
           ) : (
@@ -340,7 +340,7 @@ export default function Pets() {
                   <Text style={{ color: palette.text, flex: 1 }}>
                     {SPECIES_INFO[g.speciesKey].emoji} {g.count} Full Grown {NEON_LABEL[g.neonLevel] || ''} {SPECIES_INFO[g.speciesKey].name}s
                   </Text>
-                  <Button title={`Make ${NEON_LABEL[g.neonLevel + 1]}`} size="sm" onPress={() => onCombine(g.speciesKey, g.neonLevel)} style={{ width: 140 }} />
+                  <Button title={`Make ${NEON_LABEL[g.neonLevel + 1]}`} size="sm" fullWidth={false} onPress={() => onCombine(g.speciesKey, g.neonLevel)} />
                 </View>
               ))}
             </View>
@@ -405,7 +405,7 @@ export default function Pets() {
                   {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${petDisplayName(o.offer_pet)}` : 'Your pet'}
                   {' → wants '}{o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
                 </Text>
-                <Button title="Cancel" variant="ghost" size="sm" onPress={() => onCancelOffer(o)} style={{ width: 80 }} />
+                <Button title="Cancel" variant="ghost" size="sm" fullWidth={false} onPress={() => onCancelOffer(o)} />
               </View>
             ))}
           </Card>
@@ -429,8 +429,8 @@ export default function Pets() {
                 <Button
                   title="Accept"
                   size="sm"
+                  fullWidth={false}
                   onPress={() => { setAcceptingOfferId(o.id); setOfferingPetPicker(true); }}
-                  style={{ width: 80 }}
                 />
               </View>
               {acceptingOfferId === o.id && offeringPetPicker && (
@@ -445,7 +445,7 @@ export default function Pets() {
                       ))}
                     </View>
                   )}
-                  <Button title="Never mind" variant="ghost" size="sm" onPress={() => setAcceptingOfferId(null)} style={{ width: 110 }} />
+                  <Button title="Never mind" variant="ghost" size="sm" fullWidth={false} onPress={() => setAcceptingOfferId(null)} />
                 </View>
               )}
             </View>

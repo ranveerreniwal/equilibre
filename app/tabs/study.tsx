@@ -527,7 +527,7 @@ export default function Study() {
         ) : (
           <Text style={{ color: palette.text, marginTop: 8, textAlign: 'center' }}>No companion yet — hatch one in the Pets tab.</Text>
         )}
-        <Button title="Visit Pets" variant="ghost" size="sm" onPress={() => router.push('/tabs/pets')} style={{ width: 140, marginTop: 10 }} />
+        <Button title="Visit Pets" variant="ghost" size="sm" fullWidth={false} onPress={() => router.push('/tabs/pets')} style={{ marginTop: 10 }} />
       </Card>
 
       <Card>
@@ -666,7 +666,7 @@ export default function Study() {
             <Text style={{ fontWeight: '700', color: palette.text }}>Calming Sounds</Text>
             <Mini>Background audio to study to — plays while you focus.</Mini>
           </View>
-          <Button title="Open" variant="ghost" size="sm" onPress={() => router.push('/audio')} style={{ width: 90, marginVertical: 0 }} />
+          <Button title="Open" variant="ghost" size="sm" fullWidth={false} onPress={() => router.push('/audio')} style={{ marginVertical: 0 }} />
         </View>
       </Card>
 

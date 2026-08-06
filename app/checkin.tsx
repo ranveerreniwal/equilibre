@@ -140,7 +140,7 @@ function CheckinCelebration({ visible, streak, xp, tone, onDone }: { visible: bo
                 ? toneText(tone, { gentle: `A full week, banked. That's real momentum.`, direct: `${streak} days straight. That's not luck, that's discipline.` })
                 : toneText(tone, { gentle: 'Another day banked — small and steady.', direct: "That's one more day you didn't skip." })}
             </Text>
-            <Button title="Nice!" onPress={onDone} style={{ marginTop: 20, width: 160 }} />
+            <Button title="Nice!" fullWidth={false} onPress={onDone} style={{ marginTop: 20, alignSelf: 'center' }} />
           </Animated.View>
         </View>
       </Animated.View>

@@ -136,8 +136,8 @@ export default function SupportScreen() {
               <Text style={{ fontWeight: '600', color: palette.text }} numberOfLines={1}>{c.name}</Text>
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Button title="Call" size="sm" onPress={() => callContact(c)} style={{ width: 72 }} />
-              <Button title="Text" size="sm" variant="ghost" onPress={() => messageContact(c)} style={{ width: 68 }} />
+              <Button title="Call" size="sm" fullWidth={false} onPress={() => callContact(c)} style={{ flex: 1 }} />
+              <Button title="Text" size="sm" variant="ghost" fullWidth={false} onPress={() => messageContact(c)} style={{ flex: 1 }} />
               <Pressable onPress={() => removeContact(c.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove contact">
                 <Text style={{ color: palette.textMuted, fontSize: 18 }}>×</Text>
               </Pressable>

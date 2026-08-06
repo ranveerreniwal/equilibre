@@ -150,7 +150,7 @@ export function HatchModal({ egg, onDone, onError }: { egg: UserEgg | null; onDo
               {pet.is_shiny && <Text style={styles.shinyLabel}>✨ SHINY! ✨</Text>}
               <Text style={styles.rarityLabel}>{RARITY_LABEL[pet.rarity]}!</Text>
               <Text style={styles.petName}>{pet.nickname}</Text>
-              <Button title="Nice!" onPress={() => onDone(pet)} style={{ marginTop: 20, width: 160 }} />
+              <Button title="Nice!" fullWidth={false} onPress={() => onDone(pet)} style={{ marginTop: 20, alignSelf: 'center' }} />
             </Animated.View>
           </>
         )}

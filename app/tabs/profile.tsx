@@ -423,7 +423,7 @@ export default function ProfileScreen() {
       <SectionLabel>Achievement badges</SectionLabel>
       <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Mini>{badgeCount} of {BADGES.length} earned</Mini>
-        <Button title="See all badges" variant="ghost" size="sm" onPress={() => router.push('/badges')} style={{ width: 150 }} />
+        <Button title="See all badges" variant="ghost" size="sm" fullWidth={false} onPress={() => router.push('/badges')} />
       </Card>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -442,7 +442,7 @@ export default function ProfileScreen() {
               {owned ? (
                 <Mini style={{ color: palette.good }}>Owned</Mini>
               ) : (
-                <Button title={`🌸 ${a.cost}`} variant="ghost" size="sm" loading={busyItem === a.key} onPress={() => buy(a.key, a.cost)} style={{ width: 90 }} />
+                <Button title={`🌸 ${a.cost}`} variant="ghost" size="sm" fullWidth={false} loading={busyItem === a.key} onPress={() => buy(a.key, a.cost)} />
               )}
             </View>
           );
@@ -467,12 +467,12 @@ export default function ProfileScreen() {
               {stackable ? (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   {owned && <Mini style={{ color: palette.good }}>×{qty}</Mini>}
-                  <Button title={`🌸 ${r.cost}`} variant="ghost" size="sm" loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} style={{ width: 90 }} />
+                  <Button title={`🌸 ${r.cost}`} variant="ghost" size="sm" fullWidth={false} loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} />
                 </View>
               ) : owned ? (
                 <Mini style={{ color: palette.good }}>Owned</Mini>
               ) : (
-                <Button title={`🌸 ${r.cost}`} variant="ghost" size="sm" loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} style={{ width: 90 }} />
+                <Button title={`🌸 ${r.cost}`} variant="ghost" size="sm" fullWidth={false} loading={busyItem === r.key} onPress={() => buy(r.key, r.cost)} />
               )}
             </View>
           );

@@ -502,7 +502,7 @@ export default function Mind() {
         <Mini style={{ marginBottom: 10 }}>Drop in a small win — anything you're proud of.</Mini>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Input placeholder="e.g. Went for a walk today" value={winText} onChangeText={setWinText} maxLength={120} style={{ flex: 1 }} />
-          <Button title="Add" size="sm" onPress={submitWin} loading={submittingWin} style={{ width: 90 }} />
+          <Button title="Add" size="sm" fullWidth={false} onPress={submitWin} loading={submittingWin} />
         </View>
         {wins.length > 0 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
@@ -521,7 +521,7 @@ export default function Mind() {
           <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Write to yourself</Text>
           <Mini>Sealed for 30 days, with room for photos</Mini>
         </View>
-        <Button title="Open" variant="ghost" size="sm" onPress={() => router.push('/letter')} style={{ width: 90 }} />
+        <Button title="Open" variant="ghost" size="sm" fullWidth={false} onPress={() => router.push('/letter')} />
       </Card>
 
       <SectionLabel>Weekly reflection</SectionLabel>
