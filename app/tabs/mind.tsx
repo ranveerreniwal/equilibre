@@ -26,6 +26,7 @@ import { useLocalState } from '../../lib/localStore';
 import { MIND_KEY, DEFAULT_MIND, PREMIUM_KEY, DEFAULT_PREMIUM } from '../../lib/trackers';
 import { getInventory } from '../../lib/pet';
 import { pickRelevantWin } from '../../lib/pastWins';
+import { mostDueDistortion, markDistortionReviewed, DistortionRecord } from '../../lib/distortionHistory';
 
 // Exported so app/onboarding.tsx's day-1 mood chip (Tier 2.x "payoff moment")
 // can reuse the exact same options instead of a second, driftable copy.
@@ -89,6 +90,18 @@ export default function Mind() {
   useFocusEffect(useCallback(() => {
     getInventory().then((inv) => setCustomMoodIcons((inv['mood_icons_custom'] ?? 0) > 0));
   }, []));
+
+  // ---- worth revisiting (distortion patterns due for a re-read) -------------
+  const [dueDistortion, setDueDistortion] = useState<DistortionRecord | null>(null);
+  useFocusEffect(useCallback(() => {
+    mostDueDistortion().then(setDueDistortion);
+  }, []));
+  async function reviewDistortion() {
+    if (!dueDistortion) return;
+    await markDistortionReviewed(dueDistortion.name);
+    show('Nice — marked as reviewed', 'success');
+    setDueDistortion(await mostDueDistortion());
+  }
 
   // ---- mood -----------------------------------------------------------------
   // -1 = nothing picked yet — was defaulting to index 2 ("good"), which made
@@ -567,6 +580,20 @@ export default function Mind() {
           <Icon name="trend" size={16} color={palette.textMuted} />
         </Card>
       </Pressable>
+
+      {dueDistortion && (
+        <Card variant="tint" style={{ marginTop: 10 }}>
+          <Mini>Worth revisiting</Mini>
+          <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 15, color: palette.accent, marginTop: 4 }}>
+            {dueDistortion.name}
+          </Text>
+          <Text style={{ fontSize: 13, color: palette.text, lineHeight: 19, marginTop: 6 }} numberOfLines={3}>
+            {dueDistortion.reframe}
+          </Text>
+          <Mini style={{ marginTop: 6 }}>This pattern has come up {dueDistortion.timesSeen}x — worth a re-read.</Mini>
+          <Button title="Reviewed" variant="ghost" size="sm" fullWidth={false} onPress={reviewDistortion} style={{ marginTop: 10 }} />
+        </Card>
+      )}
 
       <Pressable onPress={() => router.push('/relationship-lab')} style={{ marginTop: 10 }}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

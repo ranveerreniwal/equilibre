@@ -19,6 +19,7 @@ import { useLocalState } from '../lib/localStore';
 import { TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
 import { apiPost } from '../lib/api';
 import { ensureAiConsent } from '../lib/aiConsent';
+import { recordDistortion } from '../lib/distortionHistory';
 
 interface DistortionResponse {
   distortion: string | null;
@@ -51,6 +52,9 @@ export default function DistortionCatcher() {
       return;
     }
     setResult(res);
+    if (res.distortionName && res.reframe) {
+      recordDistortion(res.distortionName, res.reframe);
+    }
   }
 
   function reset() {
