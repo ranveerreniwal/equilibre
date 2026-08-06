@@ -238,8 +238,8 @@ export default function TobaccoScreen() {
       )}
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        <Button title="Log smoke-free day" icon="check" variant="ghost" size="sm" onPress={logSmokeFreeDay} style={{ flex: 1 }} />
-        <Button title="Had one" variant="ghost" size="sm" onPress={relapse} style={{ flex: 1 }} />
+        <Button title="Log smoke-free day" icon="check" variant="ghost" size="sm" fullWidth={false} onPress={logSmokeFreeDay} style={{ flex: 1 }} />
+        <Button title="Had one" variant="ghost" size="sm" fullWidth={false} onPress={relapse} style={{ flex: 1 }} />
       </View>
 
       <SectionLabel>Your recovery</SectionLabel>

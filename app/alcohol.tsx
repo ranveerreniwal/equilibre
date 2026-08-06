@@ -180,8 +180,8 @@ export default function AlcoholScreen() {
       </Card>
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
-        <Button title="Drink-free today" icon="check" size="sm" onPress={() => markToday('free')} style={{ flex: 1 }} />
-        <Button title="Log a drink" variant="ghost" size="sm" onPress={confirmLogDrink} style={{ flex: 1 }} />
+        <Button title="Drink-free today" icon="check" size="sm" fullWidth={false} onPress={() => markToday('free')} style={{ flex: 1 }} />
+        <Button title="Log a drink" variant="ghost" size="sm" fullWidth={false} onPress={confirmLogDrink} style={{ flex: 1 }} />
       </View>
 
       {!cravingOpen ? (

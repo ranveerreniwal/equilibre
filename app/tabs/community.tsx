@@ -424,8 +424,8 @@ export default function Community() {
               <View style={{ marginTop: 10 }}>
                 <Input placeholder="Write a kind reply…" value={replyBody} onChangeText={setReplyBody} />
                 <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                  <Button title="Reply" size="sm" onPress={() => reply(p.id)} loading={replyBusy} style={{ flex: 1 }} />
-                  <Button title="Cancel" variant="ghost" size="sm" onPress={() => { setReplyTo(null); setReplyBody(''); }} style={{ flex: 1 }} />
+                  <Button title="Reply" size="sm" fullWidth={false} onPress={() => reply(p.id)} loading={replyBusy} style={{ flex: 1 }} />
+                  <Button title="Cancel" variant="ghost" size="sm" fullWidth={false} onPress={() => { setReplyTo(null); setReplyBody(''); }} style={{ flex: 1 }} />
                 </View>
               </View>
             )}

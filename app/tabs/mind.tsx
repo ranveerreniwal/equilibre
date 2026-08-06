@@ -444,10 +444,11 @@ export default function Mind() {
             ))}
           </View>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Button title="Close" variant="ghost" size="sm" onPress={() => setGroundOpen(false)} style={{ flex: 1 }} />
+            <Button title="Close" variant="ghost" size="sm" fullWidth={false} onPress={() => setGroundOpen(false)} style={{ flex: 1 }} />
             <Button
               title={groundStep < GROUNDING_STEPS.length - 1 ? 'Next' : 'Finish'}
               size="sm"
+              fullWidth={false}
               onPress={groundNext}
               disabled={!groundAnswers[groundStep].trim()}
               style={{ flex: 1 }}
@@ -463,8 +464,8 @@ export default function Mind() {
         </Text>
         {!!affirmation.author && <Mini style={{ marginTop: 6 }}>— {affirmation.author}</Mini>}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12, width: '100%' }}>
-          <Button title="New affirmation" variant="ghost" size="sm" onPress={newAffirmation} style={{ flex: 1 }} />
-          <Button title="Browse quotes" variant="ghost" size="sm" onPress={() => router.push('/quotes')} style={{ flex: 1 }} />
+          <Button title="New affirmation" variant="ghost" size="sm" fullWidth={false} onPress={newAffirmation} style={{ flex: 1 }} />
+          <Button title="Browse quotes" variant="ghost" size="sm" fullWidth={false} onPress={() => router.push('/quotes')} style={{ flex: 1 }} />
         </View>
       </Card>
 

@@ -84,8 +84,8 @@ export function usePrompt() {
               style={{ marginTop: 14 }}
             />
             <View style={styles.row}>
-              <Button title="Cancel" variant="ghost" onPress={cancel} style={{ flex: 1 }} />
-              <Button title="OK" onPress={submit} style={{ flex: 1 }} />
+              <Button title="Cancel" variant="ghost" fullWidth={false} onPress={cancel} style={{ flex: 1 }} />
+              <Button title="OK" fullWidth={false} onPress={submit} style={{ flex: 1 }} />
             </View>
           </View>
         </KeyboardAvoidingView>

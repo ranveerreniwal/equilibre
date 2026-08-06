@@ -156,8 +156,8 @@ export function useTaskVerification() {
             )}
 
             <View style={styles.row}>
-              <Button title="Not now" variant="ghost" onPress={cancel} style={{ flex: 1 }} />
-              <Button title="Mark done" onPress={submit} disabled={!canSubmit} style={{ flex: 1 }} />
+              <Button title="Not now" variant="ghost" fullWidth={false} onPress={cancel} style={{ flex: 1 }} />
+              <Button title="Mark done" fullWidth={false} onPress={submit} disabled={!canSubmit} style={{ flex: 1 }} />
             </View>
             <Button title="Skip these questions" variant="ghost" size="sm" onPress={skip} style={{ marginTop: 4 }} />
           </View>

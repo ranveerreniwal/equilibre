@@ -207,8 +207,8 @@ export default function VapingScreen() {
       </Card>
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
-        <Button title="Vape-free today" icon="check" size="sm" onPress={() => markToday('free')} style={{ flex: 1 }} />
-        <Button title="Log a vape" variant="ghost" size="sm" onPress={confirmLogVape} style={{ flex: 1 }} />
+        <Button title="Vape-free today" icon="check" size="sm" fullWidth={false} onPress={() => markToday('free')} style={{ flex: 1 }} />
+        <Button title="Log a vape" variant="ghost" size="sm" fullWidth={false} onPress={confirmLogVape} style={{ flex: 1 }} />
       </View>
 
       {!cravingOpen ? (

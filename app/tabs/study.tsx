@@ -556,11 +556,12 @@ export default function Study() {
           <Button
             title={pomoRunning ? 'Pause' : 'Start'}
             size="sm"
+            fullWidth={false}
             onPress={togglePomo}
             disabled={pomoPhase === 'complete'}
             style={{ flex: 1 }}
           />
-          <Button title="Reset" variant="ghost" size="sm" onPress={resetPomo} style={{ flex: 1 }} />
+          <Button title="Reset" variant="ghost" size="sm" fullWidth={false} onPress={resetPomo} style={{ flex: 1 }} />
         </View>
       </Card>
 
@@ -601,8 +602,8 @@ export default function Study() {
           <Pill label="Custom" active={!BREAK_PRESETS.includes(customBreakMins)} onPress={promptCustomBreakLength} />
         </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-          <Button title={customRunning ? 'Pause' : 'Start'} size="sm" onPress={toggleCustom} style={{ flex: 1 }} />
-          <Button title="Reset" variant="ghost" size="sm" onPress={resetCustom} style={{ flex: 1 }} />
+          <Button title={customRunning ? 'Pause' : 'Start'} size="sm" fullWidth={false} onPress={toggleCustom} style={{ flex: 1 }} />
+          <Button title="Reset" variant="ghost" size="sm" fullWidth={false} onPress={resetCustom} style={{ flex: 1 }} />
         </View>
       </Card>
 
@@ -627,8 +628,8 @@ export default function Study() {
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="‹" variant="ghost" size="sm" onPress={() => stepCard(-1)} style={{ width: 44 }} />
-              <Button title="Still learning" variant="ghost" size="sm" onPress={() => markCard(false)} style={{ flex: 1 }} />
-              <Button title="Got it" size="sm" onPress={() => markCard(true)} style={{ flex: 1 }} />
+              <Button title="Still learning" variant="ghost" size="sm" fullWidth={false} onPress={() => markCard(false)} style={{ flex: 1 }} />
+              <Button title="Got it" size="sm" fullWidth={false} onPress={() => markCard(true)} style={{ flex: 1 }} />
               <Button title="›" variant="ghost" size="sm" onPress={() => stepCard(1)} style={{ width: 44 }} />
             </View>
           </>
@@ -636,8 +637,8 @@ export default function Study() {
           <Mini style={{ textAlign: 'center', marginVertical: 20 }}>No flashcards yet — add your first below.</Mini>
         )}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-          <Button title="+ Add flashcard" variant="ghost" size="sm" onPress={addFlashcard} style={{ flex: 1 }} />
-          {currentCard && <Button title="Delete card" variant="ghost" size="sm" onPress={deleteFlashcard} style={{ flex: 1 }} />}
+          <Button title="+ Add flashcard" variant="ghost" size="sm" fullWidth={false} onPress={addFlashcard} style={{ flex: 1 }} />
+          {currentCard && <Button title="Delete card" variant="ghost" size="sm" fullWidth={false} onPress={deleteFlashcard} style={{ flex: 1 }} />}
         </View>
       </Card>
 
@@ -687,8 +688,8 @@ export default function Study() {
           {wheelResult ? wheelResult : spinning ? '…' : 'Give it a spin →'}
         </Text>
         <View style={{ flexDirection: 'row', gap: 10, width: '100%' }}>
-          <Button title="Spin" size="sm" onPress={spinWheel} loading={spinning} style={{ flex: 1 }} />
-          <Button title="Edit subjects" icon="pencil" variant="ghost" size="sm" onPress={editSubjects} style={{ flex: 1 }} />
+          <Button title="Spin" size="sm" fullWidth={false} onPress={spinWheel} loading={spinning} style={{ flex: 1 }} />
+          <Button title="Edit subjects" icon="pencil" variant="ghost" size="sm" fullWidth={false} onPress={editSubjects} style={{ flex: 1 }} />
         </View>
       </Card>
 
