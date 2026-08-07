@@ -76,6 +76,11 @@ export default function VapingScreen() {
   const week = last7Days();
   const freeDaysCount = week.filter((d) => vape.weekLog[d] === 'free').length;
   const vapeDaysCount = week.filter((d) => vape.weekLog[d] === 'vape').length;
+  // Every unlogged day renders a small non-zero stub bar (so the chart isn't
+  // a flat invisible line) — but a week with NO real entries at all then
+  // reads as a wall of tiny stubs with no explanation, which looks like
+  // broken/failed-to-load data rather than "nothing logged yet."
+  const anyLoggedThisWeek = week.some((d) => !!vape.weekLog[d]);
   const moneySaved = freeDaysCount * vape.costPerPod;
   const puffsAvoided = freeDaysCount * vape.puffsPerPod;
   const vapeFreeStreak = currentVapeFreeStreak(vape.weekLog);
@@ -181,7 +186,10 @@ export default function VapingScreen() {
         <Mini style={{ marginBottom: 10 }}>
           This week · goal 7 vape-free days{vapeDaysCount > 0 ? ` · ${vapeDaysCount} logged` : ''}
         </Mini>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 110 }}>
+        {!anyLoggedThisWeek && (
+          <Mini style={{ textAlign: 'center', marginBottom: 8 }}>Nothing logged yet this week — mark today above to get started.</Mini>
+        )}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 110, opacity: anyLoggedThisWeek ? 1 : 0.4 }}>
           {week.map((d, i) => {
             const outcome = vape.weekLog[d];
             const height = outcome === 'free' ? 70 : outcome === 'vape' ? 30 : 12;

@@ -279,7 +279,12 @@ export default function Badges() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
+  // Extra clearance vs. this app's usual 110 — the floating support button
+  // sits fixed over the bottom-right of the screen, and the badge grid's
+  // 3-column layout reaches that same corner; without this, the last row
+  // can rest permanently hidden behind the button instead of just being
+  // briefly passed under it while scrolling.
+  wrap: { padding: 20, paddingTop: 60, paddingBottom: 150 },
   prestigeBanner: { alignItems: 'center', borderRadius: 18, borderWidth: 1.5, padding: 16, marginBottom: 16 },
   seasonalBadge: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: 1.5, padding: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

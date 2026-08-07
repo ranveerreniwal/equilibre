@@ -88,7 +88,6 @@ export function MonthCalendar({ streakDays }: { streakDays: Set<string> }) {
                       fontSize: 12,
                       fontWeight: active ? '700' : '500',
                       color: active ? '#fff' : missed ? palette.textMuted : palette.text,
-                      textDecorationLine: missed ? 'line-through' : 'none',
                     }}
                   >
                     {cell.getDate()}

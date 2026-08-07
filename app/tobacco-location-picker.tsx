@@ -25,6 +25,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import MapView, { Marker, Region, MapPressEvent, MarkerDragStartEndEvent } from 'react-native-maps';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { searchPlaces, PlaceResult } from '../modules/expo-places-search';
 import { useTheme } from '../lib/ThemeProvider';
@@ -48,6 +49,13 @@ function normalizeLocations(locs: unknown[]): TriggerLocation[] {
 
 export default function TobaccoLocationPicker() {
   const { palette } = useTheme();
+  // This screen is a full-bleed MapView with no ScrollView/header chrome to
+  // inherit a top inset from (every other screen's paddingTop:60 works
+  // because it sits inside a ScrollView under the navigator) — a hardcoded
+  // top:60 here rendered flush against the notch/Dynamic Island on real
+  // devices instead of clearing it. useSafeAreaInsets() is the correct fix
+  // for exactly this "content has no inherited safe area" case.
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
@@ -167,7 +175,7 @@ export default function TobaccoLocationPicker() {
         {marker && <Marker coordinate={marker} draggable onDragEnd={onMarkerDragEnd} pinColor="#FF5C93" />}
       </MapView>
 
-      <View style={styles.topWrap}>
+      <View style={[styles.topWrap, { top: insets.top + 10 }]}>
         <BackButton onPress={() => router.back()} />
         <Input
           placeholder="Search for a place..."
@@ -190,7 +198,7 @@ export default function TobaccoLocationPicker() {
       </View>
 
       {results.length > 0 && (
-        <View style={[styles.resultsWrap, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+        <View style={[styles.resultsWrap, { top: insets.top + 58, backgroundColor: palette.surface, borderColor: palette.border }]}>
           {results.map((place, i) => (
             <Pressable
               key={`${place.name}-${place.latitude}-${place.longitude}`}
@@ -230,7 +238,7 @@ export default function TobaccoLocationPicker() {
 
 const styles = StyleSheet.create({
   topWrap: {
-    position: 'absolute', top: 60, left: 20, right: 20,
+    position: 'absolute', left: 20, right: 20,
     flexDirection: 'row', alignItems: 'center', gap: 10,
   },
   searchBtn: {
@@ -238,7 +246,7 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   resultsWrap: {
-    position: 'absolute', top: 108, left: 20, right: 20,
+    position: 'absolute', left: 20, right: 20,
     borderWidth: 1, borderRadius: 14, overflow: 'hidden',
   },
   resultRow: {

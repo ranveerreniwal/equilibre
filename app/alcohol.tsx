@@ -48,6 +48,10 @@ export default function AlcoholScreen() {
   const week = last7Days();
   const freeDaysCount = week.filter((d) => alcohol.weekLog[d] === 'free').length;
   const drinkDaysCount = week.filter((d) => alcohol.weekLog[d] === 'drink').length;
+  // Same reasoning as vaping.tsx/screen.tsx's charts: an unlogged day still
+  // renders a small stub bar, so a week with nothing logged reads as broken
+  // data rather than "nothing logged yet."
+  const anyLoggedThisWeek = week.some((d) => !!alcohol.weekLog[d]);
   const moneySaved = freeDaysCount * alcohol.costPerDrink;
   const calsAvoided = freeDaysCount * alcohol.calsPerDrink;
   // Gentle, proactive — only surfaces when today's real weekday has a
@@ -154,7 +158,10 @@ export default function AlcoholScreen() {
         <Mini style={{ marginBottom: 10 }}>
           This week · goal 4 drink-free days{drinkDaysCount > 0 ? ` · ${drinkDaysCount} logged` : ''}
         </Mini>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 110 }}>
+        {!anyLoggedThisWeek && (
+          <Mini style={{ textAlign: 'center', marginBottom: 8 }}>Nothing logged yet this week — mark today above to get started.</Mini>
+        )}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 110, opacity: anyLoggedThisWeek ? 1 : 0.4 }}>
           {week.map((d, i) => {
             const outcome = alcohol.weekLog[d];
             const height = outcome === 'free' ? 70 : outcome === 'drink' ? 30 : 12;

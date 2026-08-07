@@ -66,6 +66,10 @@ export default function ScreenTimeScreen() {
   const todayMinutes = screenState.logs[today] ?? 0;
   const maxMinutes = Math.max(60, ...week.map((d) => screenState.logs[d] ?? 0));
   const missionDone = !!screenState.missionDone[today];
+  // Same reasoning as vaping.tsx's chart: every unlogged day still renders a
+  // small non-zero stub bar, so a week with nothing logged at all reads as
+  // a wall of tiny stubs with no context — looks broken rather than empty.
+  const anyLoggedThisWeek = week.some((d) => (screenState.logs[d] ?? 0) > 0);
 
   // Rolling average of every previously logged day (not just the last 7),
   // matching ORIGINAL.html's comparison — lower than your own average is
@@ -169,7 +173,10 @@ export default function ScreenTimeScreen() {
 
       <Card>
         <Mini style={{ marginBottom: 10 }}>Last 7 days</Mini>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 110 }}>
+        {!anyLoggedThisWeek && (
+          <Mini style={{ textAlign: 'center', marginBottom: 8 }}>Nothing logged yet this week — log today's screen time above.</Mini>
+        )}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 110, opacity: anyLoggedThisWeek ? 1 : 0.4 }}>
           {week.map((d, i) => {
             const mins = screenState.logs[d] ?? 0;
             const height = Math.max(6, (mins / maxMinutes) * 100);

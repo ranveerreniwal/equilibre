@@ -31,6 +31,13 @@ const FAT = '#E8D9A0';        // fatty (steatotic) marbling — pale/yellow, not
 
 const LIVER_BODY = 'M42 68 C26 74 15 94 16 118 C17 144 34 164 64 168 C96 172 134 165 145 141 C153 122 149 94 128 78 C107 62 66 58 42 68 Z';
 const FISSURE = 'M60 74 C72 92 76 118 66 150';
+// A single blob silhouette reads as "organ, unspecified" rather than
+// unmistakably liver, unlike Lungs.tsx's instantly-recognizable paired-lobe
+// shape — the gallbladder (the one landmark most people would actually
+// recognize) and a wider, filled fissure (rather than a thin stroke) close
+// most of that gap without risking a from-scratch outline redraw.
+const GALLBLADDER = 'M118 148 C126 146 134 152 134 162 C134 172 127 178 119 176 C112 174 110 164 112 156 C113 152 115 150 118 148 Z';
+const GALL_COLOR = '#7A8B5E'; // real gallbladder reads olive-green against liver tissue
 
 // Fixed, hand-tuned scatter — not a mirror pattern, so it reads as patchy
 // fatty tissue rather than a printed texture.
@@ -104,11 +111,23 @@ export function Liver({ daysAlcoholFree, size = 150 }: LiverProps) {
         <Path d={LIVER_BODY} fill="url(#liverUnhealthyGrad)" />
         <AnimatedPath d={LIVER_BODY} fill="url(#liverHealthyGrad)" opacity={vitalityAnim} />
 
-        {/* central fissure — the real anatomical line between the liver's lobes */}
-        <Path d={FISSURE} stroke="#00000022" strokeWidth={2} fill="none" strokeLinecap="round" />
+        {/* central fissure — the real anatomical line between the liver's lobes,
+            widened to a filled groove rather than a thin stroke so it reads
+            as a dimensional cut, not a scratch */}
+        <Path d={FISSURE} stroke="#00000030" strokeWidth={5} fill="none" strokeLinecap="round" />
+        <Path d={FISSURE} stroke="#00000018" strokeWidth={9} fill="none" strokeLinecap="round" />
 
         {/* soft upper-left sheen, for roundness rather than a flat fill */}
         <Ellipse cx={48} cy={92} rx={16} ry={12} fill="#FFFFFF" opacity={0.13} transform="rotate(-12 48 92)" />
+        {/* right-lobe shading — a real liver's right lobe is visibly larger
+            than the left, a cue the single-outline silhouette alone doesn't
+            give */}
+        <Ellipse cx={112} cy={122} rx={34} ry={40} fill="#000000" opacity={0.05} />
+
+        {/* gallbladder — the one landmark most people actually recognize as
+            "liver," tucked under the right lobe's edge per real anatomy */}
+        <Path d={GALLBLADDER} fill={GALL_COLOR} opacity={0.85} />
+        <Ellipse cx={121} cy={158} rx={4} ry={6} fill="#FFFFFF" opacity={0.2} />
 
         <AnimatedG opacity={fatAnim}>
           {FAT_SPOTS.map(([cx, cy, rx, ry], i) => (

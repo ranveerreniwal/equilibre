@@ -33,10 +33,13 @@ const TRACKS: Track[] = [
   { key: 'rain',    label: 'Gentle Rain',   glyph: '🌧️', uri: 'https://assets.mixkit.co/active_storage/sfx/2393/2393-preview.mp3' },
   { key: 'forest',  label: 'Forest',        glyph: '🌲', uri: 'https://assets.mixkit.co/active_storage/sfx/17/17-preview.mp3' },
   { key: 'waves',   label: 'Ocean Waves',   glyph: '🌊', uri: 'https://assets.mixkit.co/active_storage/sfx/1185/1185-preview.mp3' },
-  { key: 'white',   label: 'White Noise',   glyph: '⚪', uri: 'https://assets.mixkit.co/active_storage/sfx/1177/1177-preview.mp3' },
+  // ❄️/🐻 replace the previous flat solid-color circle glyphs (⚪/🟤) — every
+  // other track uses a detailed pictorial emoji, and a plain colored dot
+  // read as a missing/placeholder icon rather than intentional art.
+  { key: 'white',   label: 'White Noise',   glyph: '❄️', uri: 'https://assets.mixkit.co/active_storage/sfx/1177/1177-preview.mp3' },
   { key: 'focus',   label: 'Binaural Focus',glyph: '🧠', uri: 'https://assets.mixkit.co/active_storage/sfx/2135/2135-preview.mp3' },
   // Dark Noise Generator: deeper, more textured soundscapes for focus/wind-down.
-  { key: 'brown',   label: 'Brown Noise',   glyph: '🟤', local: require('../assets/audio/brown-noise.wav') },
+  { key: 'brown',   label: 'Brown Noise',   glyph: '🐻', local: require('../assets/audio/brown-noise.wav') },
   { key: 'coffee',  label: 'Coffee Shop',   glyph: '☕', uri: 'https://assets.mixkit.co/active_storage/sfx/444/444-preview.mp3' },
   { key: 'lofi',    label: 'Lo-Fi Beats',   glyph: '🎧', uri: 'https://assets.mixkit.co/music/135/135.mp3' },
 ];

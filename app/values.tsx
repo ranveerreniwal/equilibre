@@ -63,7 +63,7 @@ export default function Values() {
         />
       </Card>
 
-      <Button title="Save" onPress={submit} loading={busy} />
+      <Button title="Save" onPress={submit} loading={busy} disabled={!body.trim()} />
       </ScrollView>
     </View>
   );
