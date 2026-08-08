@@ -1,0 +1,63 @@
+-- ============================================================================
+-- Équilibre migration 0072: lock down direct client writes to user_pets and
+-- user_eggs — the most severe gap found in this session's XP-glitch re-scan.
+-- ----------------------------------------------------------------------------
+-- Both tables (migration 0057) only ever got a `for all using (user_id =
+-- auth.uid()) with check (user_id = auth.uid())` RLS policy — row-ownership
+-- only, no column or operation restriction on top of it. Migration 0035
+-- already established, for this exact reason, that RLS row-ownership alone
+-- is not enough for a table with server-authoritative columns: Supabase's
+-- default schema bootstrap grants `authenticated` full table-level INSERT/
+-- UPDATE/DELETE unless a migration explicitly narrows it (0035's own header:
+-- "never narrowed by any prior migration ... confirmed no explicit GRANT/
+-- REVOKE ... exists before this"). 0035 fixed profiles that way; nothing
+-- ever did the same for user_pets/user_eggs, added two migrations later.
+--
+-- Live-reachable proof of concept, direct REST against the table (no RPC
+-- involved at all — no anon-key rate limit, no cooldown, nothing in this
+-- codebase's audit history has ever covered this path because every prior
+-- pass only reviewed RPCs, not raw table privileges):
+--
+--   PATCH /rest/v1/user_pets?id=eq.<a pet I own>
+--   apikey: <anon key>   Authorization: Bearer <my JWT>
+--   {"rarity": "legendary", "is_shiny": true, "neon_level": 2,
+--    "growth_stage": 4, "care_points": 999999}
+--
+-- turns any starter pet into a maxed-out Mega-Neon Shiny Legendary instantly
+-- — no egg, no hatch odds, no Feed spending, no 4-pet combine. Worse,
+-- because user_eggs has the identical gap and hatch_egg() (0057/0064) trusts
+-- whatever rarity_tier sits on the egg row it's given (it only checks
+-- ownership, never how the egg was obtained):
+--
+--   POST /rest/v1/user_eggs
+--   {"user_id": "<self>", "rarity_tier": "legendary", "source": "petals_purchase"}
+--   -> then supabase.rpc('hatch_egg', { p_egg_id: <new row's id> })
+--
+-- mints unlimited free Legendary (and, on the real 1-in-16 roll inside
+-- hatch_egg, Shiny) pets, completely bypassing buy_egg()'s Petals cost and
+-- the streak-egg-reward mechanic. Either path also directly fabricates the
+-- `legendaryhatcher`/`shinyhunter`/`neonmaker`/`trader` badges, since
+-- lib/badges.ts's earned() conditions read these exact columns back out of
+-- user_pets/trade_offers with no independent check of their own.
+--
+-- Fix, same mechanism as 0035 (verifiable by inspection, not dependent on
+-- Supabase's internal role plumbing the way the old current_user/
+-- session_user trigger trick was): revoke the blanket table privilege from
+-- authenticated/anon entirely, then grant back only the one legitimate
+-- direct write this feature has (renaming a pet — lib/petSystem/petStore.ts's
+-- renamePet() does `update user_pets set nickname = ... where id = ...`,
+-- the only direct table write to either table anywhere in the client).
+-- Every other mutation (hatch_egg, buy_egg, feed_pet, combine_neon,
+-- create/cancel/accept_trade_offer, set_active_pet) is a SECURITY DEFINER
+-- function, which runs with its OWNER's privileges regardless of what's
+-- granted to authenticated/anon — none of them are affected by this.
+-- ============================================================================
+
+revoke insert, update, delete on public.user_pets from authenticated, anon;
+grant update (nickname) on public.user_pets to authenticated;
+
+revoke insert, update, delete on public.user_eggs from authenticated, anon;
+-- No column-level grant at all for user_eggs: there is no legitimate direct
+-- client write to this table, only reads (listMyEggs) — every egg is
+-- created by buy_egg()/the streak-reward path and consumed by hatch_egg(),
+-- both SECURITY DEFINER.
