@@ -61,7 +61,12 @@ export function useFeedback() {
 const styles = StyleSheet.create({
   banner: {
     position: 'absolute',
-    top: 50,
+    // Every screen using this toast shares the same paddingTop:60 + ~38pt
+    // back-button/header-row convention — top:50 (confirmed live, e.g. on
+    // friends.tsx) sat right on top of that row, covering the Back button
+    // and clipping into the status bar. 110 clears the header on all 27
+    // screens that render <Feedback/>.
+    top: 110,
     left: 20,
     right: 20,
     padding: 14,

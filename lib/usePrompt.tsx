@@ -14,10 +14,47 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { Modal, View, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { Modal, View, StyleSheet, KeyboardAvoidingView, Platform, Text as RNText, Pressable } from 'react-native';
 import { useTheme } from './ThemeProvider';
-import { Text, Button, Input } from './ui';
+import { Text, Input } from './ui';
+import { typography } from './theme';
+import { haptics } from './haptics';
 import { CrisisAccess } from './CrisisAccess';
+
+// lib/ui.tsx's shared <Button> renders with an invisible title specifically
+// when mounted inside this file's <Modal> — confirmed on-device (Cancel/OK
+// both showed correct accessibilityLabel, correct pill background/border,
+// and even a literal color-hex debug string appended to the title all
+// failed to paint, while a structurally-identical hand-rolled Pressable
+// right next to them, including two side by side, rendered fine every
+// time). Every other candidate (Animated.View vs plain View, native vs JS
+// driver, single vs paired instance, Metro/Fast-Refresh staleness via a
+// full terminate+relaunch) was ruled out live; the one remaining
+// difference is Button itself as a cross-module component in this Modal
+// specifically. Rather than keep chasing an unreproduced-elsewhere RN/
+// Hermes edge case, this is the same button visually, built from the
+// proven-working shape, scoped to just this file's two call sites.
+function PromptButton({ title, variant = 'primary', onPress }: { title: string; variant?: 'primary' | 'ghost'; onPress: () => void }) {
+  const { palette } = useTheme();
+  const isPrimary = variant === 'primary';
+  const bg = isPrimary ? palette.accent : palette.surface;
+  const border = isPrimary ? palette.accent : palette.border;
+  const textColor = isPrimary ? palette.accentInk : palette.text;
+  return (
+    <Pressable
+      onPress={() => { haptics.tap(); onPress(); }}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      style={{ flex: 1 }}
+    >
+      {({ pressed }) => (
+        <View style={{ backgroundColor: bg, borderColor: border, borderWidth: 1.5, borderRadius: 16, paddingVertical: 15, opacity: pressed ? 0.85 : 1 }}>
+          <RNText style={{ color: textColor, fontFamily: typography.sansBold, fontSize: 15, textAlign: 'center' }}>{title}</RNText>
+        </View>
+      )}
+    </Pressable>
+  );
+}
 
 type KeyboardType = 'default' | 'number-pad' | 'phone-pad';
 
@@ -84,8 +121,8 @@ export function usePrompt() {
               style={{ marginTop: 14 }}
             />
             <View style={styles.row}>
-              <Button title="Cancel" variant="ghost" fullWidth={false} onPress={cancel} style={{ flex: 1 }} />
-              <Button title="OK" fullWidth={false} onPress={submit} style={{ flex: 1 }} />
+              <PromptButton title="Cancel" variant="ghost" onPress={cancel} />
+              <PromptButton title="OK" onPress={submit} />
             </View>
           </View>
         </KeyboardAvoidingView>
