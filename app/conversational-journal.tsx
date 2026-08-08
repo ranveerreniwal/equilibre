@@ -106,23 +106,29 @@ export default function ConversationalJournal() {
         </Card>
       )}
 
-      {/* flex:1 only once there's a real conversation to scroll — with no
-          messages yet, flexing here stretched the empty list to fill the
-          whole screen, shoving the composer down to the bottom edge with a
+      {/* A ScrollView doesn't hug its content the way a plain View does —
+          giving it style={undefined} for the empty case (the previous
+          attempt at this fix) still left it claiming the full remaining
+          flex space, shoving the composer down to the bottom edge with a
           huge dead gap above it, unlike every other single-input screen
           (Distortion Catcher, Relationship Lab) where the input sits right
-          below the intro copy. */}
-      <ScrollView ref={scrollRef} style={messages.length > 0 ? { flex: 1 } : undefined} contentContainerStyle={{ padding: 20, paddingBottom: 12 }}>
-        {messages.length === 0 && (
+          below the intro copy. Rendering a plain, unflexed View for the
+          empty case sidesteps that entirely — only swapping to the real
+          ScrollView once there's an actual conversation to scroll. */}
+      {messages.length === 0 ? (
+        <View style={{ padding: 20 }}>
           <Mini style={{ textAlign: 'center', marginTop: 20 }}>
             Write whatever's on your mind — this is a real back-and-forth, not a single prompt.
           </Mini>
-        )}
-        {messages.map((m, i) => (
-          <ChatBubble key={i} message={m} />
-        ))}
-        {sending && <ChatTypingBubble />}
-      </ScrollView>
+        </View>
+      ) : (
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 12 }}>
+          {messages.map((m, i) => (
+            <ChatBubble key={i} message={m} />
+          ))}
+          {sending && <ChatTypingBubble />}
+        </ScrollView>
+      )}
 
       <ChatSourceNote source={lastSource} />
 
