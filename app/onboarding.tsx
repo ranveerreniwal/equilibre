@@ -13,7 +13,7 @@
 // ============================================================================
 
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, Pressable, TextInput } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Button, BackButton } from '../lib/ui';
@@ -208,6 +208,20 @@ export default function Onboarding() {
         )}
       </View>
 
+      {/* Some steps (the feature tour, the focus-area list) have more content
+          than fits on a short device — without a scroll container that
+          content silently overflowed past the Continue button and step dots
+          below, leaving no way to advance (confirmed via accessibility-tree
+          inspection: neither was reachable on-screen). flexGrow:1 on the
+          content container keeps short steps' existing centered look
+          (stepBody's own flex:1/justifyContent still applies) while letting
+          tall ones scroll instead of overflowing. */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{ flexGrow: 1 }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
       {step === 0 && (
         <View style={styles.stepBody}>
           <View>
@@ -456,6 +470,7 @@ export default function Onboarding() {
           </View>
         </View>
       )}
+      </ScrollView>
 
       <View style={styles.dots}>
         {Array.from({ length: STEP_COUNT }, (_, i) => i).map((i) => (
