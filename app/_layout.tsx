@@ -21,7 +21,7 @@
 // ============================================================================
 
 import React, { useEffect, useState, useCallback, createContext, useContext } from 'react';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import { Stack, Redirect, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { ThemeProvider, useTheme } from '../lib/ThemeProvider';
@@ -39,6 +39,8 @@ import { DataConsentGate } from '../lib/DataConsentGate';
 import { ErrorBoundary } from '../lib/ErrorBoundary';
 import { Logo } from '../lib/Logo';
 import { needsMfaChallenge } from '../lib/mfa';
+import { checkMinVersion } from '../lib/versionGate';
+import { colors, typography } from '../lib/theme';
 import type { Session } from '@supabase/supabase-js';
 
 // Lets app/onboarding.tsx tell the Gate directly "focus_areas is saved now"
@@ -69,6 +71,11 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   const [needsOnboarding, setNeedsOnboarding] = useState<boolean | null>(null);
   const [needsMfa, setNeedsMfa] = useState<boolean | null>(null);
   const [paintedOnce, setPaintedOnce] = useState(false);
+  const [needsUpdate, setNeedsUpdate] = useState(false);
+
+  // Runs regardless of session (signed-out installs need to be caught too),
+  // once per cold start. Best-effort — see versionGate.ts's own comment.
+  useEffect(() => { checkMinVersion().then(setNeedsUpdate); }, []);
 
   // Let Slot commit at least one real frame before anything tries to redirect.
   useEffect(() => {
@@ -174,7 +181,17 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
     <MfaDoneContext.Provider value={markMfaDone}>
       <View style={{ flex: 1, backgroundColor: palette.bg }}>
         <Stack screenOptions={{ headerShown: false }} />
-        {showOverlay && (
+        {needsUpdate ? (
+          <View style={[StyleSheet.absoluteFillObject, styles.overlay, { backgroundColor: colors.cream, padding: 32 }]}>
+            <Text style={{ fontSize: 40, marginBottom: 12 }}>⬆️</Text>
+            <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 22, color: colors.ink, textAlign: 'center', marginBottom: 8 }}>
+              Update required
+            </Text>
+            <Text style={{ fontSize: 14, color: colors.mauve, textAlign: 'center', lineHeight: 20 }}>
+              This version of Équilibre is no longer supported. Please update to the latest version to continue.
+            </Text>
+          </View>
+        ) : showOverlay && (
           <View style={[StyleSheet.absoluteFillObject, styles.overlay, { backgroundColor: palette.bg }]}>
             <Logo size={56} />
             <ActivityIndicator color={palette.accent} size="small" style={{ marginTop: 22 }} />
