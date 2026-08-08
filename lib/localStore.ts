@@ -45,6 +45,10 @@ const secureStorage = {
     Platform.OS === 'web'
       ? Promise.resolve(globalThis.localStorage?.setItem(key, value))
       : ChunkedSecureStore.setItem(key, value),
+  removeItem: (key: string): Promise<void> =>
+    Platform.OS === 'web'
+      ? Promise.resolve(globalThis.localStorage?.removeItem(key))
+      : ChunkedSecureStore.removeItem(key),
 };
 
 const storageFor = (key: string) => (SECURE_KEYS.has(key) ? secureStorage : AsyncStorage);
@@ -92,6 +96,14 @@ export async function setJSON(key: string, value: unknown): Promise<void> {
     // silently dropping every write was invisible even in dev. At minimum
     // this is now visible in logs instead of vanishing outright.
     console.error('[localStore] setJSON failed', key, e);
+  }
+}
+
+export async function removeJSON(key: string): Promise<void> {
+  try {
+    await storageFor(key).removeItem(key);
+  } catch (e) {
+    console.error('[localStore] removeJSON failed', key, e);
   }
 }
 

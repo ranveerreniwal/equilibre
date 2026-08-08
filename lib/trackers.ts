@@ -193,3 +193,16 @@ export interface OnboardingContextState {
   pastHelp: OnboardingPastHelp[];
 }
 export const DEFAULT_ONBOARDING_CONTEXT: OnboardingContextState = { motivation: null, pastHelp: [] };
+
+// In-progress onboarding answers, saved on every step so the flow survives
+// the app being killed mid-onboarding instead of restarting from step 0.
+// Cleared once finish() actually completes. Local-only, not security-sensitive.
+export const ONBOARDING_DRAFT_KEY = 'eq_onboarding_draft_v1';
+export interface OnboardingDraft {
+  step: number;
+  name: string;
+  selected: string[];
+  motivation: OnboardingMotivation | null;
+  pastHelp: OnboardingPastHelp[];
+  selectedMood: number;
+}

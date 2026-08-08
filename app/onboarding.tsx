@@ -23,7 +23,7 @@ import { colors, typography } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { useFeedback } from '../lib/useFeedback';
 import { useMarkOnboardingDone } from './_layout';
-import { setJSON, sanitizeName } from '../lib/localStore';
+import { getJSON, setJSON, removeJSON, sanitizeName } from '../lib/localStore';
 import { AREAS, DEFAULT_SELECTED } from '../lib/focusAreas';
 import { TOUR_FEATURES } from '../lib/featureTour';
 import { logMood, generateChallenges } from '../lib/actions';
@@ -34,6 +34,7 @@ import { requestNotifPermission, setNotifsEnabled } from '../lib/notifications';
 import { track } from '../lib/analytics';
 import {
   ONBOARDING_CONTEXT_KEY, OnboardingMotivation, OnboardingPastHelp,
+  ONBOARDING_DRAFT_KEY, OnboardingDraft,
   TONE_KEY, Tone,
 } from '../lib/trackers';
 
@@ -81,6 +82,31 @@ export default function Onboarding() {
   // things, instead of leaving it undiscovered in Settings.
   const [notifsJustEnabled, setNotifsJustEnabled] = useState(false);
   const STEP_COUNT = 8;
+  // Restores an in-progress draft (if the app was killed mid-onboarding)
+  // before the persist effect below starts writing — without this guard,
+  // the persist effect's first run (with fresh useState defaults) would
+  // fire before the restore finished loading and overwrite the real draft
+  // with step 0 / blank answers.
+  const [draftLoaded, setDraftLoaded] = useState(false);
+
+  useEffect(() => {
+    getJSON<OnboardingDraft | null>(ONBOARDING_DRAFT_KEY, null).then((draft) => {
+      if (draft) {
+        setStep(draft.step);
+        setName(draft.name);
+        setSelected(draft.selected);
+        setMotivation(draft.motivation);
+        setPastHelp(draft.pastHelp);
+        setSelectedMood(draft.selectedMood);
+      }
+      setDraftLoaded(true);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    setJSON(ONBOARDING_DRAFT_KEY, { step, name, selected, motivation, pastHelp, selectedMood });
+  }, [draftLoaded, step, name, selected, motivation, pastHelp, selectedMood]);
 
   useEffect(() => { track('onboarding_step_viewed', { step }); }, [step]);
 
@@ -155,6 +181,7 @@ export default function Onboarding() {
     try { await seedDayOneChallenges(); } catch { /* best-effort, see above */ }
     try { await grantStarterEggBestEffort(); } catch { /* best-effort, see above */ }
     track('onboarding_completed', { focusAreas: selected as any });
+    await removeJSON(ONBOARDING_DRAFT_KEY);
     markOnboardingDone();
     router.replace('/tabs');
   }
