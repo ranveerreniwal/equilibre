@@ -18,6 +18,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Button } from './ui';
 import { colors, typography } from './theme';
+import { captureException } from './crashReporter';
 
 interface Props { children: React.ReactNode }
 interface State { error: Error | null }
@@ -30,9 +31,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    // TODO: forward to a crash reporter (Sentry/Bugsnag) once one is wired
-    // up — this is the single choke point every render crash passes through.
-    console.error('[ErrorBoundary] caught a render error', error, info.componentStack);
+    captureException(error, { source: 'ErrorBoundary', componentStack: info.componentStack });
   }
 
   render() {
