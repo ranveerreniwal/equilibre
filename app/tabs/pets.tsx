@@ -349,6 +349,9 @@ export default function Pets() {
                   key={p.id}
                   onPress={() => (isActive ? doRename(p) : onSetActive(p))}
                   onLongPress={() => onOfferTrade(p)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${petDisplayName(p)}, ${RARITY_LABEL[p.rarity]}${isActive ? ', active companion' : ''}`}
+                  accessibilityHint={isActive ? 'Double tap to rename, long-press to offer for trade' : 'Double tap to set as active companion, long-press to offer for trade'}
                   style={{
                     width: '31%', alignItems: 'center', padding: 10, borderRadius: 14,
                     backgroundColor: isActive ? palette.surfaceAlt : palette.surface,
@@ -398,6 +401,8 @@ export default function Pets() {
                 <Pressable
                   key={e.id}
                   onPress={() => setHatchingEgg(e)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Hatch ${RARITY_LABEL[e.rarity_tier]} egg`}
                   style={{
                     alignItems: 'center', padding: 10, borderRadius: 12, width: 84,
                     backgroundColor: palette.surfaceAlt, borderWidth: 1.5, borderColor: RARITY_GLOW[e.rarity_tier],
@@ -419,6 +424,8 @@ export default function Pets() {
               <Pressable
                 key={tier}
                 onPress={() => onBuyEgg(tier)}
+                accessibilityRole="button"
+                accessibilityLabel={`Buy ${RARITY_LABEL[tier]} egg for ${cost} Petals`}
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 12, borderRadius: 12, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.border }}
               >
                 <View>

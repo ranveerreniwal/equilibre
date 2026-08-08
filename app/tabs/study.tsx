@@ -627,6 +627,9 @@ export default function Study() {
           <>
             <Pressable
               onPress={() => setCardFlipped((f) => !f)}
+              accessibilityRole="button"
+              accessibilityLabel={cardFlipped ? `Answer: ${currentCard.back}` : `Question: ${currentCard.front}`}
+              accessibilityHint="Double tap to flip the card"
               style={{
                 minHeight: 130, alignItems: 'center', justifyContent: 'center',
                 backgroundColor: palette.surfaceAlt, borderRadius: 16, marginVertical: 10, padding: 16,

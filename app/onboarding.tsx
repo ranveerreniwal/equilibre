@@ -287,6 +287,9 @@ export default function Onboarding() {
                 <Pressable
                   key={a.key}
                   onPress={() => toggleArea(a.key)}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={a.label}
+                  accessibilityState={{ checked: sel }}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 14,
                     backgroundColor: sel ? palette.surfaceAlt : palette.surface,
@@ -325,6 +328,9 @@ export default function Onboarding() {
                 <Pressable
                   key={o.key}
                   onPress={() => setMotivation(o.key)}
+                  accessibilityRole="radio"
+                  accessibilityLabel={o.label}
+                  accessibilityState={{ checked: sel }}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 14,
                     backgroundColor: sel ? palette.surfaceAlt : palette.surface,
@@ -360,6 +366,9 @@ export default function Onboarding() {
                 <Pressable
                   key={o.key}
                   onPress={() => togglePastHelp(o.key)}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={o.label}
+                  accessibilityState={{ checked: sel }}
                   style={{
                     flexDirection: 'row', alignItems: 'center', gap: 14,
                     backgroundColor: sel ? palette.surfaceAlt : palette.surface,
@@ -397,7 +406,14 @@ export default function Onboarding() {
                 {MOODS.map((m, i) => {
                   const sel = selectedMood === i;
                   return (
-                    <Pressable key={m.label} onPress={() => pickMood(i)} hitSlop={6}>
+                    <Pressable
+                      key={m.label}
+                      onPress={() => pickMood(i)}
+                      hitSlop={6}
+                      accessibilityRole="radio"
+                      accessibilityLabel={m.label}
+                      accessibilityState={{ checked: sel }}
+                    >
                       <View style={{
                         width: 44, height: 44, borderRadius: 22,
                         backgroundColor: sel ? palette.accent : palette.surface,

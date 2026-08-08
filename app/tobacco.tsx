@@ -214,7 +214,7 @@ export default function TobaccoScreen() {
         <View style={{ marginTop: 4 }}>
           <BigNum value={days} unit="days" color="#fff" />
         </View>
-        <Pressable onPress={editCostPerDay}>
+        <Pressable onPress={editCostPerDay} accessibilityRole="button" accessibilityLabel="Edit cost per day">
           <Mini style={{ color: 'rgba(255,255,255,.6)', marginTop: 4 }}>
             ₹{money.toLocaleString()} saved · lungs recovering · edit ₹{tobacco.costPerDay}/day
           </Mini>

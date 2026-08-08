@@ -346,6 +346,9 @@ export default function Mind() {
               <Pressable
                 key={m.label}
                 onPress={() => pickMood(i)}
+                accessibilityRole="radio"
+                accessibilityLabel={m.label}
+                accessibilityState={{ checked: sel }}
                 style={{
                   width: 52, height: 52, borderRadius: 26,
                   backgroundColor: sel ? palette.accent : palette.surface,
@@ -376,6 +379,8 @@ export default function Mind() {
       <View style={{ gap: 10 }}>
         <Pressable
           onPress={startBreathing}
+          accessibilityRole="button"
+          accessibilityLabel="Start 4-7-8 breathing exercise"
           style={{
             flexDirection: 'row', alignItems: 'center', gap: 12,
             backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.border,
@@ -396,6 +401,8 @@ export default function Mind() {
         </Pressable>
         <Pressable
           onPress={startGrounding}
+          accessibilityRole="button"
+          accessibilityLabel="Start 5-4-3-2-1 grounding exercise"
           style={{
             flexDirection: 'row', alignItems: 'center', gap: 12,
             backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.border,
@@ -492,6 +499,9 @@ export default function Mind() {
               <Pressable
                 key={t.key}
                 onPress={() => toggleTrack(t)}
+                accessibilityRole="button"
+                accessibilityLabel={locked ? `${t.label} (premium)` : active ? `Pause ${t.label}` : `Play ${t.label}`}
+                accessibilityState={{ selected: active, disabled: locked }}
                 style={{
                   flexDirection: 'row', alignItems: 'center', gap: 6,
                   paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
@@ -547,7 +557,7 @@ export default function Mind() {
       </Card>
 
       <SectionLabel>Private journal</SectionLabel>
-      <Pressable onPress={() => router.push('/journal')}>
+      <Pressable onPress={() => router.push('/journal')} accessibilityRole="button" accessibilityLabel="Open your journal">
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icon name="book" size={22} color={palette.accent} />
           <View style={{ flex: 1 }}>
@@ -558,7 +568,7 @@ export default function Mind() {
         </Card>
       </Pressable>
 
-      <Pressable onPress={() => router.push('/conversational-journal')} style={{ marginTop: 10 }}>
+      <Pressable onPress={() => router.push('/conversational-journal')} accessibilityRole="button" accessibilityLabel="Conversational journaling" style={{ marginTop: 10 }}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icon name="chat" size={22} color={palette.accent} />
           <View style={{ flex: 1 }}>
@@ -570,7 +580,7 @@ export default function Mind() {
       </Pressable>
 
       <SectionLabel>CBT tools</SectionLabel>
-      <Pressable onPress={() => router.push('/distortion-catcher')}>
+      <Pressable onPress={() => router.push('/distortion-catcher')} accessibilityRole="button" accessibilityLabel="Cognitive Distortion Catcher">
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icon name="mind" size={22} color={palette.accent} />
           <View style={{ flex: 1 }}>
@@ -595,7 +605,7 @@ export default function Mind() {
         </Card>
       )}
 
-      <Pressable onPress={() => router.push('/relationship-lab')} style={{ marginTop: 10 }}>
+      <Pressable onPress={() => router.push('/relationship-lab')} accessibilityRole="button" accessibilityLabel="Relationship Lab" style={{ marginTop: 10 }}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icon name="community" size={22} color={palette.accent} />
           <View style={{ flex: 1 }}>
@@ -606,7 +616,7 @@ export default function Mind() {
         </Card>
       </Pressable>
 
-      <Pressable onPress={() => router.push('/values')} style={{ marginTop: 10 }}>
+      <Pressable onPress={() => router.push('/values')} accessibilityRole="button" accessibilityLabel="My Values and Why" style={{ marginTop: 10 }}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icon name="gem" size={22} color={palette.accent} />
           <View style={{ flex: 1 }}>
@@ -619,6 +629,8 @@ export default function Mind() {
 
       <Pressable
         onPress={() => router.push('/support')}
+        accessibilityRole="button"
+        accessibilityLabel="Feeling overwhelmed? You're not alone — tap for helplines and trusted adults."
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 14, marginTop: 14 }}
       >
         <Icon name="lifering" size={22} color={palette.danger} strokeWidth={1.7} />

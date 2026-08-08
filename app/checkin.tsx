@@ -226,6 +226,9 @@ export default function Checkin() {
               <Pressable
                 key={g}
                 onPress={() => setGoal(g)}
+                accessibilityRole="radio"
+                accessibilityLabel={g}
+                accessibilityState={{ checked: active }}
                 style={{
                   paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999,
                   borderWidth: 1.5,

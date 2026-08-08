@@ -254,6 +254,9 @@ export default function Settings() {
               <Pressable
                 key={a.key}
                 onPress={() => toggleArea(a.key)}
+                accessibilityRole="checkbox"
+                accessibilityLabel={a.label}
+                accessibilityState={{ checked: sel }}
                 style={{
                   flexDirection: 'row', alignItems: 'center', gap: 12,
                   backgroundColor: sel ? palette.surfaceAlt : 'transparent',
@@ -297,6 +300,9 @@ export default function Settings() {
               <Pressable
                 key={r.code}
                 onPress={() => setRegionState({ region: r.code })}
+                accessibilityRole="radio"
+                accessibilityLabel={r.label}
+                accessibilityState={{ checked: sel }}
                 style={{
                   flexDirection: 'row', alignItems: 'center', gap: 12,
                   backgroundColor: sel ? palette.surfaceAlt : 'transparent',

@@ -148,7 +148,7 @@ export default function AlcoholScreen() {
         <StatBox label="Saved" value={`₹${moneySaved.toLocaleString()}`} />
         <StatBox label="Cals avoided" value={calsAvoided.toLocaleString()} />
       </View>
-      <Pressable onPress={editAssumptions}>
+      <Pressable onPress={editAssumptions} accessibilityRole="button" accessibilityLabel="Edit cost and calories per drink">
         <Mini style={{ textAlign: 'center', marginBottom: 14 }}>
           Based on ₹{alcohol.costPerDrink}/drink, {alcohol.calsPerDrink} cal/drink — tap to edit
         </Mini>
@@ -273,6 +273,8 @@ export default function AlcoholScreen() {
 
       <Pressable
         onPress={() => router.push('/support')}
+        accessibilityRole="button"
+        accessibilityLabel="Struggling right now? Tap to reach a trusted contact or support line."
         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 14 }}
       >
         <Icon name="chat" size={20} color={palette.danger} strokeWidth={1.7} />

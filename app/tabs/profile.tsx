@@ -304,7 +304,7 @@ export default function ProfileScreen() {
       <View style={styles.header}>
         <Avatar initial={name.charAt(0).toUpperCase()} emoji={avatarEmoji} goldFrame={hasGoldFrame} />
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 22, color: palette.text, flex: 1 }}>{name}</Text>
-        <Pressable onPress={editName} hitSlop={10}>
+        <Pressable onPress={editName} hitSlop={10} accessibilityRole="button" accessibilityLabel="Edit name">
           <Icon name="pencil" size={18} color={palette.textMuted} />
         </Pressable>
       </View>
@@ -354,6 +354,9 @@ export default function ProfileScreen() {
               <Pressable
                 key={t.mode}
                 onPress={() => setMode(t.mode)}
+                accessibilityRole="radio"
+                accessibilityLabel={t.label}
+                accessibilityState={{ checked: active }}
                 style={{
                   paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
                   backgroundColor: active ? palette.accent : palette.surfaceAlt,
@@ -377,6 +380,9 @@ export default function ProfileScreen() {
               <Pressable
                 key={t.tone}
                 onPress={() => setToneState({ tone: t.tone })}
+                accessibilityRole="radio"
+                accessibilityLabel={`${t.label}: ${t.sub}`}
+                accessibilityState={{ checked: active }}
                 style={{
                   flex: 1, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 14,
                   backgroundColor: active ? palette.accent : palette.surfaceAlt,

@@ -210,7 +210,12 @@ function AdultDashboard({ show }: { show: ShowFn }) {
             {d.shareLocation ? 'Location shared' : 'Location private'}
           </Text>
           {d.shareLocation && (
-            <Pressable onPress={() => viewLocation(d.childId)} style={{ marginTop: 8 }}>
+            <Pressable
+              onPress={() => viewLocation(d.childId)}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${d.displayName}'s last location`}
+              style={{ marginTop: 8 }}
+            >
               <Text style={{ color: palette.accent, fontWeight: '600' }}>
                 {locs[d.childId] ? `📍 ${locs[d.childId]}` : 'View last location'}
               </Text>
@@ -226,7 +231,11 @@ function AdultDashboard({ show }: { show: ShowFn }) {
             <Text variant="label" style={{ marginBottom: 8 }}>Healthy limits</Text>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
               <Text style={{ fontSize: 13, color: palette.text }}>Screen-time goal</Text>
-              <Pressable onPress={() => setScreenGoal(d)}>
+              <Pressable
+                onPress={() => setScreenGoal(d)}
+                accessibilityRole="button"
+                accessibilityLabel={`${d.displayName}'s screen-time goal: ${d.screenGoalMinutes ? `${d.screenGoalMinutes} minutes` : 'not set'}`}
+              >
                 <Text style={{ color: palette.accent, fontWeight: '600', fontSize: 13 }}>
                   {d.screenGoalMinutes ? `${d.screenGoalMinutes} min` : 'Not set'}
                 </Text>
@@ -234,7 +243,11 @@ function AdultDashboard({ show }: { show: ShowFn }) {
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
               <Text style={{ fontSize: 13, color: palette.text }}>Bedtime</Text>
-              <Pressable onPress={() => setBedtime(d)}>
+              <Pressable
+                onPress={() => setBedtime(d)}
+                accessibilityRole="button"
+                accessibilityLabel={`${d.displayName}'s bedtime: ${fmtBedtime(d.bedtime)}`}
+              >
                 <Text style={{ color: palette.accent, fontWeight: '600', fontSize: 13 }}>{fmtBedtime(d.bedtime)}</Text>
               </Pressable>
             </View>
@@ -249,7 +262,12 @@ function AdultDashboard({ show }: { show: ShowFn }) {
             </View>
           </View>
 
-          <Pressable onPress={() => confirmRemove(d)} style={{ marginTop: 12, alignSelf: 'flex-start' }}>
+          <Pressable
+            onPress={() => confirmRemove(d)}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove connection with ${d.displayName}`}
+            style={{ marginTop: 12, alignSelf: 'flex-start' }}
+          >
             <Mini style={{ color: palette.accent, fontWeight: '700' }}>Remove connection</Mini>
           </Pressable>
         </Card>
