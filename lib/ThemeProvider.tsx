@@ -6,9 +6,12 @@
 // and a toggle. This is what makes "dark mode" a real app-wide setting rather
 // than a per-screen hack.
 //
-// 'sunset' and 'midnight' are Petals-shop purchases (lib/rewards.ts) — this
-// provider doesn't enforce ownership itself (same as pet accessories, that's
-// a UI-level gate), it just knows how to render them once selected.
+// 'sunset' and 'midnight' are free, selectable directly from the Theme picker
+// (lib/rewards.ts's header notes they used to be Petals-shop purchases, no
+// longer). 'system' + a dark OS appearance renders the Midnight palette
+// specifically, not the plainer 'dark' one — Midnight is designed as this
+// app's real dark mode; 'dark' stays around as its own distinct explicit
+// picker option for anyone who prefers it over Midnight.
 // ============================================================================
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
@@ -67,7 +70,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const palette =
     mode === 'sunset' ? sunset :
-    mode === 'midnight' ? midnight :
+    mode === 'midnight' || systemIsDark ? midnight :
     isDark ? dark : light;
 
   const toggle = useCallback(() => {
