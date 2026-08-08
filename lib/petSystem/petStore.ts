@@ -67,6 +67,21 @@ export async function hatchEgg(eggId: string): Promise<ActionResult<UserPet>> {
   return { ok: true, data: data as UserPet };
 }
 
+// Feed: spend Petals for a direct, fixed care_points boost — see migration
+// 0069's header for why this is a Petals sink and not a new free-reward path.
+export const FEED_COST = 15;
+export const FEED_CARE = 15;
+
+export async function feedPet(petId: string): Promise<ActionResult<UserPet>> {
+  const { data, error } = await supabase.rpc('feed_pet', { p_pet_id: petId });
+  if (error) {
+    if (error.message.includes('INSUFFICIENT_PETALS')) return { ok: false, error: `You need ${FEED_COST} Petals to feed your pet.` };
+    return { ok: false, error: error.message };
+  }
+  track('pet_fed');
+  return { ok: true, data: data as UserPet };
+}
+
 export async function buyEgg(tier: RarityTier): Promise<ActionResult> {
   const { error } = await supabase.rpc('buy_egg', { p_tier: tier });
   if (error) {

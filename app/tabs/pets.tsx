@@ -24,7 +24,7 @@ import { SPECIES_INFO, PET_REGISTRY } from '../../lib/petSystem/registry';
 import { RARITY_LABEL, RARITY_SPECIES, RARITY_GLOW, RarityTier, EGG_TIERS, GROWTH_STAGE_LABEL, CARE_POINTS_PER_STAGE, NEON_LABEL, PETS_NEEDED_TO_COMBINE, SHINY_PREFIX, SHINY_ODDS_LABEL } from '../../lib/petSystem/rarity';
 import {
   UserPet, UserEgg, TradeOffer,
-  listMyPets, listMyEggs, buyEgg, setActivePet, renamePet,
+  listMyPets, listMyEggs, buyEgg, setActivePet, renamePet, feedPet, FEED_COST, FEED_CARE,
   listTradeOffers, createTradeOffer, cancelTradeOffer, acceptTradeOffer, combineNeon,
 } from '../../lib/petSystem/petStore';
 import { HatchModal } from '../../lib/petSystem/HatchModal';
@@ -144,6 +144,26 @@ export default function Pets() {
     petRef.current?.playTrick(trick);
     setTrickPlaying(true);
     setTimeout(() => setTrickPlaying(false), 1400);
+  }
+
+  const [feeding, setFeeding] = useState(false);
+  async function onFeed() {
+    if (!activePet || feeding) return;
+    setFeeding(true);
+    const res = await feedPet(activePet.id);
+    setFeeding(false);
+    if (!res.ok) return show(res.error, 'error');
+    // Same reaction as "Do a trick" — a real per-species trick, not a new
+    // bespoke animation, so every species gets a lively feed reaction for
+    // free. The care-points gain is the actual point; the trick is flavor.
+    const trick = PET_TRICKS[Math.floor(Math.random() * PET_TRICKS.length)] as PetTrick;
+    petRef.current?.playTrick(trick);
+    setTrickPlaying(true);
+    setTimeout(() => setTrickPlaying(false), 1400);
+    haptics.success();
+    show(`${res.data.nickname} enjoyed that! +${FEED_CARE} care`, 'success');
+    load();
+    refreshProfile();
   }
 
   function doRename(pet: UserPet) {
@@ -283,6 +303,15 @@ export default function Pets() {
                   : `${activePet.care_points % CARE_POINTS_PER_STAGE}/${CARE_POINTS_PER_STAGE} to ${GROWTH_STAGE_LABEL[activePet.growth_stage + 1]}`}
               </Mini>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                <Button
+                  title={`Feed (${FEED_COST}🌸)`}
+                  size="sm"
+                  fullWidth={false}
+                  onPress={onFeed}
+                  loading={feeding}
+                  disabled={trickPlaying || (profile?.petals ?? 0) < FEED_COST}
+                  style={{ flex: 1 }}
+                />
                 <Button title="Do a trick" variant="ghost" size="sm" fullWidth={false} onPress={doTrick} disabled={trickPlaying} style={{ flex: 1 }} />
                 <Button title="Rename" variant="ghost" size="sm" fullWidth={false} onPress={() => doRename(activePet)} style={{ flex: 1 }} />
               </View>

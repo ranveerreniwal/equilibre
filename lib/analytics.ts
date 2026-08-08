@@ -67,6 +67,7 @@ export type AnalyticsEvent =
   | 'challenge_completed'
   | 'starter_egg_granted'
   | 'egg_hatched'
+  | 'pet_fed'
   | 'community_post_created'
   | 'badge_earned';
 
