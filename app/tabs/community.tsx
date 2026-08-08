@@ -379,7 +379,11 @@ export default function Community() {
       }
       ListFooterComponent={
         feed.length > 0 ? (
-          <Mini style={{ textAlign: 'center', marginTop: 20 }}>You're all caught up. Check back later for more.</Mini>
+          // paddingRight clears the persistent crisis-access button, fixed
+          // bottom-right on every screen — same fix as mind.tsx's calming-
+          // sounds caption (this one was still clipped, per a live device
+          // check on the Community feed's empty-footer state).
+          <Mini style={{ textAlign: 'center', marginTop: 20, paddingRight: 50 }}>You're all caught up. Check back later for more.</Mini>
         ) : null
       }
       renderItem={({ item: p }) => {
