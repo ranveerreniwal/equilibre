@@ -11,7 +11,7 @@
 // ============================================================================
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Pressable, Modal, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Modal, StyleSheet, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill, CheckItem } from '../../lib/ui';
@@ -98,7 +98,17 @@ export default function Study() {
   // below still needs the real component (for its sad-reaction), so this
   // fetch stays even though Study no longer renders a full pet card.
   const [myPets, setMyPets] = useState<UserPet[]>([]);
-  useFocusEffect(useCallback(() => { listMyPets().then((res) => { if (res.ok) setMyPets(res.data); }); }, []));
+  const [refreshing, setRefreshing] = useState(false);
+  const loadPet = useCallback(async () => {
+    const res = await listMyPets();
+    if (res.ok) setMyPets(res.data);
+  }, []);
+  useFocusEffect(useCallback(() => { loadPet(); }, [loadPet]));
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    await loadPet();
+    setRefreshing(false);
+  }, [loadPet]);
   const activePet = myPets.find((p) => p.id === profile?.activePetId) ?? null;
   const ActivePetComponent = activePet ? PET_REGISTRY[activePet.species_key] : null;
   // Real activity, not lifetime XP: a real completed session today + the
@@ -501,7 +511,11 @@ export default function Study() {
           instead of the ScrollView's own scrolling content. Prompt and
           TaskVerificationModal are unaffected — both use a real <Modal>. */}
       <Feedback />
-      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <ScrollView
+        style={{ backgroundColor: palette.bg }}
+        contentContainerStyle={styles.wrap}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />}
+      >
       <Prompt />
       <TaskVerificationModal />
       <View style={styles.header}>

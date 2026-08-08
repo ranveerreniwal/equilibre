@@ -7,7 +7,7 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import { View, ScrollView, StyleSheet, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Share } from 'react-native';
 import { useTheme } from '../lib/ThemeProvider';
@@ -59,9 +59,10 @@ export default function Friends() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setLoading(true);
     const res = await listFriends();
-    if (res.ok) setFriends(res.data);
+    if (res.ok) setFriends(res.data); else show(res.error, 'error');
     setLoading(false);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -109,7 +110,11 @@ export default function Friends() {
       <Feedback />
       <Prompt />
       <Confirm />
-      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <ScrollView
+        style={{ backgroundColor: palette.bg }}
+        contentContainerStyle={styles.wrap}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} tintColor={palette.accent} />}
+      >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
           <BackButton onPress={() => router.back()} />
           <Text variant="title">Check-in partners</Text>

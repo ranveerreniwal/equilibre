@@ -13,7 +13,7 @@
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, View, StyleSheet, Pressable } from 'react-native';
+import { FlatList, View, StyleSheet, Pressable, RefreshControl, ActivityIndicator } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, Button, Input, Mini } from '../../lib/ui';
@@ -63,6 +63,13 @@ export default function Community() {
   const { profile, refresh } = useProfile();
 
   const [feed, setFeed] = useState<PostRow[]>([]);
+  // No loading state at all before this — a slow/failed initial load
+  // rendered straight into the "No posts yet, be the first" empty state,
+  // indistinguishable from a genuinely-empty feed for a new user hitting
+  // network lag. `loading` covers only the first-ever fetch (never set
+  // true again after), `refreshing` is pull-to-refresh only.
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [body, setBody] = useState('');
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState('');
@@ -105,8 +112,15 @@ export default function Community() {
     }
     refresh();
     setModBlockMs(modBlockedRemainingMs(await getModState()));
+    setLoading(false);
   }, [refresh, profile]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  }
 
   function changeDisplayName() {
     prompt('Change display name', 'Anonymous, but yours — 2–24 characters', async (text) => {
@@ -338,20 +352,30 @@ export default function Community() {
       data={feed}
       keyExtractor={(p) => p.id}
       ListHeaderComponent={listHeader}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />}
       ListEmptyComponent={
-        // Beta feedback: an empty anonymous feed can read as "nobody's here"
-        // for a small cohort — matches the same icon+text empty-state
-        // treatment already used for an empty Pets collection (app/tabs/
-        // pets.tsx), giving this more presence than a muted footnote line.
-        <View style={{ alignItems: 'center', marginTop: 36, paddingHorizontal: 24 }}>
-          <Icon name="heart" size={30} color={palette.accent} />
-          <Text style={{ color: palette.text, marginTop: 12, textAlign: 'center', fontWeight: '600' }}>
-            No posts yet — be the first to share something kind.
-          </Text>
-          <Mini style={{ textAlign: 'center', marginTop: 6 }}>
-            It's anonymous, and everyone here is working on something too.
-          </Mini>
-        </View>
+        loading ? (
+          // The first-ever fetch, still in flight — without this, a slow
+          // load rendered straight into "No posts yet," indistinguishable
+          // from a genuinely-empty feed for a new user hitting network lag.
+          <View style={{ alignItems: 'center', marginTop: 36 }}>
+            <ActivityIndicator color={palette.accent} />
+          </View>
+        ) : (
+          // Beta feedback: an empty anonymous feed can read as "nobody's here"
+          // for a small cohort — matches the same icon+text empty-state
+          // treatment already used for an empty Pets collection (app/tabs/
+          // pets.tsx), giving this more presence than a muted footnote line.
+          <View style={{ alignItems: 'center', marginTop: 36, paddingHorizontal: 24 }}>
+            <Icon name="heart" size={30} color={palette.accent} />
+            <Text style={{ color: palette.text, marginTop: 12, textAlign: 'center', fontWeight: '600' }}>
+              No posts yet — be the first to share something kind.
+            </Text>
+            <Mini style={{ textAlign: 'center', marginTop: 6 }}>
+              It's anonymous, and everyone here is working on something too.
+            </Mini>
+          </View>
+        )
       }
       ListFooterComponent={
         feed.length > 0 ? (

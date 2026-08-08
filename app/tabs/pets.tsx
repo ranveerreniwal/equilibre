@@ -9,7 +9,7 @@
 // ============================================================================
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Pressable, Animated, Easing, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Animated, Easing, StyleSheet, RefreshControl } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill } from '../../lib/ui';
@@ -90,11 +90,18 @@ export default function Pets() {
   const [acceptingOfferId, setAcceptingOfferId] = useState<string | null>(null);
   const [offeringPetPicker, setOfferingPetPicker] = useState(false);
 
-  const load = useCallback(async () => {
+  // `loading` previously was declared/set but never read anywhere in this
+  // screen's render — no spinner while the initial fetch was in flight, and
+  // a failed load silently left pets/eggs/offers at their empty defaults
+  // (indistinguishable from "you own nothing yet"), unlike every mutation
+  // below which does show(res.error, 'error'). Now doubles as the
+  // RefreshControl's pull-to-refresh state, matching Home's pattern.
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setLoading(true);
     const [petsRes, eggsRes, offersRes] = await Promise.all([listMyPets(), listMyEggs(), listTradeOffers()]);
-    if (petsRes.ok) setPets(petsRes.data);
-    if (eggsRes.ok) setEggs(eggsRes.data);
-    if (offersRes.ok) setOffers(offersRes.data);
+    if (petsRes.ok) setPets(petsRes.data); else show(petsRes.error, 'error');
+    if (eggsRes.ok) setEggs(eggsRes.data); else show(eggsRes.error, 'error');
+    if (offersRes.ok) setOffers(offersRes.data); else show(offersRes.error, 'error');
     setLoading(false);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -263,7 +270,11 @@ export default function Pets() {
   return (
     <View style={{ flex: 1, backgroundColor: palette.bg }}>
       <Feedback />
-      <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+      <ScrollView
+        style={{ backgroundColor: palette.bg }}
+        contentContainerStyle={styles.wrap}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} tintColor={palette.accent} />}
+      >
         <Prompt />
         <Confirm />
         <View style={styles.header}>

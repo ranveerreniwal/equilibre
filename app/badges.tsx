@@ -8,7 +8,7 @@
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View, Pressable, Modal, StyleSheet, ActivityIndicator } from 'react-native';
+import { ScrollView, View, Pressable, Modal, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
 import { Text, Button, Card, BackButton, Mini } from '../lib/ui';
@@ -29,7 +29,8 @@ export default function Badges() {
   const [error, setError] = useState(false);
   const seasonal = useMemo(() => currentSeasonalBadge(), []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isRefresh = false) => {
+    if (isRefresh) setLoading(true);
     setError(false);
     let failed = false;
     try {
@@ -65,7 +66,11 @@ export default function Badges() {
   const focuses: (Focus | 'all')[] = ['all', 'tobacco', 'alcohol', 'mind', 'study', 'screen', ''];
 
   return (
-    <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
+    <ScrollView
+      style={{ backgroundColor: palette.bg }}
+      contentContainerStyle={styles.wrap}
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} tintColor={palette.accent} />}
+    >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
         <BackButton onPress={() => router.back()} />
         <Text variant="title">Badges</Text>

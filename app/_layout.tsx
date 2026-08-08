@@ -36,6 +36,7 @@ import { CamouflageOverlay } from '../lib/CamouflageOverlay';
 import { AppLockGate } from '../lib/AppLockGate';
 import { SecurityWarningBanner } from '../lib/SecurityWarningBanner';
 import { DataConsentGate } from '../lib/DataConsentGate';
+import { ErrorBoundary } from '../lib/ErrorBoundary';
 import { Logo } from '../lib/Logo';
 import { needsMfaChallenge } from '../lib/mfa';
 import type { Session } from '@supabase/supabase-js';
@@ -220,9 +221,11 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider>
-      <Gate fontsReady={fontsLoaded || !!fontError} />
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <Gate fontsReady={fontsLoaded || !!fontError} />
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
 
