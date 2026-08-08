@@ -15,10 +15,10 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Pressable, Switch, Platform, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, StatBox, Avatar } from '../../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, StatBox, Avatar, Switch } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
@@ -317,7 +317,7 @@ export default function ProfileScreen() {
             <Mini>Gentle nudges to keep your streak going — never at night</Mini>
           </View>
         </View>
-        <Switch value={notifsEnabled} onValueChange={onToggleNotifs} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
+        <Switch value={notifsEnabled} onValueChange={onToggleNotifs} />
       </Card>
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -328,7 +328,7 @@ export default function ProfileScreen() {
             <Mini>A gentle nudge if you're in the app a while after midnight</Mini>
           </View>
         </View>
-        <Switch value={doomscrollEnabled} onValueChange={onToggleDoomscroll} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
+        <Switch value={doomscrollEnabled} onValueChange={onToggleDoomscroll} />
       </Card>
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
@@ -339,7 +339,7 @@ export default function ProfileScreen() {
             <Mini>Sends your journal/weekly summary to our AI provider (Groq) for a personal note. Off still gives you a real, non-AI version.</Mini>
           </View>
         </View>
-        <Switch value={aiConsentEnabled} onValueChange={onToggleAiConsent} trackColor={{ true: palette.accent, false: palette.border }} thumbColor={Platform.OS === 'android' ? palette.surface : undefined} />
+        <Switch value={aiConsentEnabled} onValueChange={onToggleAiConsent} />
       </Card>
 
       <Card>

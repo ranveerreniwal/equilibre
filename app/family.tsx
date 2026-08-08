@@ -14,11 +14,11 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View, StyleSheet, Switch, Pressable, Platform, ActivityIndicator } from 'react-native';
+import { ScrollView, View, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton, Mini, Switch } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
@@ -253,12 +253,7 @@ function AdultDashboard({ show }: { show: ShowFn }) {
             </View>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
               <Text style={{ fontSize: 13, color: palette.text }}>Require Deep Focus daily</Text>
-              <Switch
-                value={d.requireDeepFocusDaily}
-                onValueChange={(v) => toggleDeepFocus(d, v)}
-                trackColor={{ true: palette.accent, false: palette.border }}
-                thumbColor={Platform.OS === 'android' ? palette.surface : undefined}
-              />
+              <Switch value={d.requireDeepFocusDaily} onValueChange={(v) => toggleDeepFocus(d, v)} />
             </View>
           </View>
 
@@ -439,12 +434,7 @@ function ConsentRow({ label, desc, value, onChange }: {
         <Text style={{ fontWeight: '700', color: palette.text }}>{label}</Text>
         <Text variant="muted" style={{ fontSize: 12 }}>{desc}</Text>
       </View>
-      <Switch
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: palette.accent, false: palette.border }}
-        thumbColor={Platform.OS === 'android' ? palette.surface : undefined}
-      />
+      <Switch value={value} onValueChange={onChange} />
     </Card>
   );
 }

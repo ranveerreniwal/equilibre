@@ -20,6 +20,9 @@ import {
   TextProps,
   TextInputProps,
   ViewStyle,
+  Switch as RNSwitch,
+  SwitchProps,
+  Platform,
 } from 'react-native';
 import { useTheme } from './ThemeProvider';
 import { radius, colors, typography } from './theme';
@@ -493,6 +496,24 @@ export function CheckItem({
         </Pressable>
       )}
     </View>
+  );
+}
+
+// ----------------------------------------------------------------------------
+// Switch — every toggle in the app (settings.tsx, family.tsx, profile.tsx)
+// duplicated the same trackColor/thumbColor styling with no haptic feedback
+// on toggle, unlike Button's tap. One shared wrapper fixes both at once.
+// ----------------------------------------------------------------------------
+export function Switch(props: SwitchProps) {
+  const { palette } = useTheme();
+  const { onValueChange, ...rest } = props;
+  return (
+    <RNSwitch
+      {...rest}
+      onValueChange={(v) => { haptics.selection(); onValueChange?.(v); }}
+      trackColor={{ true: palette.accent, false: palette.border }}
+      thumbColor={Platform.OS === 'android' ? palette.surface : undefined}
+    />
   );
 }
 

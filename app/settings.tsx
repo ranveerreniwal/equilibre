@@ -8,10 +8,10 @@
 // ============================================================================
 
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View, Pressable, Switch, Platform, StyleSheet } from 'react-native';
+import { ScrollView, View, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, BackButton, Card } from '../lib/ui';
+import { Text, Button, BackButton, Card, Switch } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
@@ -336,12 +336,7 @@ export default function Settings() {
               Shake your phone to instantly hide Équilibre behind a plain decoy screen. Triple-tap the decoy to come back.
             </Text>
           </View>
-          <Switch
-            value={camouflageEnabled}
-            onValueChange={onToggleCamouflage}
-            trackColor={{ true: palette.accent, false: palette.border }}
-            thumbColor={Platform.OS === 'android' ? palette.surface : undefined}
-          />
+          <Switch value={camouflageEnabled} onValueChange={onToggleCamouflage} />
         </View>
       </Card>
 
