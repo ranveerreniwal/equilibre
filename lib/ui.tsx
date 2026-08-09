@@ -142,9 +142,17 @@ export const Input = forwardRef<TextInput, TextInputProps & { password?: boolean
   // focused — a clearer "you can type now" cue than the bare border-color
   // change alone, especially the instant after a tap before any text shows.
   const [focused, setFocused] = useState(false);
+  // `flex` has to land on THIS wrapper (the real flex child of a row, e.g.
+  // conversational-journal.tsx's composer) not just the inner TextInput
+  // below — otherwise the wrapper never shares row space, and the
+  // TextInput's own width:'100%' (styles.input) has nothing real to
+  // resolve against. Confirmed live: typing a realistic-length message
+  // into a flex:1 Input next to a Send button grew the input to fill the
+  // whole row and pushed Send completely off-screen, unreachable.
+  const { flex } = (StyleSheet.flatten(style) || {}) as ViewStyle;
 
   return (
-    <View style={{ position: 'relative', marginVertical: 6, alignSelf: 'stretch' }}>
+    <View style={{ position: 'relative', marginVertical: 6, alignSelf: 'stretch', flex }}>
       {focused && (
         <View style={styles.typeIcon} pointerEvents="none">
           <Icon name="keyboard" size={16} color={palette.accent} />

@@ -63,7 +63,7 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "single"
+      "output": "server"
     },
     "extra": {
       "router": {},

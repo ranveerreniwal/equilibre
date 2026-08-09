@@ -140,15 +140,27 @@ export default function RelationshipLab() {
         </Text>
       </View>
 
-      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 12 }}>
-        {messages.length === 0 && (
+      {/* A ScrollView doesn't hug its content the way a plain View does —
+          giving it flex:1 unconditionally (as this screen used to) pushed
+          the composer all the way to the bottom edge on the first turn
+          (no messages yet), directly overlapping the persistent
+          crisis-access button fixed at bottom-right (confirmed live: a tap
+          aimed at Send landed on the crisis button instead). Same fix as
+          conversational-journal.tsx — a plain unflexed View for the empty
+          case, only switching to the real scrolling ScrollView once
+          there's an actual exchange to scroll. */}
+      {messages.length === 0 ? (
+        <View style={{ padding: 20 }}>
           <Mini style={{ textAlign: 'center', marginTop: 12 }}>Say your opening line — we'll respond in character.</Mini>
-        )}
-        {messages.map((m, i) => (
-          <ChatBubble key={i} message={m} />
-        ))}
-        {sending && <ChatTypingBubble />}
-      </ScrollView>
+        </View>
+      ) : (
+        <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 12 }}>
+          {messages.map((m, i) => (
+            <ChatBubble key={i} message={m} />
+          ))}
+          {sending && <ChatTypingBubble />}
+        </ScrollView>
+      )}
 
       <ChatSourceNote source={lastSource} />
 
