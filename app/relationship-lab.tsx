@@ -175,12 +175,18 @@ export default function RelationshipLab() {
         <Button title="Send" size="sm" onPress={sendTurn} disabled={!input.trim() || sending} style={{ marginLeft: 8 }} />
       </View>
       {messages.length > 0 && (
+        // marginRight clears the persistent crisis-access button (fixed
+        // bottom-right, right:18/width:46 — lib/CrisisAccess.tsx) — this
+        // button sits flush at the screen's bottom edge with no scroll
+        // padding to float the crisis button over instead, unlike most
+        // other screens, so a plain marginHorizontal:20 let the crisis
+        // button visibly overlap its right edge (confirmed live).
         <Button
           title="Get feedback on this so far"
           variant="ghost"
           onPress={getFeedback}
           disabled={sending}
-          style={{ marginHorizontal: 20, marginBottom: 20 }}
+          style={{ marginLeft: 20, marginRight: 76, marginBottom: 20 }}
         />
       )}
     </View>
