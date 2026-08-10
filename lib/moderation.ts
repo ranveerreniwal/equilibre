@@ -17,21 +17,23 @@
 // ============================================================================
 
 import { supabase } from './supabase';
+import { PROFANITY_PATTERNS, HARASSMENT_PATTERNS, SEXUAL_PATTERNS } from '../backend/lib/contentPatterns';
 
 export type ModCategory = 'selfharm' | 'harassment' | 'sexual' | 'profanity';
 
 const PATTERNS: Record<ModCategory, RegExp[]> = {
+  // Deliberately NOT shared with aiSafety.ts's self-harm patterns — see
+  // backend/lib/contentPatterns.ts's header for why. This list exists to
+  // catch a user expressing self-harm ideation, however gently, so the app
+  // can redirect them to Support — broader on purpose, not a "block" list.
   selfharm: [
     /\bkill(ing)?\s+myself\b/i, /\bend(ing)?\s+(it|my life)\b/i, /\bsuicid/i,
     /\bwant\s+to\s+die\b/i, /\bself[-\s]?harm/i, /\bhurt(ing)?\s+myself\b/i,
     /\bno\s+reason\s+to\s+(live|go on)\b/i, /\bcan'?t\s+go\s+on\b/i,
   ],
-  harassment: [
-    /\bkill\s+yourself\b/i, /\bkys\b/i, /\bi\s+hate\s+you\b/i,
-    /\byou'?re\s+(so\s+)?(stupid|worthless|pathetic|ugly)\b/i, /\bnobody\s+likes\s+you\b/i,
-  ],
-  sexual: [/\bnudes?\b/i, /\bsend\s+pics?\b/i, /\bnaked\b/i, /\bporn/i],
-  profanity: [/\bf+u+c+k+/i, /\bs+h+i+t+/i, /\bb+i+t+c+h+/i, /\ba+s+s+h+o+l+e+/i],
+  harassment: [...HARASSMENT_PATTERNS, /\bi\s+hate\s+you\b/i, /\bnobody\s+likes\s+you\b/i],
+  sexual: SEXUAL_PATTERNS,
+  profanity: PROFANITY_PATTERNS,
 };
 
 const SEVERITY: ModCategory[] = ['selfharm', 'harassment', 'sexual', 'profanity'];

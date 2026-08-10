@@ -47,7 +47,7 @@ export const GROWTH_STAGE_LABEL = ['Newborn', 'Junior', 'Teen', 'Post-Teen', 'Fu
 export const CARE_POINTS_PER_STAGE = 50;
 
 // Glow/burst tint per tier for the hatch reveal and rarity-bordered cards
-// (lib/petSystem/HatchModal.tsx, app/tabs/pets.tsx) — escalates from a
+// (lib/petSystem/HatchModal.tsx, app/pets.tsx) — escalates from a
 // quiet grey (Common) to a hot gold (Legendary) so a rare hatch actually
 // feels like a bigger moment, not just a different label.
 export const RARITY_GLOW: Record<RarityTier, string> = {

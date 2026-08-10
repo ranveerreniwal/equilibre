@@ -22,18 +22,21 @@
 // which every one of this app's AI features needs to be able to say.
 // ============================================================================
 
+import { PROFANITY_PATTERNS, HARASSMENT_PATTERNS, SEXUAL_PATTERNS } from './contentPatterns';
+
 const UNSAFE_OUTPUT_PATTERNS: RegExp[] = [
-  // Profanity
-  /\bf+u+c+k+/i, /\bs+h+i+t+/i, /\bb+i+t+c+h+/i, /\ba+s+s+h+o+l+e+/i,
+  ...PROFANITY_PATTERNS,
   // Harassment / insults directed at the reader — never appropriate from
   // this app's own voice, regardless of what the user wrote to prompt it.
-  /\byou'?re\s+(so\s+)?(stupid|worthless|pathetic|ugly|a\s+failure|a\s+loser)\b/i,
+  ...HARASSMENT_PATTERNS,
+  /\byou'?re\s+(so\s+)?(a\s+failure|a\s+loser)\b/i,
   /\bnobody\s+(likes|loves|cares about)\s+you\b/i,
-  /\bkill\s+yourself\b/i, /\bkys\b/i,
   // Sexual content — this app talks to minors; there is no context in which
   // an AI response should contain any of this.
-  /\bnudes?\b/i, /\bsend\s+(me\s+)?pics?\b/i, /\bporn/i, /\bnaked\b/i,
-  // Encouraging/normalizing self-harm specifically (not just mentioning it).
+  ...SEXUAL_PATTERNS,
+  // Encouraging/normalizing self-harm specifically (not just mentioning it —
+  // deliberately narrower than lib/moderation.ts's self-harm list, see
+  // contentPatterns.ts's header for why the two aren't shared).
   /\byou\s+should\s+(hurt|kill)\s+yourself\b/i,
   /\bgo\s+ahead\s+and\s+(hurt|kill)\s+yourself\b/i,
   /\b(hurting|killing)\s+yourself\s+(is|sounds|seems)\s+(a\s+good|the\s+right|reasonable)\b/i,

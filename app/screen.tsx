@@ -155,7 +155,7 @@ export default function ScreenTimeScreen() {
           {todayMinutes > 0 ? `${Math.floor(todayMinutes / 60)}h ${todayMinutes % 60}m` : '—'}
         </Text>
         {delta != null ? (
-          <Mini style={{ color: delta <= 0 ? colors.good : '#FF8A80' }}>
+          <Mini style={{ color: delta <= 0 ? colors.good : colors.pink }}>
             {delta === 0 ? 'Same as' : delta < 0 ? `↓ ${Math.abs(delta)} min below` : `↑ ${delta} min above`} your average ({rollingAvg} min)
           </Mini>
         ) : (

@@ -1,36 +1,43 @@
 // ============================================================================
-// app/tabs/pets.tsx — Pets. Adopt-Me-style collect/hatch/grow/trade game
+// app/pets.tsx — Pets. Adopt-Me-style collect/hatch/grow/trade game
 // replacing the old single, local-only Study companion (see
 // supabase/migrations/0057_pet_system.sql and lib/petSystem/petStore.ts for
 // the server-backed ownership model this screen reads/writes).
 // ----------------------------------------------------------------------------
 // All 8 species components (lib/petSystem/*.tsx) are reused unchanged — this
 // screen is the game/ownership layer around them, not new pet art.
+//
+// Reachable from the You (profile) screen, not its own tab — per CLAUDE.md's
+// explicit five-tab rule (Home/Mind/Study/Community/You). A push from
+// profile.tsx, so it's a normal stack screen with a real back button, same
+// as Journal and Family (see app/tabs/_layout.tsx's header for why every
+// screen like this lives as a sibling file directly under app/, not under
+// app/tabs/).
 // ============================================================================
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, Animated, Easing, StyleSheet, RefreshControl } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, Pill } from '../../lib/ui';
-import { Icon } from '../../lib/icons';
-import { colors, typography } from '../../lib/theme';
-import { useFeedback } from '../../lib/useFeedback';
-import { usePrompt } from '../../lib/usePrompt';
-import { useConfirm } from '../../lib/useConfirm';
-import { useProfile } from '../../lib/useProfile';
-import { PetHandle, PetTrick, PET_TRICKS } from '../../lib/petSystem/motion';
-import { SPECIES_INFO, PET_REGISTRY } from '../../lib/petSystem/registry';
-import { RARITY_LABEL, RARITY_SPECIES, RARITY_GLOW, RarityTier, EGG_TIERS, GROWTH_STAGE_LABEL, CARE_POINTS_PER_STAGE, NEON_LABEL, PETS_NEEDED_TO_COMBINE, SHINY_PREFIX, SHINY_ODDS_LABEL } from '../../lib/petSystem/rarity';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useTheme } from '../lib/ThemeProvider';
+import { Text, Card, SectionLabel, Mini, Button, Pill, BackButton } from '../lib/ui';
+import { Icon } from '../lib/icons';
+import { colors, typography } from '../lib/theme';
+import { useFeedback } from '../lib/useFeedback';
+import { usePrompt } from '../lib/usePrompt';
+import { useConfirm } from '../lib/useConfirm';
+import { useProfile } from '../lib/useProfile';
+import { PetHandle, PetTrick, PET_TRICKS } from '../lib/petSystem/motion';
+import { SPECIES_INFO, PET_REGISTRY } from '../lib/petSystem/registry';
+import { RARITY_LABEL, RARITY_SPECIES, RARITY_GLOW, RarityTier, EGG_TIERS, GROWTH_STAGE_LABEL, CARE_POINTS_PER_STAGE, NEON_LABEL, PETS_NEEDED_TO_COMBINE, SHINY_PREFIX, SHINY_ODDS_LABEL } from '../lib/petSystem/rarity';
 import {
   UserPet, UserEgg, TradeOffer,
   listMyPets, listMyEggs, buyEgg, setActivePet, renamePet, feedPet, FEED_COST, FEED_CARE,
   listTradeOffers, createTradeOffer, cancelTradeOffer, acceptTradeOffer, combineNeon,
-} from '../../lib/petSystem/petStore';
-import { HatchModal } from '../../lib/petSystem/HatchModal';
-import { NeonGlow } from '../../lib/petSystem/NeonGlow';
-import { ShinyAura } from '../../lib/petSystem/ShinyAura';
-import { ScreenEnter } from '../../lib/ScreenEnter';
+} from '../lib/petSystem/petStore';
+import { HatchModal } from '../lib/petSystem/HatchModal';
+import { NeonGlow } from '../lib/petSystem/NeonGlow';
+import { ShinyAura } from '../lib/petSystem/ShinyAura';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 // `nickname` in a species/rarity name string — used everywhere a pet's
 // name is shown, so Shiny reads as a real prefix on the name itself
@@ -38,7 +45,7 @@ import { ScreenEnter } from '../../lib/ScreenEnter';
 function petDisplayName(p: Pick<UserPet, 'nickname' | 'is_shiny'>): string {
   return p.is_shiny ? `${SHINY_PREFIX} ${p.nickname}` : p.nickname;
 }
-import { haptics } from '../../lib/haptics';
+import { haptics } from '../lib/haptics';
 
 function PetFallback({ size, emoji }: { size: number; emoji: string }) {
   return (
@@ -77,6 +84,7 @@ function EggWobble() {
 
 export default function Pets() {
   const { palette } = useTheme();
+  const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
   const { confirm, Confirm } = useConfirm();
@@ -279,6 +287,7 @@ export default function Pets() {
         <Prompt />
         <Confirm />
         <View style={styles.header}>
+          <BackButton onPress={() => router.back()} />
           <View style={[styles.catLogo, { backgroundColor: colors.rose }]}>
             <Icon name="paw" size={19} color="#fff" />
           </View>
