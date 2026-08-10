@@ -308,11 +308,16 @@ export default function Pets() {
               <Mini style={{ marginTop: 2 }}>
                 {RARITY_LABEL[activePet.rarity]} · {GROWTH_STAGE_LABEL[activePet.growth_stage]}
               </Mini>
-              <Mini style={{ marginTop: 2 }}>
-                {activePet.growth_stage >= 4
-                  ? 'Full Grown'
-                  : `${activePet.care_points % CARE_POINTS_PER_STAGE}/${CARE_POINTS_PER_STAGE} to ${GROWTH_STAGE_LABEL[activePet.growth_stage + 1]}`}
-              </Mini>
+              {/* Full Grown is already stated on the line above — this one
+                  only adds information for a pet still growing (progress
+                  toward its next stage), so it's skipped once maxed out
+                  instead of just repeating "Full Grown" a second time
+                  (confirmed live via Maestro screenshot sweep). */}
+              {activePet.growth_stage < 4 && (
+                <Mini style={{ marginTop: 2 }}>
+                  {activePet.care_points % CARE_POINTS_PER_STAGE}/{CARE_POINTS_PER_STAGE} to {GROWTH_STAGE_LABEL[activePet.growth_stage + 1]}
+                </Mini>
+              )}
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
                 <Button
                   title={`Feed (${FEED_COST}🌸)`}
