@@ -31,6 +31,7 @@ import { useConfirm } from '../lib/useConfirm';
 import { useLocalState } from '../lib/localStore';
 import { SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS, SupportContact, REGION_KEY, DEFAULT_REGION } from '../lib/trackers';
 import { GLOBAL_HELPLINE_DIRECTORY, helplinesForRegion, CULTURE_RESOURCES } from '../lib/crisis';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 export default function SupportScreen() {
   const { palette } = useTheme();
@@ -103,7 +104,7 @@ export default function SupportScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content. Prompt/Confirm
@@ -183,7 +184,7 @@ export default function SupportScreen() {
         ))}
       </Card>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

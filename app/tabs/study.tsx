@@ -32,6 +32,7 @@ import { moodForActivity, MOOD_LABEL } from '../../lib/petSystem/moodEngine';
 import { levelForXp } from '../../lib/xp';
 import { SpinWheel, SpinWheelHandle } from '../../lib/SpinWheel';
 import { CrisisAccess } from '../../lib/CrisisAccess';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 const POMO_WORK_MIN = 25;
 const POMO_BREAK_MIN = 5;
@@ -505,7 +506,7 @@ export default function Study() {
   const overdueGoalCount = study.goals.filter((g) => !g.done && daysRemainingLabel(g.dueDate) === 'Overdue').length;
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content. Prompt and
@@ -784,7 +785,7 @@ export default function Study() {
         <CrisisAccess />
       </Modal>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

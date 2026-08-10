@@ -24,6 +24,7 @@ import { useFeedback } from '../lib/useFeedback';
 import { useProfile } from '../lib/useProfile';
 import { listRecentMoods } from '../lib/actions';
 import { moodAverageFromEntries } from '../lib/adaptiveDifficulty';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 export default function Quotes() {
   const { palette } = useTheme();
@@ -147,7 +148,7 @@ export default function Quotes() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute', which needs the actual screen
           as its positioning context — it used to live inside listHeader,
           which scrolls away with the FlatList's content. This list runs to
@@ -173,7 +174,7 @@ export default function Quotes() {
           </Card>
         )}
       />
-    </View>
+    </ScreenEnter>
   );
 }
 

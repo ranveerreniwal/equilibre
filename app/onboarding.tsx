@@ -32,6 +32,7 @@ import { CHALLENGE_POOL } from './tabs/index';
 import { currentTimeBand } from '../lib/timeOfDay';
 import { requestNotifPermission, setNotifsEnabled } from '../lib/notifications';
 import { track } from '../lib/analytics';
+import { ScreenEnter } from '../lib/ScreenEnter';
 import {
   ONBOARDING_CONTEXT_KEY, OnboardingMotivation, OnboardingPastHelp,
   ONBOARDING_DRAFT_KEY, OnboardingDraft,
@@ -187,7 +188,7 @@ export default function Onboarding() {
   }
 
   return (
-    <View style={[styles.outer, { backgroundColor: palette.bg }]}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <View style={styles.wrap}>
       <Feedback />
       <View style={styles.logoRow}>
@@ -488,7 +489,7 @@ export default function Onboarding() {
         <Button title="Enter Équilibre" onPress={finish} loading={saving} />
       )}
       </View>
-    </View>
+    </ScreenEnter>
   );
 }
 

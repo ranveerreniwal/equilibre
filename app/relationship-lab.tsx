@@ -23,6 +23,7 @@ import { TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
 import { apiPost } from '../lib/api';
 import { ensureAiConsent } from '../lib/aiConsent';
 import { ChatBubble, ChatTypingBubble, ChatSourceNote, ChatMessage } from '../lib/AiChatThread';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 export default function RelationshipLab() {
   const { palette } = useTheme();
@@ -100,7 +101,7 @@ export default function RelationshipLab() {
 
   if (!started) {
     return (
-      <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <ScreenEnter style={{ backgroundColor: palette.bg }}>
         <Feedback />
         <Confirm />
         <ScrollView contentContainerStyle={styles.wrap}>
@@ -125,12 +126,12 @@ export default function RelationshipLab() {
           />
           <Button title="Start practicing" onPress={beginScene} disabled={!scenario.trim()} style={{ marginTop: 12 }} />
         </ScrollView>
-      </View>
+      </ScreenEnter>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <Feedback />
       <Confirm />
       <View style={[styles.header, styles.headerStandalone]}>
@@ -189,7 +190,7 @@ export default function RelationshipLab() {
           style={{ marginLeft: 20, marginRight: 76, marginBottom: 20 }}
         />
       )}
-    </View>
+    </ScreenEnter>
   );
 }
 

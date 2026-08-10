@@ -24,6 +24,7 @@ import { tobaccoPersonalBestMessage } from '../lib/personalMilestones';
 import { Lungs } from '../lib/recovery/Lungs';
 import { TOBACCO_MILESTONES, currentTobaccoMilestones } from '../lib/recovery/tobaccoTimeline';
 import { todaysTobaccoFact } from '../lib/tobaccoFacts';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 const MILESTONES = [1, 7, 30, 90, 180, 365];
 
@@ -189,7 +190,7 @@ export default function TobaccoScreen() {
     useCravingSupport('tobacco', () => show('Craving passed — well done', 'success'));
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content (a toast fired
@@ -308,7 +309,7 @@ export default function TobaccoScreen() {
         <Text style={{ fontSize: 13, lineHeight: 20, color: palette.text }}>{todaysTobaccoFact()}</Text>
       </Card>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

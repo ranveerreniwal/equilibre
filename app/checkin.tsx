@@ -25,6 +25,7 @@ import { haptics } from '../lib/haptics';
 import { useLocalState } from '../lib/localStore';
 import { TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
 import { toneText } from '../lib/tone';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 const GOALS = ['Mindfulness', 'Fitness', 'Connection', 'Learning', 'Rest'];
 
@@ -179,7 +180,7 @@ export default function Checkin() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content. */}
@@ -261,7 +262,7 @@ export default function Checkin() {
       <ErrorText>{error}</ErrorText>
       <Button title="Save check-in" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

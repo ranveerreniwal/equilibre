@@ -18,6 +18,7 @@ import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useConfirm } from '../lib/useConfirm';
 import { Friend, generateInviteCode, redeemInviteCode, listFriends, removeFriend, weeklyCheckinCounts, WeeklyCheckinCounts } from '../lib/friends';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 function FriendRow({ friend, onRemove }: { friend: Friend; onRemove: () => void }) {
   const { palette } = useTheme();
@@ -106,7 +107,7 @@ export default function Friends() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <Feedback />
       <Prompt />
       <Confirm />
@@ -144,7 +145,7 @@ export default function Friends() {
           )}
         </Card>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

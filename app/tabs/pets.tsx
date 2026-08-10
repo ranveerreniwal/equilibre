@@ -30,6 +30,7 @@ import {
 import { HatchModal } from '../../lib/petSystem/HatchModal';
 import { NeonGlow } from '../../lib/petSystem/NeonGlow';
 import { ShinyAura } from '../../lib/petSystem/ShinyAura';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 // `nickname` in a species/rarity name string — used everywhere a pet's
 // name is shown, so Shiny reads as a real prefix on the name itself
@@ -268,7 +269,7 @@ export default function Pets() {
     pets.filter((p) => !offer.want_rarity || p.rarity === offer.want_rarity);
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <Feedback />
       <ScrollView
         style={{ backgroundColor: palette.bg }}
@@ -504,7 +505,7 @@ export default function Pets() {
           ))}
         </Card>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

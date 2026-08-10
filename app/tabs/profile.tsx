@@ -43,6 +43,7 @@ import { setAiConsent } from '../../lib/aiConsent';
 import { setNotifsEnabled, requestNotifPermission, reconcileNotifsEnabled, getNotifPermissionStatus } from '../../lib/notifications';
 import { getDoomscrollEnabled, setDoomscrollEnabled } from '../../lib/doomscroll';
 import { useLocalState, sanitizeName } from '../../lib/localStore';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 // All four themes are free — no Petals, no unlocking.
 const THEME_OPTIONS: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: string }[] = [
@@ -290,7 +291,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content (a long screen —
@@ -509,7 +510,7 @@ export default function ProfileScreen() {
         Permanently deletes your account and everything tied to it. Cannot be undone.
       </Mini>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

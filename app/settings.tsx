@@ -27,6 +27,7 @@ import { getCamouflageEnabled, setCamouflageEnabled } from '../lib/camouflage';
 import { isAppLockEnabled, enableAppLock, disableAppLock, hasDecoyPin } from '../lib/appLock';
 import { useLocalState } from '../lib/localStore';
 import { getMfaStatus, enrollMfa, confirmMfaEnrollment, disableMfa, EnrollResult } from '../lib/mfa';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 export default function Settings() {
   const { palette } = useTheme();
@@ -211,7 +212,7 @@ export default function Settings() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute', which needs the actual screen
           as its positioning context, not the ScrollView's own scrolling
           content — rendered as a sibling of the ScrollView here instead of
@@ -430,7 +431,7 @@ export default function Settings() {
         Permanently deletes your account and everything tied to it. Cannot be undone.
       </Text>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

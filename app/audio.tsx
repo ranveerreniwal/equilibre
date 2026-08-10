@@ -19,6 +19,7 @@ import { useTheme } from '../lib/ThemeProvider';
 import { Text, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 // `local` (a require()'d module) takes priority over `uri` when set — used
 // for brown-noise, which is bundled directly rather than fetched, since it's
@@ -97,7 +98,7 @@ export default function AudioScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content. */}
@@ -143,7 +144,7 @@ export default function AudioScreen() {
       })}
 
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

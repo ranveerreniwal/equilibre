@@ -17,13 +17,14 @@ import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Button } from '../../lib/ui';
 import { Logo } from '../../lib/Logo';
 import { AuthBackdrop } from '../../lib/AuthBackdrop';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 export default function AuthEntry() {
   const { palette } = useTheme();
   const router = useRouter();
 
   return (
-    <View style={[styles.wrap, { backgroundColor: palette.bg }]}>
+    <ScreenEnter style={{ alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: palette.bg }}>
       <AuthBackdrop />
       <View style={styles.inner}>
         <Logo size={56} />
@@ -37,7 +38,7 @@ export default function AuthEntry() {
         <Button title="Sign in" onPress={() => router.push('/auth/signin')} />
         <Button title="Sign up" variant="ghost" onPress={() => router.push('/auth/signup')} />
       </View>
-    </View>
+    </ScreenEnter>
   );
 }
 

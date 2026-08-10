@@ -36,6 +36,7 @@ import { usePrompt } from '../lib/usePrompt';
 import { useLocalState } from '../lib/localStore';
 import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation, TOBACCO_LOCATION_LIMIT } from '../lib/trackers';
 import { moderateText } from '../lib/moderation';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 // Roughly central India — just a reasonable default frame if location
 // permission is denied; the user can still pan/zoom to anywhere.
@@ -163,7 +164,7 @@ export default function TobaccoLocationPicker() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <Feedback />
       <Prompt />
       <MapView
@@ -232,7 +233,7 @@ export default function TobaccoLocationPicker() {
           disabled={!marker || atLimit}
         />
       </View>
-    </View>
+    </ScreenEnter>
   );
 }
 

@@ -23,6 +23,7 @@ import { detectCrisis, helplinesForRegion } from '../lib/crisis';
 import { REGION_KEY, DEFAULT_REGION } from '../lib/trackers';
 import { ChatBubble, ChatTypingBubble, ChatSourceNote, ChatMessage } from '../lib/AiChatThread';
 import { useConfirm } from '../lib/useConfirm';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 export default function ConversationalJournal() {
   const { palette } = useTheme();
@@ -87,7 +88,7 @@ export default function ConversationalJournal() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <Feedback />
       <Confirm />
       <View style={styles.header}>
@@ -157,7 +158,7 @@ export default function ConversationalJournal() {
           style={{ marginLeft: 20, marginRight: 76, marginBottom: 20 }}
         />
       )}
-    </View>
+    </ScreenEnter>
   );
 }
 

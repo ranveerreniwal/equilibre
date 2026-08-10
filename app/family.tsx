@@ -30,6 +30,7 @@ import {
   redeemGuardianCode, unlinkGuardian,
 } from '../lib/family';
 import { apiPost } from '../lib/api';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 function fmtBedtime(t: string | null): string {
   if (!t) return 'Not set';
@@ -59,7 +60,7 @@ export default function Family() {
   const isAdult = profile?.accountType === 'adult';
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <Feedback />
       <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap} keyboardDismissMode="on-drag">
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
@@ -68,7 +69,7 @@ export default function Family() {
       </View>
       {isAdult ? <AdultDashboard show={show} /> : <ChildView show={show} linkMode={profile?.linkMode ?? null} />}
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

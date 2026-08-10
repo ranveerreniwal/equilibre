@@ -23,6 +23,7 @@ import { shouldOfferProactiveSupport } from '../lib/triggerAwareSupport';
 import { toneText } from '../lib/tone';
 import { Liver } from '../lib/recovery/Liver';
 import { ALCOHOL_MILESTONES, currentAlcoholMilestones, currentAlcoholFreeStreak } from '../lib/recovery/alcoholTimeline';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -111,7 +112,7 @@ export default function AlcoholScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute', which positions relative to
           the nearest view in the tree — inside the ScrollView below, that
           was its scrolling CONTENT, not the actual screen. Coping tools
@@ -283,7 +284,7 @@ export default function AlcoholScreen() {
         </Text>
       </Pressable>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

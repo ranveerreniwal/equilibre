@@ -52,6 +52,7 @@ import { scheduleStreakNudge } from '../../lib/notifications';
 import { getInventory } from '../../lib/pet';
 import { toneText } from '../../lib/tone';
 import { useTaskVerification } from '../../lib/useTaskVerification';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 const KIND_HINT: Record<string, string> = {
   journal: 'This completes automatically when you write a journal entry.',
@@ -367,7 +368,7 @@ export default function Home() {
   const visibleTiles = allTiles.filter((t) => selectedAreas.includes(t.key));
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content. Home is a long
@@ -553,7 +554,7 @@ export default function Home() {
 
       <TaskVerificationModal />
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

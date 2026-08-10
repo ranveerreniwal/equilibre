@@ -27,6 +27,7 @@ import { MIND_KEY, DEFAULT_MIND, PREMIUM_KEY, DEFAULT_PREMIUM } from '../../lib/
 import { getInventory } from '../../lib/pet';
 import { pickRelevantWin } from '../../lib/pastWins';
 import { mostDueDistortion, markDistortionReviewed, DistortionRecord } from '../../lib/distortionHistory';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 // Exported so app/onboarding.tsx's day-1 mood chip (Tier 2.x "payoff moment")
 // can reuse the exact same options instead of a second, driftable copy.
@@ -310,7 +311,7 @@ export default function Mind() {
   useFocusEffect(useCallback(() => { loadWins(); loadJournal(); }, [loadWins, loadJournal]));
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content. This is the
@@ -639,7 +640,7 @@ export default function Mind() {
         </Text>
       </Pressable>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

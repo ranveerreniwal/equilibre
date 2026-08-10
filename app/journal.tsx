@@ -23,6 +23,7 @@ import { REGION_KEY, DEFAULT_REGION } from '../lib/trackers';
 import { useLocalState } from '../lib/localStore';
 import { ensureAiConsent } from '../lib/aiConsent';
 import { isDecoyMode } from '../lib/decoyMode';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 interface Entry { id: string; body: string; created_at: string; burnAt: string | null; }
 
@@ -186,7 +187,7 @@ export default function Journal() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute', which needs the actual screen
           as its positioning context — it used to live inside listHeader,
           which scrolls away with the FlatList's content. Rendered as a
@@ -228,7 +229,7 @@ export default function Journal() {
           </Card>
         )}
       />
-    </View>
+    </ScreenEnter>
   );
 }
 

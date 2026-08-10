@@ -13,13 +13,14 @@ import { useTheme } from '../lib/ThemeProvider';
 import { Text, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { TOUR_FEATURES } from '../lib/featureTour';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 export default function Tour() {
   const { palette } = useTheme();
   const router = useRouter();
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
           <BackButton onPress={() => router.back()} />
@@ -48,7 +49,7 @@ export default function Tour() {
           ))}
         </View>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

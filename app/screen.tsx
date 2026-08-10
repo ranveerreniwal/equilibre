@@ -20,6 +20,7 @@ import { currentTimeBand } from '../lib/timeOfDay';
 import { Moon } from '../lib/recovery/Moon';
 import { CrisisAccess } from '../lib/CrisisAccess';
 import { TECHNOLOGY_MILESTONES, currentTechnologyMilestones, currentReducedUseStreak } from '../lib/recovery/technologyTimeline';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 // Daytime missions are genuinely outdoor — that's the point of "Touch
@@ -132,7 +133,7 @@ export default function ScreenTimeScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content. Prompt is
@@ -264,7 +265,7 @@ export default function ScreenTimeScreen() {
         <CrisisAccess />
       </Modal>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

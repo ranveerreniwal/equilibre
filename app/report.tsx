@@ -27,6 +27,7 @@ import { listRecentMoodEntries, listJournal } from '../lib/actions';
 import { detectPatterns } from '../lib/patternInsights';
 import { MoodTrend, MoodEntry } from '../lib/MoodTrend';
 import { getAiConsent } from '../lib/aiConsent';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 const ALL_AREA_KEYS = ['tobacco', 'alcohol', 'vaping', 'mind', 'study', 'screen'];
 
@@ -153,7 +154,7 @@ export default function ReportScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content. */}
@@ -257,7 +258,7 @@ export default function ReportScreen() {
             : "Your report covers the last 7 days and rebuilds from what you actually do in the app."}
       </Mini>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

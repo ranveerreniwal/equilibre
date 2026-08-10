@@ -14,6 +14,7 @@ import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Button, Input, BackButton } from '../lib/ui';
 import { useFeedback } from '../lib/useFeedback';
 import { saveValues, getValues, XP } from '../lib/actions';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 export default function Values() {
   const { palette } = useTheme();
@@ -37,7 +38,7 @@ export default function Values() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content. */}
@@ -65,7 +66,7 @@ export default function Values() {
 
       <Button title="Save" onPress={submit} loading={busy} disabled={!body.trim()} />
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

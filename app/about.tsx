@@ -13,6 +13,7 @@ import { useTheme } from '../lib/ThemeProvider';
 import { Text, Card, Mini, BackButton } from '../lib/ui';
 import { Logo } from '../lib/Logo';
 import { typography } from '../lib/theme';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 const PILLARS = [
   { title: 'One place, not five apps', body: "Tobacco, alcohol, screen time, academics, and emotional wellbeing all live in the same streak, the same XP, the same day — instead of five separate trackers that never talk to each other." },
@@ -26,7 +27,7 @@ export default function About() {
   const version = Constants.expoConfig?.version ?? '0.1.0';
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 }}>
           <BackButton onPress={() => router.back()} />
@@ -59,7 +60,7 @@ export default function About() {
 
         <Mini style={{ marginTop: 12, textAlign: 'center' }}>Made with care, one small day at a time.</Mini>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

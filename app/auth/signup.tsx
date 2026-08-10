@@ -28,6 +28,7 @@ import { Logo } from '../../lib/Logo';
 import { adultSignUp, minorEmailSignUp, minorCodeSignUp, isUnder18, meetsMinimumAge, MIN_SIGNUP_AGE } from '../../lib/auth';
 import { AuthBackdrop } from '../../lib/AuthBackdrop';
 import { track } from '../../lib/analytics';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 type AgeGroup = 'below18' | 'above18';
 
@@ -111,7 +112,7 @@ export default function SignUp() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <AuthBackdrop />
       <ScrollView
         contentContainerStyle={styles.wrap}
@@ -267,7 +268,7 @@ export default function SignUp() {
           </View>
         </View>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

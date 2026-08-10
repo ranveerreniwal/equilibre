@@ -14,6 +14,7 @@ import { Text, Button, Input, ErrorText, BackButton } from '../../lib/ui';
 import { Logo } from '../../lib/Logo';
 import { login, forgotPassword } from '../../lib/auth';
 import { AuthBackdrop } from '../../lib/AuthBackdrop';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 type Mode = 'signin' | 'forgot';
 
@@ -56,7 +57,7 @@ export default function SignIn() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <AuthBackdrop />
       <ScrollView
         contentContainerStyle={styles.wrap}
@@ -115,7 +116,7 @@ export default function SignIn() {
           </View>
         </View>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

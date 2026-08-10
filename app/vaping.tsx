@@ -31,6 +31,7 @@ import { shouldOfferProactiveSupport } from '../lib/triggerAwareSupport';
 import { toneText } from '../lib/tone';
 import { Lungs } from '../lib/recovery/Lungs';
 import { VAPING_MILESTONES, currentVapingMilestones } from '../lib/recovery/vapingTimeline';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -143,7 +144,7 @@ export default function VapingScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Same fix as app/alcohol.tsx: Feedback uses position:'absolute',
           which needs to be positioned relative to the actual screen, not
           the ScrollView's own scrolling content — rendered as a sibling of
@@ -311,7 +312,7 @@ export default function VapingScreen() {
         </Text>
       </Pressable>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

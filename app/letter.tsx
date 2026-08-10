@@ -26,6 +26,7 @@ import { apiGet, apiPost } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useProfile } from '../lib/useProfile';
 import { sealLetterXp } from '../lib/actions';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 const SEALED_PLACEHOLDER =
   'Dear future me, by the time you read this, some things will have changed ' +
@@ -170,7 +171,7 @@ export default function LetterScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content (a toast fired
@@ -267,7 +268,7 @@ export default function LetterScreen() {
       ))}
 
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

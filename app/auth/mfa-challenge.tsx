@@ -19,6 +19,7 @@ import { verifyMfaChallenge } from '../../lib/mfa';
 import { logout } from '../../lib/auth';
 import { useMarkMfaDone } from '../_layout';
 import { AuthBackdrop } from '../../lib/AuthBackdrop';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 export default function MfaChallenge() {
   const { palette } = useTheme();
@@ -45,7 +46,7 @@ export default function MfaChallenge() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <AuthBackdrop />
       <ScrollView contentContainerStyle={styles.wrap} keyboardShouldPersistTaps="handled">
         <View style={styles.inner}>
@@ -73,7 +74,7 @@ export default function MfaChallenge() {
           <Button title="Sign out instead" variant="ghost" onPress={signOutInstead} disabled={busy} />
         </View>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

@@ -22,13 +22,14 @@ import { useTheme } from '../lib/ThemeProvider';
 import { Text, BackButton } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { typography } from '../lib/theme';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 export default function TobaccoLocationPickerWeb() {
   const { palette } = useTheme();
   const router = useRouter();
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg, alignItems: 'center', justifyContent: 'center', padding: 30 }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg, alignItems: 'center', justifyContent: 'center', padding: 30 }}>
       <View style={{ position: 'absolute', top: 60, left: 20 }}>
         <BackButton onPress={() => router.back()} />
       </View>
@@ -39,6 +40,6 @@ export default function TobaccoLocationPickerWeb() {
       <Text variant="muted" style={{ textAlign: 'center', marginTop: 8, maxWidth: 280 }}>
         Go back and use "Type a name" to add a trigger location instead — the map picker needs the iOS app.
       </Text>
-    </View>
+    </ScreenEnter>
   );
 }

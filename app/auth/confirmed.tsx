@@ -24,6 +24,7 @@ import { Text, Button } from '../../lib/ui';
 import { Logo } from '../../lib/Logo';
 import { establishRecoverySession } from '../../lib/auth';
 import { AuthBackdrop } from '../../lib/AuthBackdrop';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 export default function ConfirmedScreen() {
   const { palette } = useTheme();
@@ -57,7 +58,7 @@ export default function ConfirmedScreen() {
   }, []);
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <AuthBackdrop />
       <ScrollView contentContainerStyle={styles.wrap}>
         <View style={styles.inner}>
@@ -80,7 +81,7 @@ export default function ConfirmedScreen() {
           )}
         </View>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

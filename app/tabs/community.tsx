@@ -26,6 +26,7 @@ import { useProfile } from '../../lib/useProfile';
 import { listFeed, createPost, createReply, deletePost, deleteReply, reportContent, toggleLike, PostRow, ReplyRow, XP, setCommunityAlias, getCommunityAliases } from '../../lib/actions';
 import { moderateText, getModState, recordStrike, modBlockedRemainingMs, modFormatDuration } from '../../lib/moderation';
 import { isDecoyMode } from '../../lib/decoyMode';
+import { ScreenEnter } from '../../lib/ScreenEnter';
 
 const PSEUDONYMS: { name: string; icon: IconName }[] = [
   { name: 'Night Owl', icon: 'owl' },
@@ -337,7 +338,7 @@ export default function Community() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute', which needs the actual screen
           as its positioning context — it used to live inside listHeader,
           which scrolls away with the FlatList's content. Liking/replying/
@@ -474,7 +475,7 @@ export default function Community() {
         );
       }}
       />
-    </View>
+    </ScreenEnter>
   );
 }
 

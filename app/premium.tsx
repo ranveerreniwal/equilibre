@@ -17,6 +17,7 @@ import { useLocalState } from '../lib/localStore';
 import { PREMIUM_KEY, DEFAULT_PREMIUM, PremiumPlan } from '../lib/trackers';
 import { useFeedback } from '../lib/useFeedback';
 import { useConfirm } from '../lib/useConfirm';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 const FEATURES = [
   'Unlimited calming sound tracks',
@@ -45,7 +46,7 @@ export default function PremiumScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute' — rendered as a sibling of the
           ScrollView, not inside it, so it stays fixed to the real screen
           instead of the ScrollView's own scrolling content. Confirm is
@@ -108,7 +109,7 @@ export default function PremiumScreen() {
         No payment processor is wired up yet — upgrading here is a real toggle (it actually unlocks content) but doesn't charge any money.
       </Mini>
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 

@@ -20,6 +20,7 @@ import { TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
 import { apiPost } from '../lib/api';
 import { ensureAiConsent } from '../lib/aiConsent';
 import { recordDistortion } from '../lib/distortionHistory';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 interface DistortionResponse {
   distortion: string | null;
@@ -63,7 +64,7 @@ export default function DistortionCatcher() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.bg }}>
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <Feedback />
       <Confirm />
       <ScrollView contentContainerStyle={styles.wrap}>
@@ -113,7 +114,7 @@ export default function DistortionCatcher() {
           </Card>
         )}
       </ScrollView>
-    </View>
+    </ScreenEnter>
   );
 }
 
