@@ -58,7 +58,7 @@ function daysLeft(unlockAt: string): number {
 // RLS independently checks ownership at read time either way.
 
 export default function LetterScreen() {
-  const { palette, isDark } = useTheme();
+  const { palette } = useTheme();
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { confirm, Confirm } = useConfirm();
@@ -242,17 +242,17 @@ export default function LetterScreen() {
               >
                 {SEALED_PLACEHOLDER}
               </Text>
-              {/* rgba equivalents of light.bg/dark.bg (theme.ts) — a flat
-                  palette.bg reference can't carry the veil's own opacity,
-                  so the values are hand-matched to the real palette here
-                  instead. Previously the dark branch used
-                  rgba(10,14,31,...), which decodes to #0A0E1F — that's the
-                  Midnight theme's bg, not ordinary dark mode's #0F0A0C, so
-                  the veil visibly mismatched the rest of the dark surface. */}
+              {/* A translucent veil here previously let the decoy text
+                  bleed through legibly on top of the "Sealed" label instead
+                  of being obscured (confirmed live via Maestro screenshot,
+                  across every theme including Midnight, which isn't
+                  covered by the isDark boolean this used to branch on).
+                  Fully opaque removes any dependence on getting an
+                  opacity/hue match right per-theme. */}
               <View
                 style={[
                   styles.sealedVeil,
-                  { backgroundColor: isDark ? 'rgba(15,10,12,0.78)' : 'rgba(255,246,250,0.82)' },
+                  { backgroundColor: palette.surface },
                 ]}
               >
                 <Icon name="lock" size={22} color={palette.accent} strokeWidth={1.8} />
@@ -274,7 +274,7 @@ export default function LetterScreen() {
 
 const styles = StyleSheet.create({
   wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
-  sealedWrap: { borderRadius: 10, overflow: 'hidden' },
+  sealedWrap: { borderRadius: 10, overflow: 'hidden', position: 'relative' },
   sealedVeil: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
     alignItems: 'center', justifyContent: 'center',

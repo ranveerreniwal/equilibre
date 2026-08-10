@@ -4,10 +4,10 @@
 // Same hook shape as usePrompt/useConfirm: call verify(taskText, subjects,
 // onSubmit) to open it, render <TaskVerificationModal/> once near the top of
 // the screen. onSubmit receives a ReflectionPayload, or null if the user
-// backed out entirely (task stays incomplete) — distinct from "Skip
-// questions," which still resolves a (skipped) payload so the task still
-// completes and still earns XP. That distinction is the whole point: answering
-// is the default path, but nobody gets stuck or penalized for not answering.
+// backed out entirely via "Not now" (task stays incomplete, no XP). There is
+// deliberately no skip path that completes the task without answering —
+// this hook exists specifically to require real engagement with the
+// verification questions before a challenge/study goal counts as done.
 //
 // Questions come from POST /api/verification-questions (AI-or-template,
 // resolved server-side). If that request itself fails (offline, route
@@ -87,11 +87,6 @@ export function useTaskVerification() {
     close();
   }, [state, close]);
 
-  const skip = useCallback(() => {
-    state?.onSubmit({ version: 1, source: 'skipped', skipped: true, answers: [] });
-    close();
-  }, [state, close]);
-
   const submit = useCallback(() => {
     if (!state || !questions) return;
     const answers: VerificationAnswer[] = questions.map((q, i) => {
@@ -159,14 +154,13 @@ export function useTaskVerification() {
               <Button title="Not now" variant="ghost" fullWidth={false} onPress={cancel} style={{ flex: 1 }} />
               <Button title="Mark done" fullWidth={false} onPress={submit} disabled={!canSubmit} style={{ flex: 1 }} />
             </View>
-            <Button title="Skip these questions" variant="ghost" size="sm" onPress={skip} style={{ marginTop: 4 }} />
           </View>
         </KeyboardAvoidingView>
         <CrisisAccess />
         <Confirm />
       </Modal>
     );
-  }, [state, questions, selected, otherText, freeText, canSubmit, cancel, submit, skip, Confirm]);
+  }, [state, questions, selected, otherText, freeText, canSubmit, cancel, submit, Confirm]);
 
   return { verify, TaskVerificationModal };
 }
