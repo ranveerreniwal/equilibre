@@ -17,6 +17,7 @@ import { loadFullBadgeStats } from '../lib/badgeStats';
 import { getPersonalRecords, PersonalRecords } from '../lib/actions';
 import { colors } from '../lib/theme';
 import { CrisisAccess } from '../lib/CrisisAccess';
+import { ScreenEnter } from '../lib/ScreenEnter';
 
 export default function Badges() {
   const { palette } = useTheme();
@@ -66,6 +67,7 @@ export default function Badges() {
   const focuses: (Focus | 'all')[] = ['all', 'tobacco', 'alcohol', 'mind', 'study', 'screen', ''];
 
   return (
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
     <ScrollView
       style={{ backgroundColor: palette.bg }}
       contentContainerStyle={styles.wrap}
@@ -280,6 +282,7 @@ export default function Badges() {
         <CrisisAccess />
       </Modal>
     </ScrollView>
+    </ScreenEnter>
   );
 }
 

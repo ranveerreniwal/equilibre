@@ -15,6 +15,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../ThemeProvider';
 import { Text, BackButton } from '../ui';
 import { typography } from '../theme';
+import { ScreenEnter } from '../ScreenEnter';
 
 const INLINE_RE = /(\*\*(.+?)\*\*)|(\[(.+?)\]\((.+?)\))/g;
 
@@ -63,6 +64,7 @@ export function LegalScreen({ title, content }: { title: string; content: string
   const isDraft = /\(DRAFT\)/i.test(lines[0] ?? '');
 
   return (
+    <ScreenEnter style={{ backgroundColor: palette.bg }}>
     <ScrollView style={{ backgroundColor: palette.bg }} contentContainerStyle={styles.wrap}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 }}>
         <BackButton onPress={() => router.back()} />
@@ -125,6 +127,7 @@ export function LegalScreen({ title, content }: { title: string; content: string
         );
       })}
     </ScrollView>
+    </ScreenEnter>
   );
 }
 
