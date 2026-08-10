@@ -28,12 +28,15 @@ IBMPlexMono-Regular/Medium.
 - section-lbl: mono, 11px, mauve, uppercase, letter-spacing
 - mini: mono, 11px, mauve
 
-## Bottom tabs — match original exactly
-Five tabs: Home · Mind · Study · Community · You, using the original's exact SVG icon
-paths (house, heart, book, people, person). White bar, 1px top border, active = rose,
+## Bottom tabs
+Six tabs: Home · Mind · Study · Pets · Community · You. The first five match the
+original's exact SVG icon paths (house, heart, book, people, person); Pets is a
+deliberate addition beyond the original design spec (confirmed via explicit
+instruction — do not remove or move it under You without asking first, that's
+already been tried and reverted once). White bar, 1px top border, active = rose,
 inactive = mauve-soft.
-Keep the existing Journal, Pet, and Family screens, but make them reachable from the
-"You" (profile) screen — NOT as their own tabs.
+Keep the existing Journal and Family screens reachable from the "You" (profile)
+screen — NOT as their own tabs.
 
 ## Screen roadmap (rebuild to match ORIGINAL.html, one at a time)
 1. Fonts — load via expo-font in app/_layout.tsx, gate render until loaded, update theme.ts

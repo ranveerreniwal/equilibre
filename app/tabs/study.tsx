@@ -93,7 +93,7 @@ export default function Study() {
   const { profile } = useProfile();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
 
-  // The Study companion is now the Pets screen's active pet (server-backed,
+  // The Study companion is now the Pets tab's active pet (server-backed,
   // see lib/petSystem/petStore.ts) — Study only shows a small glance at it
   // and no longer owns species/name/trick state itself. Deep Focus Lock
   // below still needs the real component (for its sad-reaction), so this
@@ -527,9 +527,8 @@ export default function Study() {
       </View>
 
       {/* The full pet experience (hatching, growing, collection, trading)
-          lives on the Pets screen (reachable from You) — this is just a
-          glance at your active companion for continuity, not the whole
-          feature duplicated here. */}
+          moved to its own Pets tab — this is just a glance at your active
+          companion for continuity, not the whole feature duplicated here. */}
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Your companion</Mini>
         {activePet && ActivePetComponent ? (
@@ -541,9 +540,9 @@ export default function Study() {
             <Mini style={{ marginTop: 2 }}>Level {petLevel} · {MOOD_LABEL[mood]}</Mini>
           </>
         ) : (
-          <Text style={{ color: palette.text, marginTop: 8, textAlign: 'center' }}>No companion yet — hatch one on the Pets screen (from You).</Text>
+          <Text style={{ color: palette.text, marginTop: 8, textAlign: 'center' }}>No companion yet — hatch one in the Pets tab.</Text>
         )}
-        <Button title="Visit Pets" variant="ghost" size="sm" fullWidth={false} onPress={() => router.push('/pets')} style={{ marginTop: 10 }} />
+        <Button title="Visit Pets" variant="ghost" size="sm" fullWidth={false} onPress={() => router.push('/tabs/pets')} style={{ marginTop: 10 }} />
       </Card>
 
       <Card>

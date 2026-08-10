@@ -1,5 +1,5 @@
 // ============================================================================
-// lib/petSystem/petStore.ts — client wrappers for the Pets screen's server
+// lib/petSystem/petStore.ts — client wrappers for the Pets tab's server
 // state (supabase/migrations/0057_pet_system.sql). Mirrors lib/actions.ts's
 // style exactly: every mutation returns a typed {ok,error} result instead of
 // throwing, so screens can show calm feedback.

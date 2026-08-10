@@ -2,7 +2,7 @@
 // lib/petSystem/PetVisual.tsx — plays a pre-rendered animation clip
 // (lib/petSystem/clips.ts) for a species+state if one is configured, else
 // falls back to the existing hand-built 2D SVG component (lib/petSystem/
-// registry.ts) unchanged. NOT wired into app/pets.tsx or app/tabs/
+// registry.ts) unchanged. NOT wired into app/tabs/pets.tsx or app/tabs/
 // study.tsx yet — those still call PET_REGISTRY directly, since there are
 // no real clips to switch to and swapping already-working, tested rendering
 // (including the ref-based trick system, which a fixed video loop can't
