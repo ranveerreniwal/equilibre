@@ -1,0 +1,15 @@
+# This deployment is web/API only (vercel.json: `npx expo export && node
+# scripts/bundle-api.mjs`) — the native iOS project (including CocoaPods'
+# Pods/ directory, ~18k files, fully tracked in this repo unlike most RN
+# projects) is irrelevant here and was blowing past Vercel's upload file
+# limit (22k+ files vs the 15k cap).
+ios/
+android/
+
+# Stray unrelated duplicate checked into the repo root earlier this
+# session — not part of this project.
+equilibre/
+
+docs/
+.expo/
+.claude/
