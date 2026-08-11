@@ -34,6 +34,11 @@ const SECURE_KEYS = new Set([
   'eq_screen_v1',
   'eq_ai_consent_v1',
   'eq_support_contacts_v1',
+  // The offline write queue (lib/offlineQueue.ts) can hold a full journal
+  // entry's text at rest while waiting to sync — same sensitivity bar as
+  // the keys above, even though journal entries normally live server-side
+  // only and never touch plain AsyncStorage.
+  'eq_offline_queue_v1',
 ]);
 
 const secureStorage = {

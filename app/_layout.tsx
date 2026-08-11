@@ -41,6 +41,7 @@ import { Logo } from '../lib/Logo';
 import { needsMfaChallenge } from '../lib/mfa';
 import { checkMinVersion } from '../lib/versionGate';
 import { initCrashReporter, installGlobalErrorHandler } from '../lib/crashReporter';
+import { initOfflineQueue } from '../lib/offlineQueue';
 import { colors, typography } from '../lib/theme';
 import type { Session } from '@supabase/supabase-js';
 
@@ -48,6 +49,7 @@ import type { Session } from '@supabase/supabase-js';
 // handler needs to be in place before anything else has a chance to throw.
 initCrashReporter();
 installGlobalErrorHandler();
+initOfflineQueue();
 
 // Lets app/onboarding.tsx tell the Gate directly "focus_areas is saved now"
 // the instant it finishes, instead of the Gate only finding out on the next

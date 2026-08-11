@@ -26,6 +26,7 @@
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
 import { apiPost } from './api';
+import { clearOfflineQueue } from './offlineQueue';
 
 export type AuthResult =
   // needsEmailConfirmation: the account was created, but Supabase's
@@ -291,6 +292,10 @@ export async function minorCodeSignUp(
 }
 
 export async function logout(): Promise<void> {
+  // Drop any not-yet-synced offline queue items BEFORE signing out — see
+  // lib/offlineQueue.ts's clearOfflineQueue() header for why a pending item
+  // must never survive to replay under a different signed-in account.
+  await clearOfflineQueue();
   await supabase.auth.signOut();
 }
 

@@ -17,6 +17,8 @@ import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { useConfirm } from '../lib/useConfirm';
 import { saveJournal, listJournal, XP } from '../lib/actions';
+import { enqueueJournal } from '../lib/offlineQueue';
+import { isOffline } from '../lib/offlineStatus';
 import { apiGet } from '../lib/api';
 import { detectCrisis, helplinesForRegion, GLOBAL_HELPLINE_DIRECTORY } from '../lib/crisis';
 import { REGION_KEY, DEFAULT_REGION } from '../lib/trackers';
@@ -98,7 +100,22 @@ export default function Journal() {
     setBusy(true);
     const res = await saveJournal(body.trim(), crisis, burnEntry);
     setBusy(false);
-    if (!res.ok) return show(res.error, 'error');
+    if (!res.ok) {
+      // Queued instead of shown as an error when it's specifically a
+      // connectivity failure — lib/offlineQueue.ts replays this exact
+      // saveJournal call once back online. The entry won't appear in the
+      // list below until it actually syncs (listJournal() is a real server
+      // read), so this is honest about "saved, not yet synced" rather than
+      // pretending it's already in the list.
+      if (isOffline()) {
+        await enqueueJournal(body.trim(), crisis, burnEntry);
+        setBody('');
+        setBurnEntry(false);
+        show("Saved — will sync once you're back online", 'success');
+        return;
+      }
+      return show(res.error, 'error');
+    }
     setBody('');
     setBurnEntry(false);
     show(burnEntry ? `+${XP.journal} XP · this one burns in 24h` : `+${XP.journal} XP`, 'success');

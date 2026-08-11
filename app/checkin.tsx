@@ -21,6 +21,8 @@ import { AnimatedFlame } from '../lib/AnimatedFlame';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { saveCheckin, getCurrentStreak, XP } from '../lib/actions';
+import { enqueueCheckin } from '../lib/offlineQueue';
+import { isOffline } from '../lib/offlineStatus';
 import { haptics } from '../lib/haptics';
 import { useLocalState } from '../lib/localStore';
 import { TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
@@ -171,6 +173,18 @@ export default function Checkin() {
     const res = await saveCheckin(mood, goal, reflection.trim());
     if (!res.ok) {
       setBusy(false);
+      // A save that fails specifically because we're offline gets queued
+      // instead of shown as an error — lib/offlineQueue.ts replays it (via
+      // this exact saveCheckin call) once connectivity returns. No
+      // celebration overlay here: the real new streak number depends on
+      // server state this device doesn't have yet, and showing a fake "0"
+      // would be actively misleading rather than just less exciting.
+      if (isOffline()) {
+        await enqueueCheckin(mood, goal, reflection.trim());
+        show("Saved — will sync once you're back online", 'success');
+        router.back();
+        return;
+      }
       return setError(res.error);
     }
     const streak = await getCurrentStreak();

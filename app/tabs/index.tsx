@@ -21,6 +21,8 @@ import { useFeedback } from '../../lib/useFeedback';
 import { usePrompt } from '../../lib/usePrompt';
 import { supabase } from '../../lib/supabase';
 import { useLocalState, todayKey, daysBetween } from '../../lib/localStore';
+import { enqueueChallenge } from '../../lib/offlineQueue';
+import { isOffline } from '../../lib/offlineStatus';
 import {
   ChallengeRow, listTodayChallenges, addManualChallenge, generateChallenges,
   challengeGenerationsRemaining, completeChallenge, deletePendingChallenge,
@@ -286,7 +288,21 @@ export default function Home() {
     verify(c.text, undefined, async (payload) => {
       if (!payload) return; // "Not now" — task stays pending, nothing sent
       const res = await completeChallenge(c.id, payload);
-      if (!res.ok) return show(res.error, 'error');
+      if (!res.ok) {
+        // Queued instead of shown as an error when it's specifically a
+        // connectivity failure — lib/offlineQueue.ts replays this exact
+        // completeChallenge call once back online. completed_at is real
+        // server state (this list is fetched, not local), so it's patched
+        // in optimistically here — otherwise the checkbox would just look
+        // like nothing happened and invite a confusing second attempt.
+        if (isOffline()) {
+          await enqueueChallenge(c.id, payload);
+          setChallenges((prev) => prev.map((x) => (x.id === c.id ? { ...x, completed_at: new Date().toISOString() } : x)));
+          show("Marked done — will sync once you're back online", 'success');
+          return;
+        }
+        return show(res.error, 'error');
+      }
       show(res.data > 0 ? `+${res.data} XP` : "Logged — today's challenge XP is used up", 'success');
       refresh();
       loadChallenges();
