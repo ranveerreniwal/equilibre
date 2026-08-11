@@ -1,7 +1,7 @@
 {
   "name": "equilibre",
   "version": "0.1.0",
-  "main": "expo-router/entry",
+  "main": "./entry",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
