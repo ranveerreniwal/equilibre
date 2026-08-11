@@ -66,6 +66,12 @@ export default function Badges() {
 
   const focuses: (Focus | 'all')[] = ['all', 'tobacco', 'alcohol', 'mind', 'study', 'screen', ''];
 
+  // Seasonal badges reset monthly and are never permanently recorded
+  // server-side — only core badges (which have a `focus` field) get the
+  // earned-once-keep-forever treatment.
+  const detailEarned =
+    detail && stats ? ('focus' in detail ? isEarned(detail, stats) : detail.earned(stats)) : false;
+
   return (
     <ScreenEnter style={{ backgroundColor: palette.bg }}>
     <ScrollView
@@ -254,17 +260,9 @@ export default function Badges() {
                 <Text style={{ fontSize: 13, color: palette.textMuted, textAlign: 'center', marginTop: 8, lineHeight: 19 }}>
                   {detail.how}
                 </Text>
-                {(() => {
-                  // Seasonal badges reset monthly and are never permanently
-                  // recorded server-side — only core badges (which have a
-                  // `focus` field) get the earned-once-keep-forever treatment.
-                  const detailEarned = 'focus' in detail ? isEarned(detail, stats) : detail.earned(stats);
-                  return (
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: detailEarned ? palette.good : palette.text, textAlign: 'center', marginTop: 12 }}>
-                      {detailEarned ? 'Earned ✅' : 'Not earned yet'}
-                    </Text>
-                  );
-                })()}
+                <Text style={{ fontSize: 13, fontWeight: '700', color: detailEarned ? palette.good : palette.text, textAlign: 'center', marginTop: 12 }}>
+                  {detailEarned ? 'Earned ✅' : 'Not earned yet'}
+                </Text>
                 <Text variant="muted" style={{ textAlign: 'center', marginTop: 4, fontSize: 12 }}>
                   {Math.min(detail.progress(stats), detail.target)} / {detail.target}
                 </Text>
