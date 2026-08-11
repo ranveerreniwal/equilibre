@@ -59,7 +59,13 @@ export function CrisisAccess() {
     <>
       <Pressable
         onPress={() => setOpen(true)}
-        hitSlop={10}
+        // No hitSlop: this FAB already sits on top of real screen content on
+        // several screens (e.g. Profile's Parental controls row, Study's
+        // work-length pills) because its position is fixed to the viewport
+        // while the content beneath it scrolls. A hitSlop here would grow
+        // its invisible tap target past its own visible circle and steal
+        // taps meant for whatever card/button happens to be underneath —
+        // on top of the visible overlap, which is bad enough on its own.
         style={[
           styles.fab,
           { backgroundColor: palette.surface, borderColor: palette.border, bottom: onTabs ? 100 : 28 },

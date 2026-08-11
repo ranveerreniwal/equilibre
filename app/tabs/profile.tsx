@@ -397,7 +397,11 @@ export default function ProfileScreen() {
         </View>
       </Card>
 
-      <Button title="Parental controls" icon="shield" variant="ghost" size="sm" onPress={() => router.push('/family')} style={{ marginBottom: 14 }} />
+      {/* paddingRight: same reason as the XP row below — this row sits right
+          where the persistent crisis-access button rests on this screen's
+          resting scroll position, and without clearance the button's own
+          right edge/label sat directly under it. */}
+      <Button title="Parental controls" icon="shield" variant="ghost" size="sm" onPress={() => router.push('/family')} style={{ marginBottom: 14, paddingRight: 48 }} />
 
       <Card variant="dark" style={{ alignItems: 'center' }}>
         <Text style={{ color: maxed ? colors.gold : palette.accent, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>

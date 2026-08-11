@@ -603,7 +603,11 @@ export default function Study() {
           );
         })()}
         <Mini style={{ marginBottom: 4 }}>Work length</Mini>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+        {/* paddingRight: on load this row sits right where the persistent
+            crisis-access FAB rests on tab screens, and with 4 presets +
+            Custom filling the row edge-to-edge, the last pill (90 min) was
+            landing directly under the button. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingRight: 48 }}>
           {TIMER_PRESETS.map((m) => (
             <Pill key={m} label={`${m} min`} active={customWorkMins === m} onPress={() => selectWorkLength(m)} />
           ))}
