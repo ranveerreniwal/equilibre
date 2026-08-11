@@ -99,6 +99,16 @@ export function Button(props: {
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
+      // On web, Pressable renders as a real <button> — the actual layout
+      // box the browser sizes — with the render-prop child (below) as its
+      // own nested element. Without a width here, that <button> shrinks to
+      // its child's content size, and the child's own width:'100%' then
+      // resolves against that already-shrunk box, collapsing every button
+      // on every web page to its text width regardless of fullWidth.
+      // Native Pressable has no equivalent box of its own, so this only
+      // matters for web — confirmed live against the deployed site, where
+      // "Sign in" rendered as a ~50px pill next to full-width inputs.
+      style={fullWidth ? { width: '100%' } : { alignSelf: 'flex-start' }}
     >
       {({ pressed }) => (
         <Animated.View
