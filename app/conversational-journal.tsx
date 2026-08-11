@@ -141,7 +141,13 @@ export default function ConversationalJournal() {
           multiline
           style={{ maxHeight: 100, flex: 1 }}
         />
-        <Button title="Send" size="sm" onPress={send} disabled={!input.trim() || sending} style={{ marginLeft: 8 }} />
+        {/* fullWidth=false is load-bearing here: Button defaults to
+            fullWidth=true (width:'100%'), which inside this flexDirection:
+            'row' composer resolves against the whole row's width, not the
+            Send button's own content — it rendered as a full-width bar
+            sitting on top of the Input instead of a small pill beside it,
+            with the Input squeezed to near zero and hidden underneath. */}
+        <Button title="Send" size="sm" fullWidth={false} onPress={send} disabled={!input.trim() || sending} style={{ marginLeft: 8 }} />
       </View>
       {messages.length > 0 && (
         // marginRight clears the persistent crisis-access button (fixed
