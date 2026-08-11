@@ -6,7 +6,7 @@
     { "source": "/", "destination": "/auth", "permanent": false }
   ],
   "rewrites": [
-    { "source": "/((?!api/|_expo/|assets/).*)", "destination": "/server/$1" }
+    { "source": "/:path*", "destination": "/server/:path*" }
   ],
   "headers": [
     {
