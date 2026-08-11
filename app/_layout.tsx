@@ -30,6 +30,7 @@ import { scheduleInactivityNudge } from '../lib/notifications';
 import { identifyUser, resetAnalyticsIdentity } from '../lib/analytics';
 import { CrisisAccess } from '../lib/CrisisAccess';
 import { LevelUpOverlay } from '../lib/LevelUpOverlay';
+import { BadgeUnlockOverlay } from '../lib/BadgeUnlockOverlay';
 import { DoomscrollGuard } from '../lib/DoomscrollGuard';
 import { OfflineBanner } from '../lib/OfflineBanner';
 import { CamouflageOverlay } from '../lib/CamouflageOverlay';
@@ -212,6 +213,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
         {/* Every screen, always — no login gate, no per-screen wiring. */}
         <CrisisAccess />
         <LevelUpOverlay />
+        <BadgeUnlockOverlay />
         <DoomscrollGuard />
         <OfflineBanner />
         <DataConsentGate />

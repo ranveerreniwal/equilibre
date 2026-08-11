@@ -13,6 +13,7 @@ import { BadgeStats, BADGES, isNight } from './badges';
 import { getJSON, setJSON, daysBetween } from './localStore';
 import { supabase } from './supabase';
 import { track, FocusAreaTag } from './analytics';
+import { emitBadgeUnlocked } from './badgeUnlockBus';
 import {
   TOBACCO_KEY, DEFAULT_TOBACCO, ALCOHOL_KEY, DEFAULT_ALCOHOL,
   VAPE_KEY, DEFAULT_VAPE,
@@ -75,6 +76,7 @@ export async function loadFullBadgeStats(): Promise<BadgeStats> {
       earnedBadgeKeys.add(b.key);
       supabase.rpc('record_badge_earned', { p_badge_key: b.key }).then(() => {});
       track('badge_earned', b.focus ? { focusArea: b.focus as FocusAreaTag } : undefined);
+      emitBadgeUnlocked(b);
     }
   }
 
