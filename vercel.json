@@ -2,6 +2,9 @@
   "buildCommand": "npx expo export && node scripts/bundle-api.mjs",
   "outputDirectory": "dist",
   "cleanUrls": true,
+  "redirects": [
+    { "source": "/", "destination": "/auth", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/((?!api/|_expo/|assets/).*)", "destination": "/server/$1" }
   ],
