@@ -188,7 +188,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   return (
     <OnboardingDoneContext.Provider value={markOnboardingDone}>
     <MfaDoneContext.Provider value={markMfaDone}>
-      <View style={{ flex: 1, backgroundColor: palette.bg }}>
+      <View nativeID="eq-root-bg" style={{ flex: 1, backgroundColor: palette.bg }}>
         <Stack screenOptions={{ headerShown: false }} />
         {needsUpdate ? (
           <View style={[StyleSheet.absoluteFillObject, styles.overlay, { backgroundColor: colors.cream, padding: 32 }]}>
