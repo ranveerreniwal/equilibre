@@ -1,12 +1,16 @@
 // ============================================================================
-// lib/petSystem/rarity.ts — which of the 8 existing species falls in which
-// rarity tier. Kept as a plain shared constant so the client's display
-// (badges, hatch odds shown to the user) and the server's actual hatch_egg
-// roll (supabase/migrations/0057_pet_system.sql) never disagree — if you
-// relabel a tier here, update that migration's `case` statement to match.
+// lib/petSystem/rarity.ts — rarity-tier display constants (labels, glow
+// colors, hatch odds). Which species belongs to which tier, per world, now
+// lives server-side in the pet_species table (migration 0077 onward) and is
+// read via lib/petSystem/worldStore.ts's listSpecies() — not duplicated here
+// as a second, world-agnostic copy. A species<->tier constant used to live
+// in this file (RARITY_SPECIES/rarityForSpecies, removed 2026-08-12) back
+// when hatch_egg() rolled species from a hardcoded SQL `case` statement
+// that this file's copy had to stay hand-synced with; that mechanism no
+// longer exists, and grepping the repo found zero consumers left once
+// app/tabs/pets.tsx moved its "which species can drop" display over to the
+// real per-world server data.
 // ============================================================================
-
-import { SpeciesId } from './registry';
 
 export type RarityTier = 'common' | 'uncommon' | 'rare' | 'ultra_rare' | 'legendary';
 
@@ -17,23 +21,6 @@ export const RARITY_LABEL: Record<RarityTier, string> = {
   ultra_rare: 'Ultra-Rare',
   legendary: 'Legendary',
 };
-
-// Tunable — species assignment can change without touching anything else,
-// as long as the migration's hatch_egg case statement is updated to match.
-export const RARITY_SPECIES: Record<RarityTier, SpeciesId[]> = {
-  common: ['cat', 'dog'],
-  uncommon: ['rabbit', 'frog'],
-  rare: ['owl', 'penguin'],
-  ultra_rare: ['fox'],
-  legendary: ['panda'],
-};
-
-export function rarityForSpecies(species: SpeciesId): RarityTier {
-  for (const tier of Object.keys(RARITY_SPECIES) as RarityTier[]) {
-    if (RARITY_SPECIES[tier].includes(species)) return tier;
-  }
-  return 'common';
-}
 
 export const EGG_TIERS: { tier: RarityTier; cost: number }[] = [
   { tier: 'common', cost: 50 },

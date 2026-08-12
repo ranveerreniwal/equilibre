@@ -26,13 +26,13 @@ import { useConfirm } from '../../lib/useConfirm';
 import { useProfile } from '../../lib/useProfile';
 import { PetHandle, PetTrick, PET_TRICKS } from '../../lib/petSystem/motion';
 import { SPECIES_INFO, PET_REGISTRY } from '../../lib/petSystem/registry';
-import { RARITY_LABEL, RARITY_SPECIES, RARITY_GLOW, RarityTier, EGG_TIERS, GROWTH_STAGE_LABEL, CARE_POINTS_PER_STAGE, NEON_LABEL, PETS_NEEDED_TO_COMBINE, SHINY_PREFIX, SHINY_ODDS_LABEL } from '../../lib/petSystem/rarity';
+import { RARITY_LABEL, RARITY_GLOW, RarityTier, EGG_TIERS, GROWTH_STAGE_LABEL, CARE_POINTS_PER_STAGE, NEON_LABEL, PETS_NEEDED_TO_COMBINE, SHINY_PREFIX, SHINY_ODDS_LABEL } from '../../lib/petSystem/rarity';
 import {
   UserPet, UserEgg, TradeOffer,
   listMyPets, listMyEggs, buyEgg, setActivePet, renamePet, feedPet, FEED_COST, FEED_CARE,
   listTradeOffers, createTradeOffer, cancelTradeOffer, acceptTradeOffer, combineNeon,
 } from '../../lib/petSystem/petStore';
-import { PetWorld, listWorlds, listMyUnlockedWorlds, unlockWorld } from '../../lib/petSystem/worldStore';
+import { PetWorld, PetSpeciesRow, listWorlds, listSpecies, listMyUnlockedWorlds, unlockWorld } from '../../lib/petSystem/worldStore';
 import { WorldSwitcher } from '../../lib/petSystem/WorldSwitcher';
 import { HatchModal } from '../../lib/petSystem/HatchModal';
 import { NeonGlow } from '../../lib/petSystem/NeonGlow';
@@ -93,6 +93,7 @@ export default function Pets() {
   const [eggs, setEggs] = useState<UserEgg[]>([]);
   const [offers, setOffers] = useState<TradeOffer[]>([]);
   const [worlds, setWorlds] = useState<PetWorld[]>([]);
+  const [species, setSpecies] = useState<PetSpeciesRow[]>([]);
   const [unlockedWorldKeys, setUnlockedWorldKeys] = useState<string[]>([]);
   const [selectedWorld, setSelectedWorld] = useState('meadow');
   const [loading, setLoading] = useState(true);
@@ -109,13 +110,14 @@ export default function Pets() {
   // RefreshControl's pull-to-refresh state, matching Home's pattern.
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setLoading(true);
-    const [petsRes, eggsRes, offersRes, worldsRes, unlockedRes] = await Promise.all([
-      listMyPets(), listMyEggs(), listTradeOffers(), listWorlds(), listMyUnlockedWorlds(),
+    const [petsRes, eggsRes, offersRes, worldsRes, speciesRes, unlockedRes] = await Promise.all([
+      listMyPets(), listMyEggs(), listTradeOffers(), listWorlds(), listSpecies(), listMyUnlockedWorlds(),
     ]);
     if (petsRes.ok) setPets(petsRes.data); else show(petsRes.error, 'error');
     if (eggsRes.ok) setEggs(eggsRes.data); else show(eggsRes.error, 'error');
     if (offersRes.ok) setOffers(offersRes.data); else show(offersRes.error, 'error');
     if (worldsRes.ok) setWorlds(worldsRes.data); else show(worldsRes.error, 'error');
+    if (speciesRes.ok) setSpecies(speciesRes.data); else show(speciesRes.error, 'error');
     if (unlockedRes.ok) setUnlockedWorldKeys(unlockedRes.data); else show(unlockedRes.error, 'error');
     setLoading(false);
   }, []);
@@ -308,6 +310,20 @@ export default function Pets() {
     refreshProfile();
   }
 
+  // Which species can drop from a given tier in the currently-selected
+  // world — replaces the old flat, world-agnostic RARITY_SPECIES lookup now
+  // that a second world exists with its own, different, per-tier roster.
+  // Also used to filter which egg tiers are even buyable for this world:
+  // Coral Cove only has species in 3 of the 5 tiers (common/rare/legendary),
+  // so Uncommon/Ultra-Rare eggs must not be offered for it at all — buying
+  // one would succeed (spend Petals, insert the egg) but then hatch_egg()
+  // has nothing to roll, per migration 0077/0078's design.
+  const speciesForTier = useCallback(
+    (tier: RarityTier) => species.filter((s) => s.world_key === selectedWorld && s.rarity_tier === tier),
+    [species, selectedWorld],
+  );
+  const availableEggTiers = EGG_TIERS.filter((e) => speciesForTier(e.tier).length > 0);
+
   const myOpenOffers = offers.filter((o) => o.offer_user_id === profile?.id);
   const othersOpenOffers = offers.filter((o) => o.offer_user_id !== profile?.id);
   const eligibleForAccept = (offer: TradeOffer) =>
@@ -479,7 +495,7 @@ export default function Pets() {
           <Mini style={{ marginBottom: 8 }}>Buy an egg with Petals</Mini>
           <Mini style={{ marginBottom: 8 }}>Every hatch has a {SHINY_ODDS_LABEL} chance of coming out {SHINY_PREFIX} Shiny — a rare, shimmering variant of any species.</Mini>
           <View style={{ gap: 8 }}>
-            {EGG_TIERS.map(({ tier, cost }) => (
+            {availableEggTiers.map(({ tier, cost }) => (
               <Pressable
                 key={tier}
                 onPress={() => onBuyEgg(tier)}
@@ -489,7 +505,7 @@ export default function Pets() {
               >
                 <View>
                   <Text style={{ fontWeight: '700', color: palette.text }}>{RARITY_LABEL[tier]} egg</Text>
-                  <Mini style={{ fontSize: 11 }}>{RARITY_SPECIES[tier].map((s) => SPECIES_INFO[s].name).join(' or ')}</Mini>
+                  <Mini style={{ fontSize: 11 }}>{speciesForTier(tier).map((s) => s.default_name).join(' or ')}</Mini>
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Icon name="petal" size={13} color={palette.accent} />
