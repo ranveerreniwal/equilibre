@@ -133,6 +133,11 @@ export default function Pets() {
 
   const activePet = pets.find((p) => p.id === profile?.activePetId) ?? null;
   const ActivePetComponent = activePet ? PET_REGISTRY[activePet.species_key] : null;
+  const activePetWorldAccent = (() => {
+    if (!activePet) return null;
+    const worldKey = species.find((s) => s.species_key === activePet.species_key)?.world_key;
+    return worlds.find((w) => w.key === worldKey)?.theme_accent ?? null;
+  })();
 
   // Neon combining: any group of >=4 Full Grown pets sharing a species AND
   // neon tier (0 or 1 — Mega-Neon, tier 2, is the ceiling) is combinable.
@@ -360,8 +365,15 @@ export default function Pets() {
 
         <HatchModal egg={hatchingEgg} onDone={onHatchDone} onError={onHatchError} />
 
-        {/* Active pet hero card */}
-        <Card variant="tint" style={{ alignItems: 'center' }}>
+        {/* Active pet hero card — bordered in its own world's theme_accent
+            once a second world exists, so "Coral Cove"/"Mistwood" reads as
+            a real place your companion is from, not just a label. Falls
+            back to the default tint card border when the world lookup
+            can't resolve (e.g. species data still loading). */}
+        <Card
+          variant="tint"
+          style={{ alignItems: 'center', ...(activePetWorldAccent ? { borderColor: activePetWorldAccent } : null) }}
+        >
           <Mini>Your companion</Mini>
           {activePet && ActivePetComponent ? (
             <>

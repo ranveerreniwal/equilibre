@@ -31,6 +31,8 @@ export const SPECIES_ORDER = [
   'panda', 'fox', 'owl', 'cat', 'dog', 'rabbit', 'penguin', 'frog',
   // Coral Cove (migration 0078) — pets-worlds.md Phase 2.
   'coral_axolotl', 'coral_seahorse', 'coral_crab',
+  // Mistwood (migration 0079) — pets-worlds.md Phase 3.
+  'mistwood_hedgehog', 'mistwood_moth', 'mistwood_raccoon',
 ] as const;
 export type SpeciesId = (typeof SPECIES_ORDER)[number];
 
@@ -46,6 +48,9 @@ export const SPECIES_INFO: Record<SpeciesId, { name: string; emoji: string }> = 
   coral_axolotl: { name: 'Marina', emoji: '🦎' },
   coral_seahorse: { name: 'Reef', emoji: '🐠' },
   coral_crab: { name: 'Pincho', emoji: '🦀' },
+  mistwood_hedgehog: { name: 'Thistle', emoji: '🦔' },
+  mistwood_moth: { name: 'Luna', emoji: '🦋' },
+  mistwood_raccoon: { name: 'Bandit', emoji: '🦝' },
 };
 
 // Only species with a real built component belong here — this is what
@@ -70,6 +75,9 @@ export const PET_REGISTRY: Partial<Record<SpeciesId, LazyExoticComponent<PetComp
   coral_axolotl: lazy(() => import('./Axolotl').then((m) => ({ default: m.Axolotl as unknown as PetComponent }))),
   coral_seahorse: lazy(() => import('./Seahorse').then((m) => ({ default: m.Seahorse as unknown as PetComponent }))),
   coral_crab: lazy(() => import('./Crab').then((m) => ({ default: m.Crab as unknown as PetComponent }))),
+  mistwood_hedgehog: lazy(() => import('./Hedgehog').then((m) => ({ default: m.Hedgehog as unknown as PetComponent }))),
+  mistwood_moth: lazy(() => import('./Moth').then((m) => ({ default: m.Moth as unknown as PetComponent }))),
+  mistwood_raccoon: lazy(() => import('./Raccoon').then((m) => ({ default: m.Raccoon as unknown as PetComponent }))),
 };
 
 export function isSpeciesBuilt(id: string): id is SpeciesId {
