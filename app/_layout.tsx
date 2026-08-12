@@ -175,6 +175,14 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
 
   const inAuth = segments[0] === 'auth';
   const inOnboarding = segments[0] === 'onboarding';
+  // Routes that must render for a signed-out visitor: the signup form links
+  // to Terms/Privacy before an account exists (confirmed live — tapping
+  // either from app/auth/signup.tsx bounced a signed-out visitor to the
+  // generic auth landing screen instead of the actual document), and About/
+  // Support are the pre-signup "what is this app" / crisis-helplines pages
+  // — Support in particular must never require an account, since someone
+  // reaching for a helpline shouldn't be blocked by a login wall.
+  const inPublicRoute = ['terms', 'privacy', 'about', 'support'].includes(segments[0] ?? '');
   const inMfaChallenge = segments[0] === 'auth' && segments[1] === 'mfa-challenge';
   // Establishing a password-recovery session on this screen makes `session`
   // real (same auth state the rest of the app watches) — without this
@@ -206,7 +214,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
             <ActivityIndicator color={palette.accent} size="small" style={{ marginTop: 22 }} />
           </View>
         )}
-        {canRedirect && !session && !inAuth && <Redirect href="/auth" />}
+        {canRedirect && !session && !inAuth && !inPublicRoute && <Redirect href="/auth" />}
         {canRedirect && session && needsMfa && !inMfaChallenge && <Redirect href="/auth/mfa-challenge" />}
         {canRedirect && session && !needsMfa && needsOnboarding && !inOnboarding && <Redirect href="/onboarding" />}
         {canRedirect && session && !needsMfa && needsOnboarding === false && (inAuth || inOnboarding) && !inPasswordReset && <Redirect href="/tabs" />}
