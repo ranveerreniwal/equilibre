@@ -40,13 +40,19 @@ export type AuthResult =
 // Basic but real validation (the "Form Validation Defenses" requirement).
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function validateCredentials(email: string, password: string, minLength = 6): string | null {
+// enforceComplexity: only ever passed true from the three signup paths
+// below (each already passes minLength=8 explicitly) — login() keeps the
+// old lenient 6-char, no-complexity floor so an account created before this
+// change (or before the 8-char minimum itself) never gets locked out by a
+// client-side check stricter than the password it actually has.
+function validateCredentials(email: string, password: string, minLength = 6, enforceComplexity = false): string | null {
   if (!EMAIL_RE.test(email)) return 'Please enter a valid email address.';
-  // M1: 8 is the real minimum for new signups; login keeps the old 6-char
-  // floor (the default) so an account created before this change doesn't
-  // get locked out by a client-side check that's stricter than the
-  // password it actually has.
   if (password.length < minLength) return `Password must be at least ${minLength} characters.`;
+  if (enforceComplexity) {
+    if (!/[a-z]/.test(password)) return 'Password must include a lowercase letter.';
+    if (!/[A-Z]/.test(password)) return 'Password must include an uppercase letter.';
+    if (!/[0-9]/.test(password)) return 'Password must include a number.';
+  }
   return null;
 }
 
@@ -94,7 +100,7 @@ export async function adultSignUp(
   displayName: string,
   dataConsent: boolean,
 ): Promise<AuthResult> {
-  const invalid = validateCredentials(email, password, 8);
+  const invalid = validateCredentials(email, password, 8, true);
   if (invalid) return { ok: false, error: invalid };
   // Defense in depth — the signup screen already disables the button until
   // this is checked, same as the Terms/Privacy `agreed` checkbox, but this
@@ -182,8 +188,12 @@ export async function establishRecoverySession(url: string): Promise<AuthResult>
 
 export async function completePasswordReset(newPassword: string): Promise<AuthResult> {
   // M1: this is a freshly chosen password, same as a new signup — held to
-  // the same 8-char floor rather than the older 6-char one.
+  // the same 8-char floor rather than the older 6-char one, and (mandatory
+  // password restrictions, Aug 2026) the same complexity bar as signup too.
   if (newPassword.length < 8) return { ok: false, error: 'Password must be at least 8 characters.' };
+  if (!/[a-z]/.test(newPassword)) return { ok: false, error: 'Password must include a lowercase letter.' };
+  if (!/[A-Z]/.test(newPassword)) return { ok: false, error: 'Password must include an uppercase letter.' };
+  if (!/[0-9]/.test(newPassword)) return { ok: false, error: 'Password must include a number.' };
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   if (error) return { ok: false, error: humanize(error.message) };
   return { ok: true };
@@ -199,7 +209,7 @@ export async function minorEmailSignUp(
   birthYear: number,
   dataConsent: boolean,
 ): Promise<AuthResult> {
-  const invalid = validateCredentials(email, password, 8);
+  const invalid = validateCredentials(email, password, 8, true);
   if (invalid) return { ok: false, error: invalid };
   if (!isUnder18(birthYear)) {
     return { ok: false, error: 'This path is for under-18 accounts.' };
@@ -240,7 +250,7 @@ export async function minorCodeSignUp(
   guardianCode: string,
   dataConsent: boolean,
 ): Promise<AuthResult> {
-  const invalid = validateCredentials(email, password, 8);
+  const invalid = validateCredentials(email, password, 8, true);
   if (invalid) return { ok: false, error: invalid };
   if (!isUnder18(birthYear)) {
     return { ok: false, error: 'This path is for under-18 accounts.' };
