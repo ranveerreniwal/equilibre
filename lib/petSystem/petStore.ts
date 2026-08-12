@@ -28,6 +28,7 @@ export interface UserEgg {
   id: string;
   rarity_tier: RarityTier;
   source: 'streak_reward' | 'petals_purchase';
+  world_key: string; // migration 0077 onward
   obtained_at: string;
 }
 
@@ -54,7 +55,7 @@ export async function listMyPets(): Promise<ActionResult<UserPet[]>> {
 export async function listMyEggs(): Promise<ActionResult<UserEgg[]>> {
   const { data, error } = await supabase
     .from('user_eggs')
-    .select('id, rarity_tier, source, obtained_at')
+    .select('id, rarity_tier, source, world_key, obtained_at')
     .order('obtained_at', { ascending: false });
   if (error) return { ok: false, error: error.message };
   return { ok: true, data: (data ?? []) as UserEgg[] };
@@ -82,8 +83,13 @@ export async function feedPet(petId: string): Promise<ActionResult<UserPet>> {
   return { ok: true, data: data as UserPet };
 }
 
-export async function buyEgg(tier: RarityTier): Promise<ActionResult> {
-  const { error } = await supabase.rpc('buy_egg', { p_tier: tier });
+// worldKey: which world's egg pool to buy from (supabase/migrations/0077
+// onward — buy_egg's signature changed from (tier) to (world_key, tier), see
+// that migration's header for why the old 1-arg version had to be dropped
+// rather than replaced). Every existing call site passes 'meadow', the only
+// world that exists until a later migration adds a second one.
+export async function buyEgg(worldKey: string, tier: RarityTier): Promise<ActionResult> {
+  const { error } = await supabase.rpc('buy_egg', { p_world_key: worldKey, p_tier: tier });
   if (error) {
     if (error.message.includes('INSUFFICIENT_PETALS')) return { ok: false, error: "You don't have enough Petals for that egg yet." };
     return { ok: false, error: error.message };

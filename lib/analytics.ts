@@ -52,6 +52,7 @@ interface EventProps {
   step?: number;
   granted?: boolean;
   source?: string;
+  worldKey?: string;
 }
 
 // The one, explicit event vocabulary for this app — add new named events
@@ -68,6 +69,7 @@ export type AnalyticsEvent =
   | 'starter_egg_granted'
   | 'egg_hatched'
   | 'pet_fed'
+  | 'world_unlocked'
   | 'community_post_created'
   | 'badge_earned';
 

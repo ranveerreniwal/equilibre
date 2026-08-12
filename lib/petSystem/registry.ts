@@ -1,12 +1,22 @@
 // ============================================================================
-// lib/petSystem/registry.ts — the pet species picker's source of truth.
+// lib/petSystem/registry.ts — species-key -> component lookup.
 // ----------------------------------------------------------------------------
 // Order and default names come straight from ORIGINAL.html's PET_OPTIONS
 // array (panda/fox/owl/cat/dog/rabbit/penguin/frog with Bao/Kiko/Zuri/Miso/
 // Biscuit/Pip/Waddles/Sprout) — not invented here. PET_REGISTRY only lists
-// species that actually have a built component; the picker in study.tsx
-// shows every SPECIES_ORDER entry but locks the ones missing from the
-// registry, so adding a new animal is just adding one entry here.
+// species that actually have a built component.
+//
+// SPECIES_ORDER/SPECIES_INFO/isSpeciesBuilt below are NOT consumed by any
+// species-picker UI — there isn't one; species is always rolled server-side
+// by hatch_egg() (supabase/migrations/0057_pet_system.sql onward), never
+// chosen by the user. A prior version of this comment claimed study.tsx had
+// a picker reading these; grepped the whole repo (2026-08-12), confirmed
+// false — these three exports have zero consumers outside this file. Kept
+// around as the canonical species list/display metadata (still read by
+// pets.tsx et al. for name/emoji), just not for the reason this comment used
+// to say. World/rarity/hatchability metadata now lives server-side in the
+// pet_worlds/pet_species tables (migration 0077) rather than being
+// hand-synced into a second copy here — see lib/petSystem/worldStore.ts.
 // ============================================================================
 
 import { lazy, ForwardRefExoticComponent, RefAttributes, LazyExoticComponent } from 'react';

@@ -32,6 +32,8 @@ import {
   listMyPets, listMyEggs, buyEgg, setActivePet, renamePet, feedPet, FEED_COST, FEED_CARE,
   listTradeOffers, createTradeOffer, cancelTradeOffer, acceptTradeOffer, combineNeon,
 } from '../../lib/petSystem/petStore';
+import { PetWorld, listWorlds, listMyUnlockedWorlds, unlockWorld } from '../../lib/petSystem/worldStore';
+import { WorldSwitcher } from '../../lib/petSystem/WorldSwitcher';
 import { HatchModal } from '../../lib/petSystem/HatchModal';
 import { NeonGlow } from '../../lib/petSystem/NeonGlow';
 import { ShinyAura } from '../../lib/petSystem/ShinyAura';
@@ -90,6 +92,9 @@ export default function Pets() {
   const [pets, setPets] = useState<UserPet[]>([]);
   const [eggs, setEggs] = useState<UserEgg[]>([]);
   const [offers, setOffers] = useState<TradeOffer[]>([]);
+  const [worlds, setWorlds] = useState<PetWorld[]>([]);
+  const [unlockedWorldKeys, setUnlockedWorldKeys] = useState<string[]>([]);
+  const [selectedWorld, setSelectedWorld] = useState('meadow');
   const [loading, setLoading] = useState(true);
   const petRef = React.useRef<PetHandle>(null);
   const [trickPlaying, setTrickPlaying] = useState(false);
@@ -104,10 +109,14 @@ export default function Pets() {
   // RefreshControl's pull-to-refresh state, matching Home's pattern.
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setLoading(true);
-    const [petsRes, eggsRes, offersRes] = await Promise.all([listMyPets(), listMyEggs(), listTradeOffers()]);
+    const [petsRes, eggsRes, offersRes, worldsRes, unlockedRes] = await Promise.all([
+      listMyPets(), listMyEggs(), listTradeOffers(), listWorlds(), listMyUnlockedWorlds(),
+    ]);
     if (petsRes.ok) setPets(petsRes.data); else show(petsRes.error, 'error');
     if (eggsRes.ok) setEggs(eggsRes.data); else show(eggsRes.error, 'error');
     if (offersRes.ok) setOffers(offersRes.data); else show(offersRes.error, 'error');
+    if (worldsRes.ok) setWorlds(worldsRes.data); else show(worldsRes.error, 'error');
+    if (unlockedRes.ok) setUnlockedWorldKeys(unlockedRes.data); else show(unlockedRes.error, 'error');
     setLoading(false);
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -217,9 +226,32 @@ export default function Pets() {
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Buy', onPress: async () => {
-          const res = await buyEgg(tier);
+          const res = await buyEgg(selectedWorld, tier);
           if (!res.ok) return show(res.error, 'error');
           show('Egg added to your Hatchery', 'success');
+          load();
+          refreshProfile();
+        },
+      },
+    ]);
+  }
+
+  // No-op today (WorldSwitcher itself renders nothing while worlds.length
+  // <= 1), wired up now so a later world's unlock flow needs zero changes
+  // here — just a new pet_worlds row.
+  function onPressLockedWorld(world: PetWorld) {
+    const costLabel = world.unlock_kind === 'petals' ? `Costs ${world.unlock_cost} Petals.`
+      : world.unlock_kind === 'streak' ? `Needs a ${world.unlock_streak_days}-day streak.`
+      : undefined;
+    confirm(`Unlock ${world.name}?`, costLabel, [
+      { text: 'Not yet', style: 'cancel' },
+      {
+        text: 'Unlock', onPress: async () => {
+          const res = await unlockWorld(world.key);
+          if (!res.ok) return show(res.error, 'error');
+          haptics.success();
+          show(`${world.name} unlocked!`, 'success');
+          setSelectedWorld(world.key);
           load();
           refreshProfile();
         },
@@ -293,6 +325,14 @@ export default function Pets() {
             <Text style={{ fontWeight: '700', color: palette.text }}>{profile?.petals ?? 0}</Text>
           </View>
         </View>
+
+        <WorldSwitcher
+          worlds={worlds}
+          unlockedKeys={unlockedWorldKeys}
+          selected={selectedWorld}
+          onSelect={setSelectedWorld}
+          onPressLocked={onPressLockedWorld}
+        />
 
         <HatchModal egg={hatchingEgg} onDone={onHatchDone} onError={onHatchError} />
 
