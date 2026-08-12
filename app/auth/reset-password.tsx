@@ -106,7 +106,7 @@ export default function ResetPasswordScreen() {
               <Text variant="muted" style={{ textAlign: 'center', marginBottom: 20 }}>
                 Choose a new password for your account.
               </Text>
-              <Input placeholder="New password (min 6 characters)" value={password} onChangeText={setPassword} password />
+              <Input placeholder="New password (8+ chars, upper, lower & a number)" value={password} onChangeText={setPassword} password />
               <Input placeholder="Confirm new password" value={confirm} onChangeText={setConfirm} password />
               <ErrorText>{error}</ErrorText>
               <Button title="Set new password" onPress={submit} loading={busy} style={{ marginTop: 8 }} />

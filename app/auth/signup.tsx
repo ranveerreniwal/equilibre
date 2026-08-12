@@ -186,7 +186,7 @@ export default function SignUp() {
           />
           <Input
             ref={passwordRef}
-            placeholder="Password (8+ chars)"
+            placeholder="Password (8+ chars, upper, lower & a number)"
             value={password}
             onChangeText={setPassword}
             password
