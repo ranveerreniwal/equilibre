@@ -125,7 +125,7 @@ export default function Mind() {
     if (!res.ok) return show(res.error, 'error');
     setSelectedMood(i);
     setMindState((prev) => ({ ...prev, lastMoodLabel: MOODS[i].label, lastMoodAt: Date.now(), moodCount: prev.moodCount + 1 }));
-    show(`+${XP.mood} XP`, 'success');
+    show(res.data.xpAwarded ? `+${XP.mood} XP` : 'Mood logged', 'success');
     if (i <= 1) {
       const win = await pickRelevantWin('mind');
       setComfortWin(win?.text ?? null);
