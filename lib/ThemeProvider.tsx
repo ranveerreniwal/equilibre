@@ -48,11 +48,36 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 const STORAGE_KEY = 'eq_theme_mode';
 
+// On web, localStorage is synchronous, so the saved mode can be read right
+// in the initial useState — matching what app/+html.tsx's pre-paint script
+// already reads for the root background. Beta-testing finding (Aug 2026):
+// reading it only via the useEffect below meant the client's FIRST render
+// always started from 'system' and flipped to the real saved mode a tick
+// later. That extra tick is a genuine hydration mismatch (server always
+// guesses 'light'), and on a route that isn't the tab navigator's initial
+// screen (a direct deep link to a non-Home tab), the mismatched first
+// paint could get stuck rather than self-correcting — confirmed live on
+// /tabs/mind with 'midnight' saved: the theme context resolved correctly,
+// but that screen's own background stayed frozen on the server's 'light'
+// guess. Reading synchronously here removes the mismatch at its source
+// instead of relying on hydration to repair it after the fact. Native
+// still needs the effect below (SecureStore has no sync API).
+function readSavedModeSync(): Mode | null {
+  if (Platform.OS !== 'web') return null;
+  try {
+    const saved = globalThis.localStorage?.getItem(STORAGE_KEY);
+    return saved && (MODES as string[]).includes(saved) ? (saved as Mode) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme(); // 'light' | 'dark' | null
-  const [mode, setModeState] = useState<Mode>('system');
+  const [mode, setModeState] = useState<Mode>(() => readSavedModeSync() ?? 'system');
 
   useEffect(() => {
+    if (Platform.OS === 'web') return; // already resolved synchronously above
     ThemeStorage.getItem(STORAGE_KEY).then((saved) => {
       if (saved && (MODES as string[]).includes(saved)) {
         setModeState(saved as Mode);
