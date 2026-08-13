@@ -13,7 +13,7 @@ import { View, ScrollView, Pressable, Animated, StyleSheet } from 'react-native'
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Audio } from 'expo-av';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, Input } from '../../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, Input, usePressScale } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
@@ -86,6 +86,14 @@ export default function Mind() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { confirm, Confirm } = useConfirm();
+  const breathingScale = usePressScale();
+  const groundingScale = usePressScale();
+  const journalCardScale = usePressScale();
+  const conversationalJournalScale = usePressScale();
+  const distortionCatcherScale = usePressScale();
+  const relationshipLabScale = usePressScale();
+  const valuesScale = usePressScale();
+  const supportBannerScale = usePressScale();
   const [mindState, setMindState] = useLocalState(MIND_KEY, DEFAULT_MIND);
   const [customMoodIcons, setCustomMoodIcons] = useState(false);
   useFocusEffect(useCallback(() => {
@@ -336,31 +344,19 @@ export default function Mind() {
         <Text style={{ fontSize: 16, fontWeight: '700', color: palette.text }}>How are you today?</Text>
         <Mini style={{ marginBottom: 6 }}>Tap what fits</Mini>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-          {MOODS.map((m, i) => {
-            const sel = i === selectedMood;
-            // Petals-shop "Custom Mood Icons" reward: each face gets its own
-            // filled hue instead of one flat outline color, matching
-            // ORIGINAL.html's .moods.mood-custom palette.
-            const customColor = MOOD_CUSTOM_COLORS[i];
-            const iconColor = sel ? palette.accentInk : customMoodIcons ? customColor : palette.textMuted;
-            return (
-              <Pressable
-                key={m.label}
-                onPress={() => pickMood(i)}
-                accessibilityRole="radio"
-                accessibilityLabel={m.label}
-                accessibilityState={{ checked: sel }}
-                style={{
-                  width: 52, height: 52, borderRadius: 26,
-                  backgroundColor: sel ? palette.accent : palette.surface,
-                  borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
-                  alignItems: 'center', justifyContent: 'center',
-                }}
-              >
-                <Icon name={m.icon} size={24} color={iconColor} strokeWidth={1.7} filled={customMoodIcons && !sel} />
-              </Pressable>
-            );
-          })}
+          {MOODS.map((m, i) => (
+            <MoodPickerButton
+              key={m.label}
+              mood={m}
+              selected={i === selectedMood}
+              // Petals-shop "Custom Mood Icons" reward: each face gets its own
+              // filled hue instead of one flat outline color, matching
+              // ORIGINAL.html's .moods.mood-custom palette.
+              customColor={MOOD_CUSTOM_COLORS[i]}
+              customMoodIcons={customMoodIcons}
+              onPress={() => pickMood(i)}
+            />
+          ))}
         </View>
       </Card>
 
@@ -380,47 +376,59 @@ export default function Mind() {
       <View style={{ gap: 10 }}>
         <Pressable
           onPress={startBreathing}
+          onPressIn={breathingScale.onPressIn}
+          onPressOut={breathingScale.onPressOut}
           accessibilityRole="button"
           accessibilityLabel="Start 4-7-8 breathing exercise"
-          style={{
-            flexDirection: 'row', alignItems: 'center', gap: 12,
-            backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.border,
-            borderRadius: 16, padding: 14,
-          }}
         >
-          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: palette.accent, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="breathe" size={20} color={palette.accentInk} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', fontSize: 14.5, color: palette.text }}>Breathing Reset</Text>
-            <Mini style={{ marginTop: 2 }}>A 1-minute guided breath to steady yourself</Mini>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Icon name="gem" size={13} color={palette.accent} />
-            <Mini style={{ color: palette.accent, fontWeight: '700' }}>+{XP.breathing}</Mini>
-          </View>
+          <Animated.View
+            style={{
+              flexDirection: 'row', alignItems: 'center', gap: 12,
+              backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.border,
+              borderRadius: 16, padding: 14,
+              transform: [{ scale: breathingScale.scale }],
+            }}
+          >
+            <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: palette.accent, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="breathe" size={20} color={palette.accentInk} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', fontSize: 14.5, color: palette.text }}>Breathing Reset</Text>
+              <Mini style={{ marginTop: 2 }}>A 1-minute guided breath to steady yourself</Mini>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Icon name="gem" size={13} color={palette.accent} />
+              <Mini style={{ color: palette.accent, fontWeight: '700' }}>+{XP.breathing}</Mini>
+            </View>
+          </Animated.View>
         </Pressable>
         <Pressable
           onPress={startGrounding}
+          onPressIn={groundingScale.onPressIn}
+          onPressOut={groundingScale.onPressOut}
           accessibilityRole="button"
           accessibilityLabel="Start 5-4-3-2-1 grounding exercise"
-          style={{
-            flexDirection: 'row', alignItems: 'center', gap: 12,
-            backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.border,
-            borderRadius: 16, padding: 14,
-          }}
         >
-          <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: palette.accent, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="globe" size={20} color={palette.accentInk} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', fontSize: 14.5, color: palette.text }}>5-4-3-2-1 Grounding</Text>
-            <Mini style={{ marginTop: 2 }}>Notice five things around you to feel more present</Mini>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Icon name="gem" size={13} color={palette.accent} />
-            <Mini style={{ color: palette.accent, fontWeight: '700' }}>+{XP.grounding}</Mini>
-          </View>
+          <Animated.View
+            style={{
+              flexDirection: 'row', alignItems: 'center', gap: 12,
+              backgroundColor: palette.surface, borderWidth: 1.5, borderColor: palette.border,
+              borderRadius: 16, padding: 14,
+              transform: [{ scale: groundingScale.scale }],
+            }}
+          >
+            <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: palette.accent, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="globe" size={20} color={palette.accentInk} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', fontSize: 14.5, color: palette.text }}>5-4-3-2-1 Grounding</Text>
+              <Mini style={{ marginTop: 2 }}>Notice five things around you to feel more present</Mini>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <Icon name="gem" size={13} color={palette.accent} />
+              <Mini style={{ color: palette.accent, fontWeight: '700' }}>+{XP.grounding}</Mini>
+            </View>
+          </Animated.View>
         </Pressable>
       </View>
 
@@ -493,28 +501,15 @@ export default function Mind() {
       <SectionLabel>Calming sounds</SectionLabel>
       <Card>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-          {TRACKS.map((t) => {
-            const active = playingKey === t.key;
-            const locked = t.premium && !isPremium;
-            return (
-              <Pressable
-                key={t.key}
-                onPress={() => toggleTrack(t)}
-                accessibilityRole="button"
-                accessibilityLabel={locked ? `${t.label} (premium)` : active ? `Pause ${t.label}` : `Play ${t.label}`}
-                accessibilityState={{ selected: active, disabled: locked }}
-                style={{
-                  flexDirection: 'row', alignItems: 'center', gap: 6,
-                  paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
-                  backgroundColor: active ? palette.accent : palette.surfaceAlt,
-                  opacity: locked ? 0.6 : 1,
-                }}
-              >
-                <Icon name={locked ? 'lock' : active ? 'pause' : 'play'} size={13} color={active ? palette.accentInk : palette.accent} />
-                <Text style={{ color: active ? palette.accentInk : palette.accent, fontWeight: '700', fontSize: 12 }}>{t.label}</Text>
-              </Pressable>
-            );
-          })}
+          {TRACKS.map((t) => (
+            <SoundTrackChip
+              key={t.key}
+              track={t}
+              active={playingKey === t.key}
+              locked={!!t.premium && !isPremium}
+              onPress={() => toggleTrack(t)}
+            />
+          ))}
         </View>
         {/* paddingRight clears the persistent crisis-access button, which
             sits fixed at the screen's bottom-right on every screen and
@@ -558,38 +553,63 @@ export default function Mind() {
       </Card>
 
       <SectionLabel>Private journal</SectionLabel>
-      <Pressable onPress={() => router.push('/journal')} accessibilityRole="button" accessibilityLabel="Open your journal">
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name="book" size={22} color={palette.accent} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Open your journal</Text>
-            <Mini>{journalCount != null ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · ` : ''}Private to you, with a daily prompt</Mini>
-          </View>
-          <Icon name="trend" size={16} color={palette.textMuted} />
-        </Card>
+      <Pressable
+        onPress={() => router.push('/journal')}
+        onPressIn={journalCardScale.onPressIn}
+        onPressOut={journalCardScale.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel="Open your journal"
+      >
+        <Animated.View style={{ transform: [{ scale: journalCardScale.scale }] }}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Icon name="book" size={22} color={palette.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Open your journal</Text>
+              <Mini>{journalCount != null ? `${journalCount} entr${journalCount === 1 ? 'y' : 'ies'} · ` : ''}Private to you, with a daily prompt</Mini>
+            </View>
+            <Icon name="trend" size={16} color={palette.textMuted} />
+          </Card>
+        </Animated.View>
       </Pressable>
 
-      <Pressable onPress={() => router.push('/conversational-journal')} accessibilityRole="button" accessibilityLabel="Conversational journaling" style={{ marginTop: 10 }}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name="chat" size={22} color={palette.accent} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Conversational journaling</Text>
-            <Mini>A real back-and-forth instead of a single prompt</Mini>
-          </View>
-          <Icon name="trend" size={16} color={palette.textMuted} />
-        </Card>
+      <Pressable
+        onPress={() => router.push('/conversational-journal')}
+        onPressIn={conversationalJournalScale.onPressIn}
+        onPressOut={conversationalJournalScale.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel="Conversational journaling"
+        style={{ marginTop: 10 }}
+      >
+        <Animated.View style={{ transform: [{ scale: conversationalJournalScale.scale }] }}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Icon name="chat" size={22} color={palette.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Conversational journaling</Text>
+              <Mini>A real back-and-forth instead of a single prompt</Mini>
+            </View>
+            <Icon name="trend" size={16} color={palette.textMuted} />
+          </Card>
+        </Animated.View>
       </Pressable>
 
       <SectionLabel>CBT tools</SectionLabel>
-      <Pressable onPress={() => router.push('/distortion-catcher')} accessibilityRole="button" accessibilityLabel="Cognitive Distortion Catcher">
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name="mind" size={22} color={palette.accent} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Cognitive Distortion Catcher</Text>
-            <Mini>Write a worry, spot the pattern, get a gentle reframe</Mini>
-          </View>
-          <Icon name="trend" size={16} color={palette.textMuted} />
-        </Card>
+      <Pressable
+        onPress={() => router.push('/distortion-catcher')}
+        onPressIn={distortionCatcherScale.onPressIn}
+        onPressOut={distortionCatcherScale.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel="Cognitive Distortion Catcher"
+      >
+        <Animated.View style={{ transform: [{ scale: distortionCatcherScale.scale }] }}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Icon name="mind" size={22} color={palette.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Cognitive Distortion Catcher</Text>
+              <Mini>Write a worry, spot the pattern, get a gentle reframe</Mini>
+            </View>
+            <Icon name="trend" size={16} color={palette.textMuted} />
+          </Card>
+        </Animated.View>
       </Pressable>
 
       {dueDistortion && (
@@ -606,41 +626,150 @@ export default function Mind() {
         </Card>
       )}
 
-      <Pressable onPress={() => router.push('/relationship-lab')} accessibilityRole="button" accessibilityLabel="Relationship Lab" style={{ marginTop: 10 }}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name="community" size={22} color={palette.accent} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Relationship Lab</Text>
-            <Mini>Practice a hard conversation before having it for real</Mini>
-          </View>
-          <Icon name="trend" size={16} color={palette.textMuted} />
-        </Card>
+      <Pressable
+        onPress={() => router.push('/relationship-lab')}
+        onPressIn={relationshipLabScale.onPressIn}
+        onPressOut={relationshipLabScale.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel="Relationship Lab"
+        style={{ marginTop: 10 }}
+      >
+        <Animated.View style={{ transform: [{ scale: relationshipLabScale.scale }] }}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Icon name="community" size={22} color={palette.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Relationship Lab</Text>
+              <Mini>Practice a hard conversation before having it for real</Mini>
+            </View>
+            <Icon name="trend" size={16} color={palette.textMuted} />
+          </Card>
+        </Animated.View>
       </Pressable>
 
-      <Pressable onPress={() => router.push('/values')} accessibilityRole="button" accessibilityLabel="My Values and Why" style={{ marginTop: 10 }}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name="gem" size={22} color={palette.accent} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>My Values & Why</Text>
-            <Mini>What matters to you, and why — we'll bring it back when things get hard</Mini>
-          </View>
-          <Icon name="trend" size={16} color={palette.textMuted} />
-        </Card>
+      <Pressable
+        onPress={() => router.push('/values')}
+        onPressIn={valuesScale.onPressIn}
+        onPressOut={valuesScale.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel="My Values and Why"
+        style={{ marginTop: 10 }}
+      >
+        <Animated.View style={{ transform: [{ scale: valuesScale.scale }] }}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Icon name="gem" size={22} color={palette.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>My Values & Why</Text>
+              <Mini>What matters to you, and why — we'll bring it back when things get hard</Mini>
+            </View>
+            <Icon name="trend" size={16} color={palette.textMuted} />
+          </Card>
+        </Animated.View>
       </Pressable>
 
       <Pressable
         onPress={() => router.push('/support')}
+        onPressIn={supportBannerScale.onPressIn}
+        onPressOut={supportBannerScale.onPressOut}
         accessibilityRole="button"
         accessibilityLabel="Feeling overwhelmed? You're not alone — tap for helplines and trusted adults."
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 14, marginTop: 14 }}
       >
-        <Icon name="lifering" size={22} color={palette.danger} strokeWidth={1.7} />
-        <Text style={{ flex: 1, fontSize: 12.5, color: palette.danger, fontWeight: '600', lineHeight: 18 }}>
-          Feeling overwhelmed? You're not alone — tap for helplines and trusted adults.
-        </Text>
+        <Animated.View
+          style={{
+            flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surfaceAlt,
+            borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 14, marginTop: 14,
+            transform: [{ scale: supportBannerScale.scale }],
+          }}
+        >
+          <Icon name="lifering" size={22} color={palette.danger} strokeWidth={1.7} />
+          <Text style={{ flex: 1, fontSize: 12.5, color: palette.danger, fontWeight: '600', lineHeight: 18 }}>
+            Feeling overwhelmed? You're not alone — tap for helplines and trusted adults.
+          </Text>
+        </Animated.View>
       </Pressable>
       </ScrollView>
     </ScreenEnter>
+  );
+}
+
+// MoodPickerButton / SoundTrackChip — extracted out of their respective
+// .map() calls above so each button/chip gets its own usePressScale()
+// instance (a single shared scale value would animate every option in the
+// list together on any one tap).
+function MoodPickerButton({
+  mood,
+  selected,
+  customColor,
+  customMoodIcons,
+  onPress,
+}: {
+  mood: (typeof MOODS)[number];
+  selected: boolean;
+  customColor: string;
+  customMoodIcons: boolean;
+  onPress: () => void;
+}) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  const iconColor = selected ? palette.accentInk : customMoodIcons ? customColor : palette.textMuted;
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="radio"
+      accessibilityLabel={mood.label}
+      accessibilityState={{ checked: selected }}
+    >
+      <Animated.View
+        style={{
+          width: 52, height: 52, borderRadius: 26,
+          backgroundColor: selected ? palette.accent : palette.surface,
+          borderWidth: 1.5, borderColor: selected ? palette.accent : palette.border,
+          alignItems: 'center', justifyContent: 'center',
+          transform: [{ scale }],
+        }}
+      >
+        <Icon name={mood.icon} size={24} color={iconColor} strokeWidth={1.7} filled={customMoodIcons && !selected} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function SoundTrackChip({
+  track,
+  active,
+  locked,
+  onPress,
+}: {
+  track: (typeof TRACKS)[number];
+  active: boolean;
+  locked: boolean;
+  onPress: () => void;
+}) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel={locked ? `${track.label} (premium)` : active ? `Pause ${track.label}` : `Play ${track.label}`}
+      accessibilityState={{ selected: active, disabled: locked }}
+    >
+      <Animated.View
+        style={{
+          flexDirection: 'row', alignItems: 'center', gap: 6,
+          paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999,
+          backgroundColor: active ? palette.accent : palette.surfaceAlt,
+          opacity: locked ? 0.6 : 1,
+          transform: [{ scale }],
+        }}
+      >
+        <Icon name={locked ? 'lock' : active ? 'pause' : 'play'} size={13} color={active ? palette.accentInk : palette.accent} />
+        <Text style={{ color: active ? palette.accentInk : palette.accent, fontWeight: '700', fontSize: 12 }}>{track.label}</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 

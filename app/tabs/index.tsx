@@ -7,10 +7,10 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, RefreshControl } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, RefreshControl, Animated } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, Tile, SectionLabel, Mini, Avatar, CheckItem, Button } from '../../lib/ui';
+import { Text, Card, Tile, SectionLabel, Mini, Avatar, CheckItem, Button, usePressScale } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { AnimatedFlame } from '../../lib/AnimatedFlame';
 import { Logo } from '../../lib/Logo';
@@ -128,6 +128,7 @@ export default function Home() {
   const { profile, streakDays, loading, refresh } = useProfile();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
+  const streakBadgeScale = usePressScale();
 
   // "Done today" comes from a real checkins row, not a local flag — a full
   // 60-second check-in always sets `goal`, unlike the quick mood-only log
@@ -420,10 +421,19 @@ export default function Home() {
               regardless of the toggle" intent as Card's dark variant. */}
           <Pressable
             onPress={() => router.push('/report')}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.blush, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 }}
+            onPressIn={streakBadgeScale.onPressIn}
+            onPressOut={streakBadgeScale.onPressOut}
           >
-            <AnimatedFlame size={16} color={colors.roseDeep} active={streak > 0} />
-            <Text style={{ fontWeight: '700', fontSize: 14, color: colors.roseDeep }}>{streak}</Text>
+            <Animated.View
+              style={{
+                flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.blush,
+                borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12,
+                transform: [{ scale: streakBadgeScale.scale }],
+              }}
+            >
+              <AnimatedFlame size={16} color={colors.roseDeep} active={streak > 0} />
+              <Text style={{ fontWeight: '700', fontSize: 14, color: colors.roseDeep }}>{streak}</Text>
+            </Animated.View>
           </Pressable>
           {freezesOwned > 0 && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: palette.surfaceAlt, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 10 }}>
@@ -506,9 +516,7 @@ export default function Home() {
           myGoals.map((g) => (
             <View key={g.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
               <Text style={{ flex: 1, fontSize: 14, fontWeight: '600', color: palette.text }}>{g.text}</Text>
-              <Pressable onPress={() => deleteMyGoal(g.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete goal">
-                <Text style={{ color: palette.textMuted, fontSize: 20, paddingHorizontal: 4 }}>×</Text>
-              </Pressable>
+              <DeleteGoalButton onPress={() => deleteMyGoal(g.id)} />
             </View>
           ))
         )}
@@ -571,6 +579,21 @@ export default function Home() {
       <TaskVerificationModal />
       </ScrollView>
     </ScreenEnter>
+  );
+}
+
+// DeleteGoalButton — extracted out of the myGoals.map() above so each
+// row's delete button gets its own usePressScale() instance (a single
+// shared scale value would animate every goal row together on any one tap).
+function DeleteGoalButton({ onPress }: { onPress: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete goal">
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Text style={{ color: palette.textMuted, fontSize: 20, paddingHorizontal: 4 }}>×</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 
