@@ -51,6 +51,29 @@ const STORAGE_KEY = 'eq_theme_mode';
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const system = useColorScheme(); // 'light' | 'dark' | null
   const [mode, setModeState] = useState<Mode>('system');
+  // Web hydration mismatch fix (Aug 2026 beta-testing finding): static
+  // export has no per-request server, so the pre-built HTML always guesses
+  // 'light' — SSR has no access to localStorage or matchMedia. Two earlier
+  // attempts at this (see git history on this file) tried to make the
+  // CLIENT's first render immediately correct instead, which only moved
+  // the mismatch earlier and made hydration's mismatch-recovery path do
+  // more work, not less — and that recovery path is the actually-unreliable
+  // part: confirmed live that nested screen content (not just the root
+  // background, which app/+html.tsx's script already pre-paints before
+  // hydration) could get permanently stuck on the server's guess instead
+  // of ever correcting, on ordinary cold loads of any route, not just deep
+  // links. `mounted` inverts the approach: force `palette` to match the
+  // server's guess (`light`) for the client's first render too, same as
+  // before, so hydration NEVER has anything to reconcile for palette
+  // consumers — then flip to the real palette in an effect, which is a
+  // perfectly ordinary post-mount state update, not a hydration-time
+  // reconciliation, and those are the update path that's actually reliable
+  // here. `mode`/`isDark`/`setMode`/`toggle` stay real immediately (no
+  // interactivity cost); only the derived `palette` value is gated, so a
+  // dark-mode user still gets one small, real, self-correcting flash on
+  // nested content — the original, explicitly-accepted tradeoff — instead
+  // of a coin-flip chance of staying wrong forever.
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     ThemeStorage.getItem(STORAGE_KEY).then((saved) => {
@@ -58,6 +81,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setModeState(saved as Mode);
       }
     }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    setMounted(true);
   }, []);
 
   const setMode = useCallback((m: Mode) => {
@@ -68,7 +95,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const systemIsDark = mode === 'system' && system === 'dark';
   const isDark = mode === 'dark' || mode === 'midnight' || systemIsDark;
 
-  const palette =
+  const palette = !mounted ? light :
     mode === 'sunset' ? sunset :
     mode === 'midnight' || systemIsDark ? midnight :
     isDark ? dark : light;
