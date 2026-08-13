@@ -79,7 +79,7 @@ function CelebrationBurst({ count }: { count: number }) {
   );
 }
 
-function CheckinCelebration({ visible, streak, xp, tone, onDone }: { visible: boolean; streak: number; xp: number; tone: 'gentle' | 'direct'; onDone: () => void }) {
+function CheckinCelebration({ visible, streak, xp, xpAwarded, tone, onDone }: { visible: boolean; streak: number; xp: number; xpAwarded: boolean; tone: 'gentle' | 'direct'; onDone: () => void }) {
   const backdrop = useRef(new Animated.Value(0)).current;
   const checkScale = useRef(new Animated.Value(0)).current;
   const checkRing = useRef(new Animated.Value(0)).current;
@@ -137,7 +137,7 @@ function CheckinCelebration({ visible, streak, xp, tone, onDone }: { visible: bo
           </Animated.View>
 
           <Animated.View style={{ opacity: captionOpacity, alignItems: 'center', marginTop: 18 }}>
-            <Text style={styles.xpText}>+{xp} XP</Text>
+            {xpAwarded && <Text style={styles.xpText}>+{xp} XP</Text>}
             <Text style={styles.caption}>
               {isMilestone
                 ? toneText(tone, { gentle: `A full week, banked. That's real momentum.`, direct: `${streak} days straight. That's not luck, that's discipline.` })
@@ -164,6 +164,7 @@ export default function Checkin() {
   const [busy, setBusy] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [newStreak, setNewStreak] = useState(0);
+  const [xpAwarded, setXpAwarded] = useState(true);
 
   async function submit() {
     setError('');
@@ -190,6 +191,7 @@ export default function Checkin() {
     const streak = await getCurrentStreak();
     setBusy(false);
     setNewStreak(streak);
+    setXpAwarded(res.data.xpAwarded);
     setCelebrating(true);
   }
 
@@ -203,6 +205,7 @@ export default function Checkin() {
         visible={celebrating}
         streak={newStreak}
         xp={XP.checkin}
+        xpAwarded={xpAwarded}
         tone={toneState.tone}
         onDone={() => router.replace('/tabs')}
       />

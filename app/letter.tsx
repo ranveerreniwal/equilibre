@@ -154,7 +154,7 @@ export default function LetterScreen() {
     // call (was a bare, unchecked RPC — a failure here used to still show
     // "+25 XP" to the user with nothing actually granted).
     const res = await apiPost('/api/letters', { id: letterId, body: body.trim(), photoPaths });
-    let xpRes: { ok: boolean; error?: string } = { ok: true };
+    let xpRes: { ok: boolean; error?: string; data?: { xpAwarded: boolean } } = { ok: true, data: { xpAwarded: false } };
     if (res?.ok) xpRes = await sealLetterXp();
     setBusy(false);
     if (!res?.ok) return show(res?.error ?? 'Could not seal letter.', 'error');
@@ -164,8 +164,10 @@ export default function LetterScreen() {
       show('Sealed for 30 days, but XP could not be awarded', 'error');
     } else if (photosFailed) {
       show('Sealed, but some photos failed to attach', 'error');
-    } else {
+    } else if (xpRes.data?.xpAwarded) {
       show('Sealed for 30 days · +25 XP', 'success');
+    } else {
+      show('Sealed for 30 days', 'success');
     }
     load();
   }

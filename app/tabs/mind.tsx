@@ -149,7 +149,7 @@ export default function Mind() {
         runningRef.current = false;
         setPhase('done');
         const res = await completeBreathing();
-        if (res.ok) show(`+${XP.breathing} XP`, 'success');
+        if (res.ok) show(res.data.xpAwarded ? `+${XP.breathing} XP` : 'Nice work', 'success');
       }
       return;
     }
@@ -196,7 +196,7 @@ export default function Mind() {
     setGroundOpen(false);
     const res = await completeGrounding(groundAnswers);
     if (!res.ok) return show(res.error, 'error');
-    show(`+${XP.grounding} XP`, 'success');
+    show(res.data.xpAwarded ? `+${XP.grounding} XP` : 'Nice work', 'success');
   }
 
   // ---- affirmation ------------------------------------------------------------
@@ -282,7 +282,7 @@ export default function Mind() {
     setSubmittingWin(false);
     if (!res.ok) return show(res.error, 'error');
     setWinText('');
-    show(`+${XP.win} XP`, 'success');
+    show(res.data.xpAwarded ? `+${XP.win} XP` : 'Win added', 'success');
     loadWins();
   }
 
