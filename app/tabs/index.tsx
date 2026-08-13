@@ -27,8 +27,10 @@ import {
   ChallengeRow, listTodayChallenges, addManualChallenge, generateChallenges,
   challengeGenerationsRemaining, completeChallenge, deletePendingChallenge,
   ensureDailyObservableChallenge, listRecentChallenges, listRecentMoods,
-  repairStreak,
+  repairStreak, getCommunityPulseToday,
 } from '../../lib/actions';
+import { pickRelevantWin } from '../../lib/pastWins';
+import { listMyPets } from '../../lib/petSystem/petStore';
 import {
   DifficultyTier, computeDifficultyTier, completionRateFromChallenges,
   moodAverageFromEntries, recentTobaccoRelapse, recentAlcoholSlip,
@@ -49,6 +51,7 @@ import {
   TONE_KEY, DEFAULT_TONE,
   ONBOARDING_CONTEXT_KEY, DEFAULT_ONBOARDING_CONTEXT,
   BALANCE_HISTORY_KEY, DEFAULT_BALANCE_HISTORY,
+  SERENDIPITY_KEY, DEFAULT_SERENDIPITY,
 } from '../../lib/trackers';
 import { scheduleStreakNudge } from '../../lib/notifications';
 import { getInventory } from '../../lib/pet';
@@ -178,6 +181,53 @@ export default function Home() {
   useFocusEffect(useCallback(() => {
     getInventory().then((inv) => setFreezesOwned(inv['streak_freeze'] ?? 0));
   }, []));
+
+  // ---- Ambient Social Proof (beta-testing UX pass, Aug 2026) ----------------
+  // A quiet, real cross-user count — null (hidden entirely) until it loads,
+  // and stays hidden forever if the RPC isn't there yet (migration 0081 not
+  // applied) or returns an error. Never a fabricated number.
+  const [communityPulse, setCommunityPulse] = useState<number | null>(null);
+  useFocusEffect(useCallback(() => {
+    getCommunityPulseToday().then(setCommunityPulse);
+  }, []));
+
+  // ---- Serendipitous Discovery (beta-testing UX pass, Aug 2026) -------------
+  // An occasional, real surprise — either a genuine past win pulled from the
+  // user's own wins jar, or a low-stress companion moment naming their real
+  // active pet. Never fabricated content, never a currency/XP grant (that
+  // would reopen exactly the "free reward, no real proof" gap migration
+  // 0069's own header explains this app has been deliberately hardened
+  // against) — purely a warm, dismissible line. Rolls at most once per
+  // calendar day (SERENDIPITY_KEY), so refocusing the tab repeatedly in one
+  // day never re-rolls or re-shows it.
+  const [serendipity, setSerendipityState] = useLocalState(SERENDIPITY_KEY, DEFAULT_SERENDIPITY);
+  const [surpriseCard, setSurpriseCard] = useState<{ text: string } | null>(null);
+  useFocusEffect(useCallback(() => {
+    const today = todayKey();
+    if (serendipity.lastShownDay === today) return;
+    setSerendipityState({ lastShownDay: today });
+    // Roughly 1-in-3 days get a surprise — "occasionally," not every day,
+    // per the design brief; the other 2-in-3 just quietly roll past with
+    // nothing shown (lastShownDay is still recorded so it doesn't re-roll
+    // later today).
+    if (Math.random() >= 1 / 3) return;
+    (async () => {
+      const win = await pickRelevantWin();
+      if (win) {
+        setSurpriseCard({ text: `While you were away, this came back to mind: "${win.text}"` });
+        return;
+      }
+      // No wins logged yet — fall back to a companion moment, but only if
+      // there's a real active pet to name (never a generic/fake pet).
+      const petsRes = await listMyPets();
+      if (!petsRes.ok) return;
+      const active = petsRes.data.find((p) => p.id === profile?.activePetId);
+      if (active) {
+        setSurpriseCard({ text: `${active.nickname} seems especially happy to see you today.` });
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.activePetId]));
 
   // No 'friend' placeholder — better to briefly show "Bonjour." than to
   // flash a name that's about to be replaced by the real one.
@@ -445,6 +495,28 @@ export default function Home() {
         </View>
       </View>
 
+      {/* Gentle Continuation (Zeigarnik effect, beta-testing UX pass, Aug
+          2026) — a soft "pick up where you left off" prompt, only for a
+          returning user who's genuinely already done something (never shown
+          to a brand-new profile with nothing to continue), and only until
+          today's check-in is actually done. References something real —
+          the streak, or their own goal count — never a vague nudge. */}
+      {!checkedInToday && !loading && (streak > 0 || myGoals.length > 0) && (
+        <GentleContinuationBanner
+          text={
+            streak > 0
+              ? `You're already on a ${streak}-day streak — tap here for today's 60-second check-in.`
+              : `You've already set up ${myGoals.length} goal${myGoals.length === 1 ? '' : 's'} — tap here for today's 60-second check-in.`
+          }
+          onPress={() => router.push('/checkin')}
+        />
+      )}
+
+      {/* Serendipitous Discovery */}
+      {surpriseCard && (
+        <SurpriseCard text={surpriseCard.text} onDismiss={() => setSurpriseCard(null)} />
+      )}
+
       {/* Today's balance */}
       <Card variant="tint" style={{ alignItems: 'center' }}>
         <Mini>Today's balance</Mini>
@@ -461,6 +533,14 @@ export default function Home() {
           </Mini>
         )}
         <Mini>Tap a focus area to check in</Mini>
+        {/* Ambient Social Proof — a quiet real number, not a leaderboard;
+            hidden entirely (see getCommunityPulseToday's own comment) until
+            it loads or if it's simply not available on this deployment. */}
+        {communityPulse != null && communityPulse > 0 && (
+          <Mini style={{ marginTop: 8, opacity: 0.7 }}>
+            {communityPulse.toLocaleString()} moment{communityPulse === 1 ? '' : 's'} of focus shared today
+          </Mini>
+        )}
       </Card>
 
       {repairEligible && (
@@ -579,6 +659,39 @@ export default function Home() {
       <TaskVerificationModal />
       </ScrollView>
     </ScreenEnter>
+  );
+}
+
+// GentleContinuationBanner — Home's "pick up where you left off" prompt.
+function GentleContinuationBanner({ text, onPress }: { text: string; onPress: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} accessibilityRole="button" accessibilityLabel={text}>
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Card variant="tint" style={{ borderColor: palette.accent, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Icon name="check" size={18} color={palette.accent} />
+          <Text style={{ flex: 1, color: palette.text, fontSize: 13.5, lineHeight: 19 }}>{text}</Text>
+        </Card>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// SurpriseCard — Home's occasional Serendipitous Discovery moment.
+function SurpriseCard({ text, onDismiss }: { text: string; onDismiss: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Card variant="tint" style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+      <Text style={{ fontSize: 16 }}>✨</Text>
+      <Text style={{ flex: 1, color: palette.text, fontSize: 13.5, lineHeight: 19 }}>{text}</Text>
+      <Pressable onPress={onDismiss} onPressIn={onPressIn} onPressOut={onPressOut} hitSlop={8} accessibilityRole="button" accessibilityLabel="Dismiss">
+        <Animated.View style={{ transform: [{ scale }] }}>
+          <Text style={{ color: palette.textMuted, fontSize: 18, paddingHorizontal: 2 }}>×</Text>
+        </Animated.View>
+      </Pressable>
+    </Card>
   );
 }
 

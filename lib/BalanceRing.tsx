@@ -6,19 +6,40 @@
 // center % as the honest average of exactly what's drawn.
 // ============================================================================
 
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { useTheme } from './ThemeProvider';
 import { typography } from './theme';
 
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+// Momentum Framing (beta-testing UX pass, Aug 2026): the ring's entrance
+// sweeps up from a small non-zero start instead of snapping straight to
+// its true value, so opening the app itself already feels like the day is
+// "in motion" rather than starting from a dead stop. Deliberately NOT a
+// fake percentage baked into the displayed/stored number — overallPct
+// (and everything derived from it, like balanceHistory's trailing average)
+// stays exactly the real, earned value; only the animation's starting
+// point is a visual choice, purely cosmetic and never read as data.
+const ENTRANCE_FLOOR_PCT = 6;
+
 function Ring({ r, pct, color, strokeWidth, trackColor }: { r: number; pct: number; color: string; strokeWidth: number; trackColor: string }) {
   const c = 2 * Math.PI * r;
-  const offset = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
+  const animated = useRef(new Animated.Value(Math.min(pct, ENTRANCE_FLOOR_PCT))).current;
+  useEffect(() => {
+    Animated.timing(animated, { toValue: pct, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pct]);
+  const offset = animated.interpolate({
+    inputRange: [0, 100],
+    outputRange: [c, 0],
+    extrapolate: 'clamp',
+  });
   return (
     <>
       <Circle cx={80} cy={80} r={r} fill="none" stroke={trackColor} strokeWidth={strokeWidth} />
-      <Circle
+      <AnimatedCircle
         cx={80}
         cy={80}
         r={r}

@@ -784,3 +784,17 @@ export async function loadBadgeStats(): Promise<{
     mistwoodSpeciesOwned: countOwned(MISTWOOD_SPECIES),
   };
 }
+
+// Ambient Social Proof (beta-testing UX pass, Aug 2026) — Home's quiet
+// "N moments of focus shared today" line. Aggregate-only (migration 0081),
+// same anonymity posture as post_like_counts(): a single cross-user count,
+// never a breakdown. Returns null (hide the stat entirely) both on a real
+// error and if the migration hasn't been applied to this database yet
+// (PGRST202/42883, "function does not exist") — same graceful-degradation
+// shape as every AI feature's non-AI fallback, nothing to alarm the user
+// with here either way.
+export async function getCommunityPulseToday(): Promise<number | null> {
+  const { data, error } = await supabase.rpc('community_pulse_today');
+  if (error || typeof data !== 'number') return null;
+  return data;
+}

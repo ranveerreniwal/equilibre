@@ -134,6 +134,14 @@ export const BALANCE_HISTORY_KEY = 'eq_balance_history_v1';
 export interface BalanceHistoryState { days: Record<string, number> } // 'YYYY-MM-DD' -> overallPct
 export const DEFAULT_BALANCE_HISTORY: BalanceHistoryState = { days: {} };
 
+// Serendipitous Discovery (beta-testing UX pass, Aug 2026) — Home's
+// occasional surprise card (a real past win, or a companion moment) rolls
+// at most once per calendar day, tracked here so refocusing the tab all
+// day doesn't re-roll or re-show it repeatedly.
+export const SERENDIPITY_KEY = 'eq_serendipity_v1';
+export interface SerendipityState { lastShownDay: string | null }
+export const DEFAULT_SERENDIPITY: SerendipityState = { lastShownDay: null };
+
 export const PREMIUM_KEY = 'eq_premium_v1';
 export type PremiumPlan = 'free' | 'monthly' | 'yearly';
 export interface PremiumState { plan: PremiumPlan }

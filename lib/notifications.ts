@@ -120,7 +120,14 @@ export function computeStreakNudgeTime(now: Date): Date {
 const STREAK_COPY_ACTIVE = (streak: number): string[] => [
   `Your ${streak}-day streak is still there — a 60-second check-in keeps it going.`,
   `${streak} days and counting. One quick check-in keeps today on the board.`,
-  `Don't let a good ${streak}-day run slip — a minute is all it takes.`,
+  `Keep your ${streak}-day rhythm flowing — a minute is all it takes.`,
+  // Rhythm Preservation (beta-testing UX pass, Aug 2026): mentioning the
+  // repair safety net up front, not just after a streak actually breaks,
+  // takes the edge off a nudge that could otherwise read as pressure —
+  // missing today isn't a cliff. Only shown for a streak long enough that
+  // "safety net" reads as reassurance rather than a new user's first
+  // notification being about failure before they've even had a day.
+  ...(streak >= 3 ? [`${streak} days going — and even if today slips, you'd still get a free repair window. No pressure either way.`] : []),
 ];
 const STREAK_COPY_FRESH = [
   "A 60-second check-in keeps today on the board — no pressure, just here when you're ready.",
