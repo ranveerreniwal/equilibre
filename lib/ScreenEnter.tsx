@@ -15,10 +15,21 @@
 // useNativeDriver, no new dependency. NOT used inside a react-native
 // <Modal> — see lib/usePrompt.tsx's header for why that combination is
 // specifically unsafe in this codebase.
+//
+// `style` (theme-driven background) is applied to a plain, non-animated
+// outer View, NOT merged into the Animated.View below. Beta-testing finding
+// (Aug 2026): on web, an Animated.View using useNativeDriver:true patches
+// its animated keys (opacity/transform) imperatively and can leave a
+// merged static key like backgroundColor frozen at whatever value was
+// present when the animation attached — surfaced as tab screens staying
+// stuck in the wrong theme background on a direct deep link to a
+// non-initial tab, even though ThemeContext itself had already resolved
+// correctly. A plain View has no native-driver attachment, so it always
+// re-renders backgroundColor normally.
 // ============================================================================
 
 import React, { useEffect, useRef } from 'react';
-import { Animated, ViewStyle } from 'react-native';
+import { Animated, View, ViewStyle } from 'react-native';
 
 export function ScreenEnter({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
   const opacity = useRef(new Animated.Value(0)).current;
@@ -36,8 +47,10 @@ export function ScreenEnter({ children, style }: { children: React.ReactNode; st
   }, []);
 
   return (
-    <Animated.View style={[{ flex: 1, opacity, transform: [{ translateY }] }, style]}>
-      {children}
-    </Animated.View>
+    <View style={[{ flex: 1 }, style]}>
+      <Animated.View style={{ flex: 1, opacity, transform: [{ translateY }] }}>
+        {children}
+      </Animated.View>
+    </View>
   );
 }
