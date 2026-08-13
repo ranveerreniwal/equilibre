@@ -9,10 +9,10 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { FlatList, View, StyleSheet, Linking, Pressable, ActivityIndicator } from 'react-native';
+import { FlatList, View, StyleSheet, Linking, Pressable, ActivityIndicator, Animated } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton, Mini, usePressScale } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { useConfirm } from '../lib/useConfirm';
@@ -20,7 +20,7 @@ import { saveJournal, listJournal, XP } from '../lib/actions';
 import { enqueueJournal } from '../lib/offlineQueue';
 import { isOffline } from '../lib/offlineStatus';
 import { apiGet } from '../lib/api';
-import { detectCrisis, helplinesForRegion, GLOBAL_HELPLINE_DIRECTORY } from '../lib/crisis';
+import { detectCrisis, helplinesForRegion, GLOBAL_HELPLINE_DIRECTORY, Helpline } from '../lib/crisis';
 import { REGION_KEY, DEFAULT_REGION } from '../lib/trackers';
 import { useLocalState } from '../lib/localStore';
 import { ensureAiConsent } from '../lib/aiConsent';
@@ -45,6 +45,8 @@ export default function Journal() {
   const [showCrisis, setShowCrisis] = useState(false);
   const [burnEntry, setBurnEntry] = useState(false);
   const [busy, setBusy] = useState(false);
+  const directoryScale = usePressScale();
+  const burnEntryScale = usePressScale();
   const [loadingEntries, setLoadingEntries] = useState(true);
   const [entriesError, setEntriesError] = useState(false);
   const [{ region }] = useLocalState(REGION_KEY, DEFAULT_REGION);
@@ -142,8 +144,9 @@ export default function Journal() {
             If things feel heavy, reaching out can help. These are free and confidential.
           </Text>
           {helplines.map((h) => (
-            <Pressable
+            <HelplineRow
               key={h.name}
+              helpline={h}
               onPress={() => {
                 const digits = h.contact.replace(/\D/g, '');
                 if (!digits) return;
@@ -154,15 +157,16 @@ export default function Journal() {
                 Linking.openURL(`tel:${digits}`).catch(() =>
                   show(`Could not open the dialer — call ${h.contact} directly.`, 'error'));
               }}
-              style={{ paddingVertical: 8 }}
-            >
-              <Text style={{ color: palette.text, fontWeight: '600' }}>{h.name}</Text>
-              <Text style={{ color: palette.accent }}>{h.contact}</Text>
-              <Text variant="muted" style={{ fontSize: 11 }}>{h.note}</Text>
-            </Pressable>
+            />
           ))}
-          <Pressable onPress={() => Linking.openURL(GLOBAL_HELPLINE_DIRECTORY.url).catch(() => show('Could not open that link', 'error'))} style={{ paddingVertical: 8 }}>
-            <Text style={{ color: palette.accent, textDecorationLine: 'underline', fontSize: 12.5 }}>{GLOBAL_HELPLINE_DIRECTORY.label}</Text>
+          <Pressable
+            onPress={() => Linking.openURL(GLOBAL_HELPLINE_DIRECTORY.url).catch(() => show('Could not open that link', 'error'))}
+            onPressIn={directoryScale.onPressIn}
+            onPressOut={directoryScale.onPressOut}
+          >
+            <Animated.View style={{ paddingVertical: 8, transform: [{ scale: directoryScale.scale }] }}>
+              <Text style={{ color: palette.accent, textDecorationLine: 'underline', fontSize: 12.5 }}>{GLOBAL_HELPLINE_DIRECTORY.label}</Text>
+            </Animated.View>
           </Pressable>
           <Button title="Dismiss" variant="ghost" onPress={() => setShowCrisis(false)} style={{ marginTop: 8 }} />
         </Card>
@@ -182,10 +186,12 @@ export default function Journal() {
         />
         <Pressable
           onPress={() => setBurnEntry((v) => !v)}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}
+          onPressIn={burnEntryScale.onPressIn}
+          onPressOut={burnEntryScale.onPressOut}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: burnEntry }}
         >
+          <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, transform: [{ scale: burnEntryScale.scale }] }}>
           <Icon name="flame" size={16} color={burnEntry ? palette.accent : palette.textMuted} />
           <Text style={{ color: burnEntry ? palette.text : palette.textMuted, fontSize: 13, flex: 1 }}>
             Auto-delete this entry after 24 hours
@@ -198,6 +204,7 @@ export default function Journal() {
           }}>
             {burnEntry && <Icon name="check" size={13} color={palette.accentInk} />}
           </View>
+          </Animated.View>
         </Pressable>
         <Button title="Save entry" onPress={submit} loading={busy} style={{ marginTop: 12 }} />
       </Card>
@@ -248,6 +255,23 @@ export default function Journal() {
         )}
       />
     </ScreenEnter>
+  );
+}
+
+// HelplineRow — extracted out of the helplines.map() above so each row gets
+// its own usePressScale() instance (a single shared scale value would
+// animate every helpline row together on any one tap).
+function HelplineRow({ helpline, onPress }: { helpline: Helpline; onPress: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}>
+      <Animated.View style={{ paddingVertical: 8, transform: [{ scale }] }}>
+        <Text style={{ color: palette.text, fontWeight: '600' }}>{helpline.name}</Text>
+        <Text style={{ color: palette.accent }}>{helpline.contact}</Text>
+        <Text variant="muted" style={{ fontSize: 11 }}>{helpline.note}</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 

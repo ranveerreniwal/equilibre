@@ -13,18 +13,18 @@
 // ============================================================================
 
 import React, { useEffect, useState } from 'react';
-import { View, ScrollView, StyleSheet, Pressable, TextInput } from 'react-native';
+import { View, ScrollView, StyleSheet, Pressable, TextInput, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, BackButton } from '../lib/ui';
-import { Icon } from '../lib/icons';
+import { Text, Button, BackButton, usePressScale } from '../lib/ui';
+import { Icon, IconName } from '../lib/icons';
 import { Logo } from '../lib/Logo';
 import { colors, typography } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { useFeedback } from '../lib/useFeedback';
 import { useMarkOnboardingDone } from './_layout';
 import { getJSON, setJSON, removeJSON, sanitizeName } from '../lib/localStore';
-import { AREAS, DEFAULT_SELECTED } from '../lib/focusAreas';
+import { AREAS, DEFAULT_SELECTED, AreaOption } from '../lib/focusAreas';
 import { TOUR_FEATURES } from '../lib/featureTour';
 import { logMood, generateChallenges } from '../lib/actions';
 import { MOODS, MOOD_SCORES } from './tabs/mind';
@@ -296,36 +296,9 @@ export default function Onboarding() {
             Which areas do you want support with? Choose any — you can change this later.
           </Text>
           <View style={{ gap: 12 }}>
-            {AREAS.map((a) => {
-              const sel = selected.includes(a.key);
-              return (
-                <Pressable
-                  key={a.key}
-                  onPress={() => toggleArea(a.key)}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={a.label}
-                  accessibilityState={{ checked: sel }}
-                  style={{
-                    flexDirection: 'row', alignItems: 'center', gap: 14,
-                    backgroundColor: sel ? palette.surfaceAlt : palette.surface,
-                    borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
-                    borderRadius: 16, padding: 16,
-                  }}
-                >
-                  <View style={{
-                    width: 26, height: 26, borderRadius: 8, borderWidth: 2,
-                    borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: sel ? palette.accent : 'transparent',
-                  }}>
-                    {sel && <Icon name="check-sm" size={14} color="#fff" strokeWidth={2.2} />}
-                  </View>
-                  <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon name={a.icon} size={19} color="#fff" />
-                  </View>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text }}>{a.label}</Text>
-                </Pressable>
-              );
-            })}
+            {AREAS.map((a) => (
+              <AreaRow key={a.key} area={a} selected={selected.includes(a.key)} onToggle={() => toggleArea(a.key)} />
+            ))}
           </View>
         </View>
       )}
@@ -337,33 +310,9 @@ export default function Onboarding() {
             There's no wrong answer — this just helps us meet you where you are.
           </Text>
           <View style={{ gap: 12 }}>
-            {MOTIVATION_OPTIONS.map((o) => {
-              const sel = motivation === o.key;
-              return (
-                <Pressable
-                  key={o.key}
-                  onPress={() => setMotivation(o.key)}
-                  accessibilityRole="radio"
-                  accessibilityLabel={o.label}
-                  accessibilityState={{ checked: sel }}
-                  style={{
-                    flexDirection: 'row', alignItems: 'center', gap: 14,
-                    backgroundColor: sel ? palette.surfaceAlt : palette.surface,
-                    borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
-                    borderRadius: 16, padding: 16,
-                  }}
-                >
-                  <View style={{
-                    width: 22, height: 22, borderRadius: 11, borderWidth: 2,
-                    borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: sel ? palette.accent : 'transparent',
-                  }}>
-                    {sel && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#fff' }} />}
-                  </View>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text, flex: 1 }}>{o.label}</Text>
-                </Pressable>
-              );
-            })}
+            {MOTIVATION_OPTIONS.map((o) => (
+              <RadioOptionRow key={o.key} label={o.label} selected={motivation === o.key} onPress={() => setMotivation(o.key)} />
+            ))}
           </View>
         </View>
       )}
@@ -375,33 +324,9 @@ export default function Onboarding() {
             Pick any that fit — or skip this if nothing comes to mind.
           </Text>
           <View style={{ gap: 12 }}>
-            {PAST_HELP_OPTIONS.map((o) => {
-              const sel = pastHelp.includes(o.key);
-              return (
-                <Pressable
-                  key={o.key}
-                  onPress={() => togglePastHelp(o.key)}
-                  accessibilityRole="checkbox"
-                  accessibilityLabel={o.label}
-                  accessibilityState={{ checked: sel }}
-                  style={{
-                    flexDirection: 'row', alignItems: 'center', gap: 14,
-                    backgroundColor: sel ? palette.surfaceAlt : palette.surface,
-                    borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
-                    borderRadius: 16, padding: 16,
-                  }}
-                >
-                  <View style={{
-                    width: 26, height: 26, borderRadius: 8, borderWidth: 2,
-                    borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
-                    backgroundColor: sel ? palette.accent : 'transparent',
-                  }}>
-                    {sel && <Icon name="check-sm" size={14} color="#fff" strokeWidth={2.2} />}
-                  </View>
-                  <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text, flex: 1 }}>{o.label}</Text>
-                </Pressable>
-              );
-            })}
+            {PAST_HELP_OPTIONS.map((o) => (
+              <CheckboxOptionRow key={o.key} label={o.label} selected={pastHelp.includes(o.key)} onToggle={() => togglePastHelp(o.key)} />
+            ))}
           </View>
         </View>
       )}
@@ -418,28 +343,9 @@ export default function Onboarding() {
                 While you're here — how are you feeling right now?
               </Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
-                {MOODS.map((m, i) => {
-                  const sel = selectedMood === i;
-                  return (
-                    <Pressable
-                      key={m.label}
-                      onPress={() => pickMood(i)}
-                      hitSlop={6}
-                      accessibilityRole="radio"
-                      accessibilityLabel={m.label}
-                      accessibilityState={{ checked: sel }}
-                    >
-                      <View style={{
-                        width: 44, height: 44, borderRadius: 22,
-                        backgroundColor: sel ? palette.accent : palette.surface,
-                        borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
-                        alignItems: 'center', justifyContent: 'center',
-                      }}>
-                        <Icon name={m.icon} size={22} color={sel ? palette.accentInk : palette.text} />
-                      </View>
-                    </Pressable>
-                  );
-                })}
+                {MOODS.map((m, i) => (
+                  <MoodOption key={m.label} mood={m} selected={selectedMood === i} onPress={() => pickMood(i)} />
+                ))}
               </View>
               {selectedMood >= 0 && (
                 <Text style={{ fontSize: 12.5, color: palette.textMuted, marginTop: 10 }}>
@@ -490,6 +396,141 @@ export default function Onboarding() {
       )}
       </View>
     </ScreenEnter>
+  );
+}
+
+// AreaRow / RadioOptionRow / CheckboxOptionRow / MoodOption — each extracted
+// out of its respective .map() call above so every row/option gets its own
+// usePressScale() instance (a single shared scale value would animate every
+// row in a list together on any one tap).
+function AreaRow({ area, selected, onToggle }: { area: AreaOption; selected: boolean; onToggle: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onToggle}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="checkbox"
+      accessibilityLabel={area.label}
+      accessibilityState={{ checked: selected }}
+    >
+      <Animated.View
+        style={{
+          flexDirection: 'row', alignItems: 'center', gap: 14,
+          backgroundColor: selected ? palette.surfaceAlt : palette.surface,
+          borderWidth: 1.5, borderColor: selected ? palette.accent : palette.border,
+          borderRadius: 16, padding: 16,
+          transform: [{ scale }],
+        }}
+      >
+        <View style={{
+          width: 26, height: 26, borderRadius: 8, borderWidth: 2,
+          borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: selected ? palette.accent : 'transparent',
+        }}>
+          {selected && <Icon name="check-sm" size={14} color="#fff" strokeWidth={2.2} />}
+        </View>
+        <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: area.color, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={area.icon} size={19} color="#fff" />
+        </View>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text }}>{area.label}</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function RadioOptionRow({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: selected }}
+    >
+      <Animated.View
+        style={{
+          flexDirection: 'row', alignItems: 'center', gap: 14,
+          backgroundColor: selected ? palette.surfaceAlt : palette.surface,
+          borderWidth: 1.5, borderColor: selected ? palette.accent : palette.border,
+          borderRadius: 16, padding: 16,
+          transform: [{ scale }],
+        }}
+      >
+        <View style={{
+          width: 22, height: 22, borderRadius: 11, borderWidth: 2,
+          borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: selected ? palette.accent : 'transparent',
+        }}>
+          {selected && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#fff' }} />}
+        </View>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text, flex: 1 }}>{label}</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function CheckboxOptionRow({ label, selected, onToggle }: { label: string; selected: boolean; onToggle: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onToggle}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="checkbox"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: selected }}
+    >
+      <Animated.View
+        style={{
+          flexDirection: 'row', alignItems: 'center', gap: 14,
+          backgroundColor: selected ? palette.surfaceAlt : palette.surface,
+          borderWidth: 1.5, borderColor: selected ? palette.accent : palette.border,
+          borderRadius: 16, padding: 16,
+          transform: [{ scale }],
+        }}
+      >
+        <View style={{
+          width: 26, height: 26, borderRadius: 8, borderWidth: 2,
+          borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: selected ? palette.accent : 'transparent',
+        }}>
+          {selected && <Icon name="check-sm" size={14} color="#fff" strokeWidth={2.2} />}
+        </View>
+        <Text style={{ fontSize: 15, fontWeight: '700', color: palette.text, flex: 1 }}>{label}</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function MoodOption({ mood, selected, onPress }: { mood: { icon: IconName; label: string }; selected: boolean; onPress: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      hitSlop={6}
+      accessibilityRole="radio"
+      accessibilityLabel={mood.label}
+      accessibilityState={{ checked: selected }}
+    >
+      <Animated.View style={{
+        width: 44, height: 44, borderRadius: 22,
+        backgroundColor: selected ? palette.accent : palette.surface,
+        borderWidth: 1.5, borderColor: selected ? palette.accent : palette.border,
+        alignItems: 'center', justifyContent: 'center',
+        transform: [{ scale }],
+      }}>
+        <Icon name={mood.icon} size={22} color={selected ? palette.accentInk : palette.text} />
+      </Animated.View>
+    </Pressable>
   );
 }
 

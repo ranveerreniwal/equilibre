@@ -12,10 +12,10 @@
 // ============================================================================
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { FlatList, ScrollView, View, StyleSheet, Pressable } from 'react-native';
+import { FlatList, ScrollView, View, StyleSheet, Pressable, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, Button, Input, BackButton, Mini } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton, Mini, usePressScale } from '../lib/ui';
 import { typography } from '../lib/theme';
 import { searchQuotes, quoteOfTheDay, QUOTE_CATEGORIES } from '../lib/quotes';
 import { useLocalState } from '../lib/localStore';
@@ -67,6 +67,8 @@ export default function Quotes() {
     setMyAffirmations((prev) => prev.filter((a) => a.id !== id));
   }
 
+  const allPillScale = usePressScale();
+
   const listHeader = (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 6 }}>
@@ -107,9 +109,7 @@ export default function Quotes() {
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
                 <Mini style={{ color: palette.accent, fontWeight: '700' }}>— {a.author}</Mini>
-                <Pressable onPress={() => deleteMyAffirmation(a.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete affirmation">
-                  <Text style={{ color: palette.textMuted, fontSize: 18 }}>×</Text>
-                </Pressable>
+                <DeleteAffirmationButton onPress={() => deleteMyAffirmation(a.id)} />
               </View>
               <Button title="Set as today's affirmation" variant="ghost" size="sm" onPress={() => setAsAffirmation(a.text, a.author)} style={{ marginTop: 10 }} />
             </Card>
@@ -125,18 +125,21 @@ export default function Quotes() {
         <View style={{ flexDirection: 'row', gap: 6 }}>
           <Pressable
             onPress={() => setCategory(null)}
-            style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: !category ? palette.accent : palette.surfaceAlt }}
+            onPressIn={allPillScale.onPressIn}
+            onPressOut={allPillScale.onPressOut}
           >
-            <Text style={{ fontSize: 12, fontWeight: '700', color: !category ? palette.accentInk : palette.text }}>All</Text>
+            <Animated.View
+              style={{
+                paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
+                backgroundColor: !category ? palette.accent : palette.surfaceAlt,
+                transform: [{ scale: allPillScale.scale }],
+              }}
+            >
+              <Text style={{ fontSize: 12, fontWeight: '700', color: !category ? palette.accentInk : palette.text }}>All</Text>
+            </Animated.View>
           </Pressable>
           {QUOTE_CATEGORIES.map((c) => (
-            <Pressable
-              key={c}
-              onPress={() => setCategory(category === c ? null : c)}
-              style={{ paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999, backgroundColor: category === c ? palette.accent : palette.surfaceAlt }}
-            >
-              <Text style={{ fontSize: 12, fontWeight: '700', color: category === c ? palette.accentInk : palette.text }}>{c}</Text>
-            </Pressable>
+            <CategoryPill key={c} label={c} active={category === c} onPress={() => setCategory(category === c ? null : c)} />
           ))}
         </View>
       </ScrollView>
@@ -175,6 +178,40 @@ export default function Quotes() {
         )}
       />
     </ScreenEnter>
+  );
+}
+
+// DeleteAffirmationButton / CategoryPill — extracted out of their respective
+// .map() calls above so each gets its own usePressScale() instance (a
+// single shared scale value would animate every row/pill together on any
+// one tap).
+function DeleteAffirmationButton({ onPress }: { onPress: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} hitSlop={8} accessibilityRole="button" accessibilityLabel="Delete affirmation">
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Text style={{ color: palette.textMuted, fontSize: 18 }}>×</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function CategoryPill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}>
+      <Animated.View
+        style={{
+          paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
+          backgroundColor: active ? palette.accent : palette.surfaceAlt,
+          transform: [{ scale }],
+        }}
+      >
+        <Text style={{ fontSize: 12, fontWeight: '700', color: active ? palette.accentInk : palette.text }}>{label}</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 

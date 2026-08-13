@@ -22,14 +22,14 @@
 // ============================================================================
 
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import MapView, { Marker, Region, MapPressEvent, MarkerDragStartEndEvent } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { searchPlaces, PlaceResult } from '../modules/expo-places-search';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Input, Button, BackButton } from '../lib/ui';
+import { Text, Input, Button, BackButton, usePressScale } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
@@ -60,6 +60,7 @@ export default function TobaccoLocationPicker() {
   const router = useRouter();
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
+  const searchBtnScale = usePressScale();
   const [tobacco, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
   const atLimit = normalizeLocations(tobacco.locations).length >= TOBACCO_LOCATION_LIMIT;
   const [initialRegion, setInitialRegion] = useState<Region>(FALLBACK_REGION);
@@ -188,32 +189,35 @@ export default function TobaccoLocationPicker() {
         />
         <Pressable
           onPress={runSearch}
+          onPressIn={searchBtnScale.onPressIn}
+          onPressOut={searchBtnScale.onPressOut}
           disabled={searching}
           hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel="Search"
-          style={[styles.searchBtn, { backgroundColor: palette.surface, borderColor: palette.border, opacity: searching ? 0.5 : 1 }]}
+          style={styles.searchBtnHit}
         >
-          <Icon name="search" size={18} color={palette.accent} />
+          <Animated.View
+            style={[
+              styles.searchBtn,
+              { backgroundColor: palette.surface, borderColor: palette.border, opacity: searching ? 0.5 : 1 },
+              { transform: [{ scale: searchBtnScale.scale }] },
+            ]}
+          >
+            <Icon name="search" size={18} color={palette.accent} />
+          </Animated.View>
         </Pressable>
       </View>
 
       {results.length > 0 && (
         <View style={[styles.resultsWrap, { top: insets.top + 58, backgroundColor: palette.surface, borderColor: palette.border }]}>
           {results.map((place, i) => (
-            <Pressable
+            <SearchResultRow
               key={`${place.name}-${place.latitude}-${place.longitude}`}
+              place={place}
+              showTopBorder={i > 0}
               onPress={() => selectResult(place)}
-              style={[styles.resultRow, i > 0 && { borderTopWidth: 1, borderTopColor: palette.border }]}
-            >
-              <Icon name="pin" size={16} color={palette.accent} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: palette.text, fontWeight: '600' }} numberOfLines={1}>{place.name}</Text>
-                {!!place.subtitle && (
-                  <Text variant="muted" style={{ fontSize: 12 }} numberOfLines={1}>{place.subtitle}</Text>
-                )}
-              </View>
-            </Pressable>
+            />
           ))}
         </View>
       )}
@@ -237,11 +241,51 @@ export default function TobaccoLocationPicker() {
   );
 }
 
+// SearchResultRow — extracted out of the results.map() above so each row
+// gets its own usePressScale() instance (a single shared scale value would
+// animate every search result together on any one tap).
+function SearchResultRow({
+  place,
+  showTopBorder,
+  onPress,
+}: {
+  place: PlaceResult;
+  showTopBorder: boolean;
+  onPress: () => void;
+}) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}>
+      <Animated.View
+        style={[
+          styles.resultRow,
+          showTopBorder && { borderTopWidth: 1, borderTopColor: palette.border },
+          { transform: [{ scale }] },
+        ]}
+      >
+        <Icon name="pin" size={16} color={palette.accent} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: palette.text, fontWeight: '600' }} numberOfLines={1}>{place.name}</Text>
+          {!!place.subtitle && (
+            <Text variant="muted" style={{ fontSize: 12 }} numberOfLines={1}>{place.subtitle}</Text>
+          )}
+        </View>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   topWrap: {
     position: 'absolute', left: 20, right: 20,
     flexDirection: 'row', alignItems: 'center', gap: 10,
   },
+  // searchBtnHit keeps the fixed 38x38 hit-target sizing on the Pressable
+  // itself (matches Button's own fullWidth-on-web reasoning: sizing stays on
+  // the real layout box); searchBtn holds the visual styling that now lives
+  // on the inner Animated.View for the press-scale transform.
+  searchBtnHit: { width: 38, height: 38 },
   searchBtn: {
     width: 38, height: 38, borderRadius: 19, borderWidth: 1,
     alignItems: 'center', justifyContent: 'center',

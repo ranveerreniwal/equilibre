@@ -8,10 +8,10 @@
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View, Pressable, Modal, StyleSheet, ActivityIndicator, RefreshControl } from 'react-native';
+import { ScrollView, View, Pressable, Modal, StyleSheet, ActivityIndicator, RefreshControl, Animated } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, Card, BackButton, Mini } from '../lib/ui';
+import { Text, Button, Card, BackButton, Mini, usePressScale } from '../lib/ui';
 import { BADGES, FOCUS_LABELS, Focus, BadgeDef, BadgeStats, SeasonalBadgeDef, currentSeasonalBadge, isEarned } from '../lib/badges';
 import { loadFullBadgeStats } from '../lib/badgeStats';
 import { getPersonalRecords, PersonalRecords } from '../lib/actions';
@@ -29,6 +29,7 @@ export default function Badges() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const seasonal = useMemo(() => currentSeasonalBadge(), []);
+  const seasonalScale = usePressScale();
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setLoading(true);
@@ -167,58 +168,23 @@ export default function Badges() {
       {/* Focus filter chips */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 16 }}>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {focuses.map((f) => {
-            const active = filter === f;
-            return (
-              <Pressable
-                key={f || 'general'}
-                onPress={() => setFilter(f)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                style={{
-                  paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5,
-                  borderColor: active ? palette.accent : palette.border,
-                  backgroundColor: active ? palette.accent : 'transparent',
-                }}
-              >
-                <Text style={{ color: active ? palette.accentInk : palette.text, fontWeight: '600', fontSize: 13 }}>
-                  {FOCUS_LABELS[f]}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {focuses.map((f) => (
+            <FocusFilterPill key={f || 'general'} label={FOCUS_LABELS[f]} active={filter === f} onPress={() => setFilter(f)} />
+          ))}
         </View>
       </ScrollView>
 
       {/* Badge grid */}
       <View style={styles.grid}>
-        {visible.map((b) => {
-          const earned = stats ? isEarned(b, stats) : false;
-          return (
-            <Pressable
-              key={b.key}
-              onPress={() => setDetail(b)}
-              accessibilityRole="button"
-              accessibilityLabel={`${b.name}${earned ? ', earned' : ', not earned yet'}`}
-              style={[
-                styles.badge,
-                {
-                  backgroundColor: earned ? (prestige ? colors.gold : palette.accent) : palette.surface,
-                  borderColor: earned ? (prestige ? colors.gold : palette.accent) : palette.border,
-                  opacity: earned ? 1 : 0.55,
-                },
-              ]}
-            >
-              <Text style={{ fontSize: 30 }}>{b.glyph}</Text>
-              <Text style={{
-                fontSize: 11, fontWeight: '700', textAlign: 'center', marginTop: 6,
-                color: earned ? palette.accentInk : palette.text,
-              }}>
-                {b.name}
-              </Text>
-            </Pressable>
-          );
-        })}
+        {visible.map((b) => (
+          <BadgeGridItem
+            key={b.key}
+            badge={b}
+            earned={stats ? isEarned(b, stats) : false}
+            prestige={prestige}
+            onPress={() => setDetail(b)}
+          />
+        ))}
       </View>
 
       {prestige && stats && (filter === 'all') && (
@@ -226,26 +192,32 @@ export default function Badges() {
           <Text variant="muted" style={{ marginTop: 18, marginBottom: 8 }}>This month's seasonal badge</Text>
           <Pressable
             onPress={() => setDetail(seasonal)}
-            style={[
-              styles.seasonalBadge,
-              {
-                backgroundColor: seasonal.earned(stats) ? colors.gold : palette.surface,
-                borderColor: colors.gold,
-              },
-            ]}
+            onPressIn={seasonalScale.onPressIn}
+            onPressOut={seasonalScale.onPressOut}
           >
-            <Text style={{ fontSize: 26 }}>{seasonal.glyph}</Text>
-            <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={{ fontWeight: '700', color: seasonal.earned(stats) ? palette.accentInk : palette.text }}>
-                {seasonal.name}
-              </Text>
-              <Text style={{
-                fontSize: 12, marginTop: 2,
-                color: seasonal.earned(stats) ? 'rgba(0,0,0,0.6)' : palette.textMuted,
-              }}>
-                {Math.min(seasonal.progress(stats), seasonal.target)} / {seasonal.target} — resets next month
-              </Text>
-            </View>
+            <Animated.View
+              style={[
+                styles.seasonalBadge,
+                {
+                  backgroundColor: seasonal.earned(stats) ? colors.gold : palette.surface,
+                  borderColor: colors.gold,
+                },
+                { transform: [{ scale: seasonalScale.scale }] },
+              ]}
+            >
+              <Text style={{ fontSize: 26 }}>{seasonal.glyph}</Text>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Text style={{ fontWeight: '700', color: seasonal.earned(stats) ? palette.accentInk : palette.text }}>
+                  {seasonal.name}
+                </Text>
+                <Text style={{
+                  fontSize: 12, marginTop: 2,
+                  color: seasonal.earned(stats) ? 'rgba(0,0,0,0.6)' : palette.textMuted,
+                }}>
+                  {Math.min(seasonal.progress(stats), seasonal.target)} / {seasonal.target} — resets next month
+                </Text>
+              </View>
+            </Animated.View>
           </Pressable>
         </>
       )}
@@ -284,6 +256,80 @@ export default function Badges() {
   );
 }
 
+// FocusFilterPill / BadgeGridItem — extracted out of their respective
+// .map() calls above so each pill/tile gets its own usePressScale()
+// instance (a single shared scale value would animate every pill/tile in
+// the list together on any one tap).
+function FocusFilterPill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} accessibilityRole="button" accessibilityState={{ selected: active }}>
+      <Animated.View
+        style={{
+          paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5,
+          borderColor: active ? palette.accent : palette.border,
+          backgroundColor: active ? palette.accent : 'transparent',
+          transform: [{ scale }],
+        }}
+      >
+        <Text style={{ color: active ? palette.accentInk : palette.text, fontWeight: '600', fontSize: 13 }}>
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+// styles.badge's width:'30%'/flexGrow:1 govern this tile's place in the
+// flexWrap grid — kept on the Pressable itself (the real layout box), same
+// reasoning as Button's fullWidth/web box-sizing comment in lib/ui.tsx.
+// Only the visual styling (colors, opacity) and the transform move to the
+// inner Animated.View.
+function BadgeGridItem({
+  badge,
+  earned,
+  prestige,
+  onPress,
+}: {
+  badge: BadgeDef;
+  earned: boolean;
+  prestige: boolean;
+  onPress: () => void;
+}) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="button"
+      accessibilityLabel={`${badge.name}${earned ? ', earned' : ', not earned yet'}`}
+      style={styles.badge}
+    >
+      <Animated.View
+        style={{
+          flex: 1, width: '100%', alignItems: 'center', justifyContent: 'center', padding: 14,
+          backgroundColor: earned ? (prestige ? colors.gold : palette.accent) : palette.surface,
+          borderColor: earned ? (prestige ? colors.gold : palette.accent) : palette.border,
+          borderWidth: 1, borderRadius: 14,
+          opacity: earned ? 1 : 0.55,
+          transform: [{ scale }],
+        }}
+      >
+        <Text style={{ fontSize: 30 }}>{badge.glyph}</Text>
+        <Text style={{
+          fontSize: 11, fontWeight: '700', textAlign: 'center', marginTop: 6,
+          color: earned ? palette.accentInk : palette.text,
+        }}>
+          {badge.name}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   // Extra clearance vs. this app's usual 110 — the floating support button
   // sits fixed over the bottom-right of the screen, and the badge grid's
@@ -294,9 +340,9 @@ const styles = StyleSheet.create({
   prestigeBanner: { alignItems: 'center', borderRadius: 18, borderWidth: 1.5, padding: 16, marginBottom: 16 },
   seasonalBadge: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: 1.5, padding: 14 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  badge: {
-    width: '30%', flexGrow: 1, alignItems: 'center',
-    padding: 14, borderRadius: 14, borderWidth: 1, minHeight: 100, justifyContent: 'center',
-  },
+  // Sizing only — governs this tile's place in the flexWrap grid. Visual
+  // styling (border, radius, padding, colors) now lives on BadgeGridItem's
+  // inner Animated.View alongside the press-scale transform.
+  badge: { width: '30%', flexGrow: 1, minHeight: 100 },
   modalBg: { flex: 1, backgroundColor: 'rgba(26,14,20,.5)', alignItems: 'center', justifyContent: 'center', padding: 24 },
 });
