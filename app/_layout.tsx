@@ -26,7 +26,7 @@ import { Stack, Redirect, useSegments } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { ThemeProvider, useTheme } from '../lib/ThemeProvider';
 import { supabase } from '../lib/supabase';
-import { scheduleInactivityNudge } from '../lib/notifications';
+import { scheduleInactivityNudge, registerPushToken } from '../lib/notifications';
 import { identifyUser, resetAnalyticsIdentity } from '../lib/analytics';
 import { CrisisAccess } from '../lib/CrisisAccess';
 import { LevelUpOverlay } from '../lib/LevelUpOverlay';
@@ -101,6 +101,10 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       .then(({ data }) => {
         setSession(data.session);
         setChecking(false);
+        // Cold-start coverage for an already-signed-in, already-granted
+        // user — see the onAuthStateChange listener below for why this
+        // isn't relied on alone.
+        if (data.session?.user?.id) registerPushToken().catch(() => {});
       })
       .catch(() => {
         setSession(null);
@@ -112,6 +116,14 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       // header for what this app does and doesn't ever send.
       if (s?.user?.id) identifyUser(s.user.id);
       else if (e === 'SIGNED_OUT') resetAnalyticsIdentity();
+      // Opportunistic, best-effort re-registration for an already-granted
+      // user on every real auth-state transition (sign-in, token refresh,
+      // etc.) — register_push_token upserts on (user_id, token), so
+      // calling it more than once for the same token is harmless. Cold
+      // start is covered separately below (getSession().then()), since
+      // this listener's own initial fire isn't guaranteed across every
+      // supabase-js version.
+      if (s?.user?.id) registerPushToken().catch(() => {});
     });
     return () => sub.subscription.unsubscribe();
   }, []);

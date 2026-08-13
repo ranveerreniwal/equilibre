@@ -27,6 +27,7 @@ import { Platform } from 'react-native';
 import { supabase } from './supabase';
 import { apiPost } from './api';
 import { clearOfflineQueue } from './offlineQueue';
+import { unregisterPushToken } from './notifications';
 
 export type AuthResult =
   // needsEmailConfirmation: the account was created, but Supabase's
@@ -306,6 +307,12 @@ export async function logout(): Promise<void> {
   // lib/offlineQueue.ts's clearOfflineQueue() header for why a pending item
   // must never survive to replay under a different signed-in account.
   await clearOfflineQueue();
+  // Same reasoning, different resource: a push token left registered under
+  // this account would keep receiving this account's server-driven pushes
+  // (friend check-ins, trade offer updates) on a device someone else signs
+  // into next. Best-effort and BEFORE signOut() — it needs the still-active
+  // session to identify which token row is "mine" to remove.
+  await unregisterPushToken().catch(() => {});
   await supabase.auth.signOut();
 }
 

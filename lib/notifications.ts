@@ -1,15 +1,19 @@
 // ============================================================================
-// lib/notifications.ts — local, on-device nudge notifications (streak-at-risk,
-// gone-quiet). No push infra: everything is scheduled and cancelled on the
-// device itself via expo-notifications, matching this app's local-first
-// fallback pattern (lib/trackers.ts) rather than adding a push-token table
-// and a server-side scheduler for what's inherently a personal, local
-// reminder ("you haven't checked in today").
+// lib/notifications.ts — on-device nudge notifications (streak-at-risk,
+// gone-quiet) PLUS remote push registration (Aug 2026). The streak nudge
+// below stays local/scheduled-on-device by design -- it's a personal,
+// self-directed reminder with no "someone else did something" event behind
+// it, nothing a server needs to drive. Remote push (registerPushToken) is
+// for the opposite case: server-driven engagement -- a friend's check-in,
+// a trade offer getting accepted (supabase/migrations/0082) -- something
+// this device has no way to know about on its own.
 // ============================================================================
 
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 import { getJSON, setJSON } from './localStore';
+import { supabase } from './supabase';
 
 export const NOTIFS_PREF_KEY = 'eq_notifs_v1';
 export interface NotifsPrefState {
@@ -64,9 +68,47 @@ export async function getNotifPermissionStatus(): Promise<Notifications.Permissi
 // every time the user flips the setting on.
 export async function requestNotifPermission(): Promise<boolean> {
   const { status: existing } = await Notifications.getPermissionsAsync();
-  if (existing === 'granted') return true;
-  const { status } = await Notifications.requestPermissionsAsync();
-  return status === 'granted';
+  const already = existing === 'granted';
+  const granted = already || (await Notifications.requestPermissionsAsync()).status === 'granted';
+  // Same OS permission covers local and remote notifications, so a push
+  // token is registered right alongside the existing local-nudge opt-in —
+  // no separate consent step. Best-effort: a failed registration here
+  // (offline, web's no-op, an expired/unavailable EAS project config)
+  // just means server-driven pushes silently don't reach this device,
+  // exactly like every other best-effort path in this file already.
+  if (granted && !already) registerPushToken().catch(() => {});
+  return granted;
+}
+
+// expo-notifications' push-token APIs are native-only (no real web
+// implementation, same limitation already noted for scheduleNotificationAsync
+// below) -- skip entirely on web rather than let it throw. Re-registering an
+// already-known token is harmless (register_push_token upserts on
+// (user_id, token)), so this is also safe to call opportunistically, e.g.
+// once on app launch for an already-signed-in, already-granted user, not
+// just at the moment permission is first granted.
+export async function registerPushToken(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId) return;
+  const { data: sessionData } = await supabase.auth.getSession();
+  if (!sessionData.session) return;
+  const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+  await supabase.rpc('register_push_token', { p_token: data, p_platform: Platform.OS });
+}
+
+// Called on sign-out so a shared/reset device stops receiving pushes meant
+// for the account that just signed out of it.
+export async function unregisterPushToken(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId) return;
+  try {
+    const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
+    await supabase.rpc('unregister_push_token', { p_token: data });
+  } catch {
+    // No token to unregister (never granted, or already revoked) — fine.
+  }
 }
 
 // ---------------------------------------------------------------------------
