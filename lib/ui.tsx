@@ -47,6 +47,23 @@ export function Text(
 }
 
 // ----------------------------------------------------------------------------
+// usePressScale — the scale-down/spring-back feel Button (below) uses,
+// factored out so custom-styled Pressables elsewhere in the app (list rows,
+// cards, anything that can't adopt Button's fixed visual style) can opt into
+// the identical motion instead of every screen re-deriving its own Animated
+// wiring. Usage:
+//   const { scale, onPressIn, onPressOut } = usePressScale();
+//   <Pressable onPressIn={onPressIn} onPressOut={onPressOut} ...>
+//     <Animated.View style={[yourStyle, { transform: [{ scale }] }]}>...
+// ----------------------------------------------------------------------------
+export function usePressScale() {
+  const scale = useRef(new Animated.Value(1)).current;
+  const onPressIn = () => Animated.timing(scale, { toValue: 0.96, duration: 80, useNativeDriver: true }).start();
+  const onPressOut = () => Animated.spring(scale, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }).start();
+  return { scale, onPressIn, onPressOut };
+}
+
+// ----------------------------------------------------------------------------
 // Button — primary (accent fill) or ghost (outlined). Shows a spinner when
 // loading and disables itself so double-taps can't fire twice.
 // ----------------------------------------------------------------------------
@@ -85,10 +102,11 @@ export function Button(props: {
   // the only motion Button ever had. A real scale-down/spring-back is
   // Button's one shared home in lib/ui.tsx, so this reaches every button in
   // the app at once — same house style as LevelUpOverlay/useFeedback (plain
-  // Animated, useNativeDriver, no new dependency).
-  const scale = useRef(new Animated.Value(1)).current;
-  const onPressIn = () => Animated.timing(scale, { toValue: 0.96, duration: 80, useNativeDriver: true }).start();
-  const onPressOut = () => Animated.spring(scale, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }).start();
+  // Animated, useNativeDriver, no new dependency). Extracted into
+  // usePressScale() (below) so custom-styled Pressables elsewhere in the app
+  // — list rows, cards, anything that can't use this component's fixed
+  // visual style — can opt into the identical feel without re-deriving it.
+  const { scale, onPressIn, onPressOut } = usePressScale();
 
   return (
     <Pressable
