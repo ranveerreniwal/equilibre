@@ -73,7 +73,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // dark-mode user still gets one small, real, self-correcting flash on
   // nested content — the original, explicitly-accepted tradeoff — instead
   // of a coin-flip chance of staying wrong forever.
-  const [mounted, setMounted] = useState(false);
+  //
+  // Web-only (audit finding, Aug 2026): native has no SSR/hydration step to
+  // mismatch against -- the app boots straight into one real render,
+  // already correct from the first frame. Gating it there too would force
+  // an ARTIFICIAL flash-of-light on every native cold launch for a
+  // Midnight/Dark/Sunset user (mounted starts false, one frame paints
+  // light, the effect fires, the next frame corrects it) -- a regression
+  // this fix would introduce, not fix, and nothing here holds the splash
+  // screen to mask it (no expo-splash-screen usage in this app).
+  const [mounted, setMounted] = useState(Platform.OS !== 'web');
 
   useEffect(() => {
     ThemeStorage.getItem(STORAGE_KEY).then((saved) => {
