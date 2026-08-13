@@ -118,7 +118,8 @@ export default function Journal() {
     }
     setBody('');
     setBurnEntry(false);
-    show(burnEntry ? `+${XP.journal} XP · this one burns in 24h` : `+${XP.journal} XP`, 'success');
+    const xpText = res.data.xpAwarded ? `+${XP.journal} XP` : 'Saved';
+    show(burnEntry ? `${xpText} · this one burns in 24h` : xpText, 'success');
     load();
   }
 

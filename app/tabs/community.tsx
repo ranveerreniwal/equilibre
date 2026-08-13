@@ -178,7 +178,7 @@ export default function Community() {
     setBusy(false);
     if (!res.ok) return show(res.error, 'error');
     setBody('');
-    show(`+${XP.community_post} XP`, 'success');
+    show(res.data.xpAwarded ? `+${XP.community_post} XP` : 'Posted', 'success');
     load();
   }
 

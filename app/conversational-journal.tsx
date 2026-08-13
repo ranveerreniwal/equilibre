@@ -83,7 +83,7 @@ export default function ConversationalJournal() {
     const res = await saveJournal(transcript, crisisFlag);
     setSaving(false);
     if (!res.ok) return show(res.error, 'error');
-    show(`Saved to your journal — +${XP.journal} XP`, 'success');
+    show(res.data.xpAwarded ? `Saved to your journal — +${XP.journal} XP` : 'Saved to your journal', 'success');
     router.back();
   }
 

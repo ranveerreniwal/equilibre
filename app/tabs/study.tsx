@@ -143,7 +143,7 @@ export default function Study() {
                 };
               });
               awardStudyXp('study_pomodoro').then((res) => {
-                show(res.ok ? `Work session done — +${XP.study_pomodoro} XP` : 'Work session done', 'success');
+                show(res.ok && res.data.xpAwarded ? `Work session done — +${XP.study_pomodoro} XP` : 'Work session done', 'success');
               });
               if (pomoRound >= POMO_ROUNDS) {
                 setPomoPhase('complete');
@@ -206,7 +206,7 @@ export default function Study() {
               setCustomPhase('break');
               setCustomBreakCount((c) => c + 1);
               awardStudyXp('study_pomodoro').then((res) => {
-                show(res.ok ? `Work session done — +${XP.study_pomodoro} XP, break time` : 'Work session done — break time', 'success');
+                show(res.ok && res.data.xpAwarded ? `Work session done — +${XP.study_pomodoro} XP, break time` : 'Work session done — break time', 'success');
               });
               return customBreakMins * 60;
             }
@@ -285,7 +285,7 @@ export default function Study() {
     if (remaining <= 0) {
       setStudy((prev) => ({ ...prev, lockEndsAt: null, focusSessionsCount: prev.focusSessionsCount + 1 }));
       awardStudyXp('study_deep_focus').then((res) => {
-        show(res.ok ? `Deep Focus complete — +${XP.study_deep_focus} XP` : 'Deep Focus complete', 'success');
+        show(res.ok && res.data.xpAwarded ? `Deep Focus complete — +${XP.study_deep_focus} XP` : 'Deep Focus complete', 'success');
       });
     } else {
       setLockSecondsLeft(Math.ceil(remaining / 1000));
@@ -306,7 +306,7 @@ export default function Study() {
           setLockOpen(false);
           setStudy((prev) => ({ ...prev, lockEndsAt: null, focusSessionsCount: prev.focusSessionsCount + 1 }));
           awardStudyXp('study_deep_focus').then((res) => {
-            show(res.ok ? `Deep Focus complete — +${XP.study_deep_focus} XP` : 'Deep Focus complete', 'success');
+            show(res.ok && res.data.xpAwarded ? `Deep Focus complete — +${XP.study_deep_focus} XP` : 'Deep Focus complete', 'success');
           });
         } else {
           setLockSecondsLeft(Math.ceil(remaining / 1000));
@@ -458,7 +458,7 @@ export default function Study() {
     }));
     if (firstTime) {
       awardStudyXp('study_goal').then((res) => {
-        show(res.ok ? `Marked done — +${XP.study_goal} XP` : 'Marked done', 'success');
+        show(res.ok && res.data.xpAwarded ? `Marked done — +${XP.study_goal} XP` : 'Marked done', 'success');
       });
     } else {
       show('Marked done', 'success');

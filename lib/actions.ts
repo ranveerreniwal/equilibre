@@ -51,10 +51,10 @@ async function awardXp(delta: number, reason: string): Promise<void> {
 // supabase.rpc('award_xp', ...) inlined in two screens with the result
 // discarded, unlike every other action here. Centralized so both call sites
 // actually check for failure instead of showing "+25 XP" regardless.
-export async function sealLetterXp(): Promise<ActionResult> {
+export async function sealLetterXp(): Promise<ActionResult<{ xpAwarded: boolean }>> {
   try {
-    await awardXp(XP.letter, 'letter');
-    return { ok: true, data: undefined };
+    const xpAwarded = await awardXp(XP.letter, 'letter');
+    return { ok: true, data: { xpAwarded } };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Could not award XP for this letter.' };
   }
@@ -63,10 +63,10 @@ export async function sealLetterXp(): Promise<ActionResult> {
 // Study's three real-activity moments (Pomodoro round, Deep Focus session,
 // goal completion) are local-tracker state, not server rows — so unlike
 // every other action here there's nothing else to insert, just the XP grant.
-export async function awardStudyXp(reason: 'study_pomodoro' | 'study_deep_focus' | 'study_goal'): Promise<ActionResult> {
+export async function awardStudyXp(reason: 'study_pomodoro' | 'study_deep_focus' | 'study_goal'): Promise<ActionResult<{ xpAwarded: boolean }>> {
   try {
-    await awardXp(XP[reason], reason);
-    return { ok: true, data: undefined };
+    const xpAwarded = await awardXp(XP[reason], reason);
+    return { ok: true, data: { xpAwarded } };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Could not award XP.' };
   }
@@ -115,7 +115,7 @@ export async function saveCheckin(
   mood: number,
   goal: string,
   reflection: string,
-): Promise<ActionResult> {
+): Promise<ActionResult<{ xpAwarded: boolean }>> {
   // M10: the DB's own CHECK constraint already rejects an out-of-range mood
   // (checkins.mood between 1 and 10) — this just gives a clean message
   // before ever hitting the network, instead of a raw constraint error.
@@ -129,10 +129,10 @@ export async function saveCheckin(
       user_id: id, mood, goal, reflection,
     });
     if (error) return { ok: false, error: error.message };
-    await awardXp(XP.checkin, 'checkin');
+    const xpAwarded = await awardXp(XP.checkin, 'checkin');
     await bumpStreak();
     track('checkin_completed');
-    return { ok: true, data: undefined };
+    return { ok: true, data: { xpAwarded } };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
   }
@@ -178,11 +178,11 @@ export async function logMood(score: number): Promise<ActionResult> {
 // ----------------------------------------------------------------------------
 // Breathing session complete
 // ----------------------------------------------------------------------------
-export async function completeBreathing(): Promise<ActionResult> {
+export async function completeBreathing(): Promise<ActionResult<{ xpAwarded: boolean }>> {
   try {
-    await awardXp(XP.breathing, 'breathing');
+    const xpAwarded = await awardXp(XP.breathing, 'breathing');
     autoCompleteChallenges('breathe');
-    return { ok: true, data: undefined };
+    return { ok: true, data: { xpAwarded } };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Could not award XP.' };
   }
@@ -193,7 +193,7 @@ export async function completeBreathing(): Promise<ActionResult> {
 // journal entry (same table, same reflection-streak/challenge side effects
 // journaling already has) rather than discarded on Finish.
 // ----------------------------------------------------------------------------
-export async function completeGrounding(answers: string[]): Promise<ActionResult> {
+export async function completeGrounding(answers: string[]): Promise<ActionResult<{ xpAwarded: boolean }>> {
   try {
     const id = await uid();
     if (!id) return { ok: false, error: 'Not signed in.' };
@@ -201,10 +201,10 @@ export async function completeGrounding(answers: string[]): Promise<ActionResult
     const body = '5-4-3-2-1 grounding exercise:\n' + labels.map((l, i) => `${l}: ${answers[i]}`).join('\n');
     const { error } = await supabase.from('journal_entries').insert({ user_id: id, body, crisis_flag: false });
     if (error) return { ok: false, error: error.message };
-    await awardXp(XP.grounding, 'grounding');
+    const xpAwarded = await awardXp(XP.grounding, 'grounding');
     autoCompleteChallenges('journal');
     tryClaimReflectionStreak();
-    return { ok: true, data: undefined };
+    return { ok: true, data: { xpAwarded } };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
   }
@@ -213,16 +213,16 @@ export async function completeGrounding(answers: string[]): Promise<ActionResult
 // ----------------------------------------------------------------------------
 // Wins jar
 // ----------------------------------------------------------------------------
-export async function addWin(text: string): Promise<ActionResult> {
+export async function addWin(text: string): Promise<ActionResult<{ xpAwarded: boolean }>> {
   try {
     const id = await uid();
     if (!id) return { ok: false, error: 'Not signed in.' };
     const { error } = await supabase.from('wins').insert({ user_id: id, text });
     if (error) return { ok: false, error: error.message };
-    await awardXp(XP.win, 'win');
+    const xpAwarded = await awardXp(XP.win, 'win');
     autoCompleteChallenges('win');
     tryClaimReflectionStreak();
-    return { ok: true, data: undefined };
+    return { ok: true, data: { xpAwarded } };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
   }
@@ -245,7 +245,7 @@ export async function listWins(): Promise<ActionResult<{ id: string; text: strin
 // a safe space to vent without a permanent record. burn_at is nullable
 // server-side (migration 0056); omitting it (burn=false) keeps today's
 // permanent-by-default behavior for every existing caller.
-export async function saveJournal(body: string, crisisFlag: boolean, burn = false): Promise<ActionResult> {
+export async function saveJournal(body: string, crisisFlag: boolean, burn = false): Promise<ActionResult<{ xpAwarded: boolean }>> {
   try {
     const id = await uid();
     if (!id) return { ok: false, error: 'Not signed in.' };
@@ -254,10 +254,10 @@ export async function saveJournal(body: string, crisisFlag: boolean, burn = fals
       burn_at: burn ? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() : null,
     });
     if (error) return { ok: false, error: error.message };
-    await awardXp(XP.journal, 'journal');
+    const xpAwarded = await awardXp(XP.journal, 'journal');
     autoCompleteChallenges('journal');
     tryClaimReflectionStreak();
-    return { ok: true, data: undefined };
+    return { ok: true, data: { xpAwarded } };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
   }
@@ -399,7 +399,7 @@ export async function toggleLike(postId: string, currentlyLiked: boolean): Promi
   return { ok: true, data: undefined };
 }
 
-export async function createPost(body: string): Promise<ActionResult> {
+export async function createPost(body: string): Promise<ActionResult<{ xpAwarded: boolean }>> {
   try {
     const id = await uid();
     if (!id) return { ok: false, error: 'Not signed in.' };
@@ -411,9 +411,9 @@ export async function createPost(body: string): Promise<ActionResult> {
       }
       return { ok: false, error: error.message };
     }
-    await awardXp(XP.community_post, 'community_post');
+    const xpAwarded = await awardXp(XP.community_post, 'community_post');
     track('community_post_created');
-    return { ok: true, data: undefined };
+    return { ok: true, data: { xpAwarded } };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
   }
