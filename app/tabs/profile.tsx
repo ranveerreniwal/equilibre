@@ -15,10 +15,10 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, Animated } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, StatBox, Avatar, Switch } from '../../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, StatBox, Avatar, Switch, usePressScale } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
@@ -89,6 +89,7 @@ export default function ProfileScreen() {
   const { prompt, Prompt } = usePrompt();
   const { confirm, Confirm } = useConfirm();
   const { profile, refresh } = useProfile();
+  const editNameScale = usePressScale();
   const [badgeCount, setBadgeCount] = useState(0);
   const [checkinCount, setCheckinCount] = useState(0);
   const [longestStreak, setLongestStreak] = useState(0);
@@ -305,8 +306,10 @@ export default function ProfileScreen() {
       <View style={styles.header}>
         <Avatar initial={name.charAt(0).toUpperCase()} emoji={avatarEmoji} goldFrame={hasGoldFrame} />
         <Text style={{ fontFamily: typography.serifMedium, fontSize: 22, color: palette.text, flex: 1 }}>{name}</Text>
-        <Pressable onPress={editName} hitSlop={10} accessibilityRole="button" accessibilityLabel="Edit name">
-          <Icon name="pencil" size={18} color={palette.textMuted} />
+        <Pressable onPress={editName} onPressIn={editNameScale.onPressIn} onPressOut={editNameScale.onPressOut} hitSlop={10} accessibilityRole="button" accessibilityLabel="Edit name">
+          <Animated.View style={{ transform: [{ scale: editNameScale.scale }] }}>
+            <Icon name="pencil" size={18} color={palette.textMuted} />
+          </Animated.View>
         </Pressable>
       </View>
 
@@ -349,51 +352,18 @@ export default function ProfileScreen() {
           <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Theme</Text>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {THEME_OPTIONS.map((t) => {
-            const active = mode === t.mode;
-            return (
-              <Pressable
-                key={t.mode}
-                onPress={() => setMode(t.mode)}
-                accessibilityRole="radio"
-                accessibilityLabel={t.label}
-                accessibilityState={{ checked: active }}
-                style={{
-                  paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
-                  backgroundColor: active ? palette.accent : palette.surfaceAlt,
-                }}
-              >
-                <Text style={{ fontSize: 12, fontWeight: '700', color: active ? palette.accentInk : palette.accent }}>
-                  {t.label}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {THEME_OPTIONS.map((t) => (
+            <ThemeOptionPill key={t.mode} option={t} active={mode === t.mode} onPress={() => setMode(t.mode)} />
+          ))}
         </View>
       </Card>
 
       <Card>
         <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text, marginBottom: 8 }}>How should Équilibre talk to you?</Text>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          {TONE_OPTIONS.map((t) => {
-            const active = toneState.tone === t.tone;
-            return (
-              <Pressable
-                key={t.tone}
-                onPress={() => setToneState({ tone: t.tone })}
-                accessibilityRole="radio"
-                accessibilityLabel={`${t.label}: ${t.sub}`}
-                accessibilityState={{ checked: active }}
-                style={{
-                  flex: 1, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 14,
-                  backgroundColor: active ? palette.accent : palette.surfaceAlt,
-                }}
-              >
-                <Text style={{ fontSize: 13, fontWeight: '700', color: active ? palette.accentInk : palette.text }}>{t.label}</Text>
-                <Mini style={{ color: active ? palette.accentInk : palette.textMuted, marginTop: 2 }}>{t.sub}</Mini>
-              </Pressable>
-            );
-          })}
+          {TONE_OPTIONS.map((t) => (
+            <ToneOptionPill key={t.tone} option={t} active={toneState.tone === t.tone} onPress={() => setToneState({ tone: t.tone })} />
+          ))}
         </View>
       </Card>
 
@@ -515,6 +485,82 @@ export default function ProfileScreen() {
       </Mini>
       </ScrollView>
     </ScreenEnter>
+  );
+}
+
+// ThemeOptionPill / ToneOptionPill — extracted out of their respective
+// .map() calls above so each pill gets its own usePressScale() instance (a
+// single shared scale value would animate every pill together on any one
+// tap). ToneOptionPill's flex:1 stays on the outer Pressable so the row's
+// even split is unaffected — same reasoning as Button's fullWidth/web
+// box-sizing comment in lib/ui.tsx.
+function ThemeOptionPill({
+  option,
+  active,
+  onPress,
+}: {
+  option: { mode: 'light' | 'dark' | 'sunset' | 'midnight'; label: string };
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="radio"
+      accessibilityLabel={option.label}
+      accessibilityState={{ checked: active }}
+    >
+      <Animated.View
+        style={{
+          paddingVertical: 7, paddingHorizontal: 13, borderRadius: 999,
+          backgroundColor: active ? palette.accent : palette.surfaceAlt,
+          transform: [{ scale }],
+        }}
+      >
+        <Text style={{ fontSize: 12, fontWeight: '700', color: active ? palette.accentInk : palette.accent }}>
+          {option.label}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function ToneOptionPill({
+  option,
+  active,
+  onPress,
+}: {
+  option: { tone: Tone; label: string; sub: string };
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="radio"
+      accessibilityLabel={`${option.label}: ${option.sub}`}
+      accessibilityState={{ checked: active }}
+      style={{ flex: 1 }}
+    >
+      <Animated.View
+        style={{
+          paddingVertical: 10, paddingHorizontal: 10, borderRadius: 14,
+          backgroundColor: active ? palette.accent : palette.surfaceAlt,
+          transform: [{ scale }],
+        }}
+      >
+        <Text style={{ fontSize: 13, fontWeight: '700', color: active ? palette.accentInk : palette.text }}>{option.label}</Text>
+        <Mini style={{ color: active ? palette.accentInk : palette.textMuted, marginTop: 2 }}>{option.sub}</Mini>
+      </Animated.View>
+    </Pressable>
   );
 }
 

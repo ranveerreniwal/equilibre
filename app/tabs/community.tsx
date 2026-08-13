@@ -13,10 +13,10 @@
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, View, StyleSheet, Pressable, RefreshControl, ActivityIndicator } from 'react-native';
+import { FlatList, View, StyleSheet, Pressable, RefreshControl, ActivityIndicator, Animated } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, Button, Input, Mini } from '../../lib/ui';
+import { Text, Card, Button, Input, Mini, usePressScale } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
 import { typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
@@ -62,6 +62,7 @@ export default function Community() {
   const { prompt, Prompt } = usePrompt();
   const { confirm, Confirm } = useConfirm();
   const { profile, refresh } = useProfile();
+  const changeDisplayNameScale = usePressScale();
 
   const [feed, setFeed] = useState<PostRow[]>([]);
   // No loading state at all before this — a slow/failed initial load
@@ -319,8 +320,16 @@ export default function Community() {
           <Mini style={{ lineHeight: 18 }}>
             You're posting anonymously as <Text style={{ color: palette.accent, fontWeight: '700' }}>{myAliasName}</Text>. Be kind — everyone here is working on something.
           </Mini>
-          <Pressable onPress={changeDisplayName} accessibilityRole="button" accessibilityLabel="Change display name" style={{ marginTop: 8 }}>
-            <Mini style={{ color: palette.accent, fontWeight: '700' }}>Change display name</Mini>
+          <Pressable
+            onPress={changeDisplayName}
+            onPressIn={changeDisplayNameScale.onPressIn}
+            onPressOut={changeDisplayNameScale.onPressOut}
+            accessibilityRole="button"
+            accessibilityLabel="Change display name"
+          >
+            <Animated.View style={{ marginTop: 8, transform: [{ scale: changeDisplayNameScale.scale }] }}>
+              <Mini style={{ color: palette.accent, fontWeight: '700' }}>Change display name</Mini>
+            </Animated.View>
           </Pressable>
         </Card>
       )}
@@ -387,95 +396,219 @@ export default function Community() {
           <Mini style={{ textAlign: 'center', marginTop: 20, paddingRight: 50 }}>You're all caught up. Check back later for more.</Mini>
         ) : null
       }
-      renderItem={({ item: p }) => {
-        const alias = nameFor(p.author_id);
-        const isLiked = p.likedByMe;
-        const likeCount = p.likeCount;
-        return (
-          <Card>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
-                <Icon name={alias.icon} size={14} color={palette.accent} />
-                <Text style={{ fontSize: 12, fontWeight: '700', color: palette.accent, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{alias.name}</Text>
-              </View>
-              <Mini style={{ flexShrink: 0, marginLeft: 8 }}>{relativeTime(p.created_at)}</Mini>
-            </View>
-            <Text style={{ fontSize: 13.5, lineHeight: 20, color: palette.text }}>{p.body}</Text>
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 8 }}>
-              <Pressable
-                onPress={() => onToggleLike(p.id)}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={isLiked ? `Unlike, ${likeCount} likes` : `Like, ${likeCount} likes`}
-                accessibilityState={{ selected: isLiked }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-              >
-                <Icon name="heart" size={14} color={isLiked ? palette.accent : palette.textMuted} filled={isLiked} />
-                <Mini color={isLiked ? palette.accent : undefined}>{likeCount}</Mini>
-              </Pressable>
-              {!composerDisabled && (
-                <Pressable
-                  onPress={() => { setReplyTo(replyTo === p.id ? null : p.id); setReplyBody(''); }}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel="Reply"
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}
-                >
-                  <Icon name="chat" size={14} color={palette.textMuted} />
-                  <Mini>Reply</Mini>
-                </Pressable>
-              )}
-              {profile && p.author_id === profile.id ? (
-                <Pressable onPress={() => confirmDeletePost(p)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Delete post" style={{ marginLeft: 'auto' }}>
-                  <Mini style={{ color: palette.accent, fontWeight: '700' }}>Delete</Mini>
-                </Pressable>
-              ) : (
-                <Pressable onPress={() => reportPost(p)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Report post" style={{ marginLeft: 'auto' }}>
-                  <Mini>Report</Mini>
-                </Pressable>
-              )}
-            </View>
-
-            {p.replies && p.replies.length > 0 && (
-              <View style={{ marginTop: 10 }}>
-                {p.replies.map((r) => {
-                  const ralias = nameFor(r.author_id);
-                  return (
-                    <View key={r.id} style={{ backgroundColor: palette.surfaceAlt, borderRadius: 12, padding: 10, marginTop: 6 }}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                        <Text style={{ fontSize: 11, fontWeight: '700', color: palette.accent, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{ralias.name}</Text>
-                        {profile && r.author_id === profile.id ? (
-                          <Pressable onPress={() => confirmDeleteReply(p, r)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Delete reply" style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
-                            <Mini style={{ color: palette.accent, fontWeight: '700' }}>Delete</Mini>
-                          </Pressable>
-                        ) : (
-                          <Pressable onPress={() => reportReply(r)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Report reply" style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
-                            <Mini>Report</Mini>
-                          </Pressable>
-                        )}
-                      </View>
-                      <Text style={{ fontSize: 12.5, color: palette.text, marginTop: 2, lineHeight: 18 }}>{r.body}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-
-            {replyTo === p.id && (
-              <View style={{ marginTop: 10 }}>
-                <Input placeholder="Write a kind reply…" value={replyBody} onChangeText={setReplyBody} />
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
-                  <Button title="Reply" size="sm" fullWidth={false} onPress={() => reply(p.id)} loading={replyBusy} style={{ flex: 1 }} />
-                  <Button title="Cancel" variant="ghost" size="sm" fullWidth={false} onPress={() => { setReplyTo(null); setReplyBody(''); }} style={{ flex: 1 }} />
-                </View>
-              </View>
-            )}
-          </Card>
-        );
-      }}
+      renderItem={({ item: p }) => (
+        <PostCard
+          post={p}
+          alias={nameFor(p.author_id)}
+          isMine={!!profile && p.author_id === profile.id}
+          composerDisabled={composerDisabled}
+          replyOpen={replyTo === p.id}
+          replyBody={replyBody}
+          replyBusy={replyBusy}
+          nameFor={nameFor}
+          isReplyMine={(r) => !!profile && r.author_id === profile.id}
+          onToggleLike={() => onToggleLike(p.id)}
+          onToggleReply={() => { setReplyTo(replyTo === p.id ? null : p.id); setReplyBody(''); }}
+          onChangeReplyBody={setReplyBody}
+          onSubmitReply={() => reply(p.id)}
+          onCancelReply={() => { setReplyTo(null); setReplyBody(''); }}
+          onDeletePost={() => confirmDeletePost(p)}
+          onReportPost={() => reportPost(p)}
+          onDeleteReply={(r) => confirmDeleteReply(p, r)}
+          onReportReply={(r) => reportReply(r)}
+        />
+      )}
       />
     </ScreenEnter>
+  );
+}
+
+// PostCard / ReplyItemRow — extracted out of the FlatList's inline renderItem
+// (and its nested p.replies.map()) above so each button gets its own
+// usePressScale() instance. renderItem was a plain arrow function assigned
+// straight to a prop, not a real component — hooks can't be called inside
+// that safely, so post/reply rendering now lives in real named components.
+function PostCard({
+  post,
+  alias,
+  isMine,
+  composerDisabled,
+  replyOpen,
+  replyBody,
+  replyBusy,
+  nameFor,
+  isReplyMine,
+  onToggleLike,
+  onToggleReply,
+  onChangeReplyBody,
+  onSubmitReply,
+  onCancelReply,
+  onDeletePost,
+  onReportPost,
+  onDeleteReply,
+  onReportReply,
+}: {
+  post: PostRow;
+  alias: { name: string; icon: IconName };
+  isMine: boolean;
+  composerDisabled: boolean;
+  replyOpen: boolean;
+  replyBody: string;
+  replyBusy: boolean;
+  nameFor: (id: string) => { name: string; icon: IconName };
+  isReplyMine: (r: ReplyRow) => boolean;
+  onToggleLike: () => void;
+  onToggleReply: () => void;
+  onChangeReplyBody: (text: string) => void;
+  onSubmitReply: () => void;
+  onCancelReply: () => void;
+  onDeletePost: () => void;
+  onReportPost: () => void;
+  onDeleteReply: (r: ReplyRow) => void;
+  onReportReply: (r: ReplyRow) => void;
+}) {
+  const { palette } = useTheme();
+  const isLiked = post.likedByMe;
+  const likeCount = post.likeCount;
+  const likeScale = usePressScale();
+  const replyToggleScale = usePressScale();
+  const deleteOrReportScale = usePressScale();
+
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+          <Icon name={alias.icon} size={14} color={palette.accent} />
+          <Text style={{ fontSize: 12, fontWeight: '700', color: palette.accent, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{alias.name}</Text>
+        </View>
+        <Mini style={{ flexShrink: 0, marginLeft: 8 }}>{relativeTime(post.created_at)}</Mini>
+      </View>
+      <Text style={{ fontSize: 13.5, lineHeight: 20, color: palette.text }}>{post.body}</Text>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20, marginTop: 8 }}>
+        <Pressable
+          onPress={onToggleLike}
+          onPressIn={likeScale.onPressIn}
+          onPressOut={likeScale.onPressOut}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={isLiked ? `Unlike, ${likeCount} likes` : `Like, ${likeCount} likes`}
+          accessibilityState={{ selected: isLiked }}
+        >
+          <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, transform: [{ scale: likeScale.scale }] }}>
+            <Icon name="heart" size={14} color={isLiked ? palette.accent : palette.textMuted} filled={isLiked} />
+            <Mini color={isLiked ? palette.accent : undefined}>{likeCount}</Mini>
+          </Animated.View>
+        </Pressable>
+        {!composerDisabled && (
+          <Pressable
+            onPress={onToggleReply}
+            onPressIn={replyToggleScale.onPressIn}
+            onPressOut={replyToggleScale.onPressOut}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Reply"
+          >
+            <Animated.View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, transform: [{ scale: replyToggleScale.scale }] }}>
+              <Icon name="chat" size={14} color={palette.textMuted} />
+              <Mini>Reply</Mini>
+            </Animated.View>
+          </Pressable>
+        )}
+        {isMine ? (
+          <Pressable
+            onPress={onDeletePost}
+            onPressIn={deleteOrReportScale.onPressIn}
+            onPressOut={deleteOrReportScale.onPressOut}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Delete post"
+            style={{ marginLeft: 'auto' }}
+          >
+            <Animated.View style={{ transform: [{ scale: deleteOrReportScale.scale }] }}>
+              <Mini style={{ color: palette.accent, fontWeight: '700' }}>Delete</Mini>
+            </Animated.View>
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={onReportPost}
+            onPressIn={deleteOrReportScale.onPressIn}
+            onPressOut={deleteOrReportScale.onPressOut}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Report post"
+            style={{ marginLeft: 'auto' }}
+          >
+            <Animated.View style={{ transform: [{ scale: deleteOrReportScale.scale }] }}>
+              <Mini>Report</Mini>
+            </Animated.View>
+          </Pressable>
+        )}
+      </View>
+
+      {post.replies && post.replies.length > 0 && (
+        <View style={{ marginTop: 10 }}>
+          {post.replies.map((r) => (
+            <ReplyItemRow
+              key={r.id}
+              reply={r}
+              alias={nameFor(r.author_id)}
+              isMine={isReplyMine(r)}
+              onDelete={() => onDeleteReply(r)}
+              onReport={() => onReportReply(r)}
+            />
+          ))}
+        </View>
+      )}
+
+      {replyOpen && (
+        <View style={{ marginTop: 10 }}>
+          <Input placeholder="Write a kind reply…" value={replyBody} onChangeText={onChangeReplyBody} />
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+            <Button title="Reply" size="sm" fullWidth={false} onPress={onSubmitReply} loading={replyBusy} style={{ flex: 1 }} />
+            <Button title="Cancel" variant="ghost" size="sm" fullWidth={false} onPress={onCancelReply} style={{ flex: 1 }} />
+          </View>
+        </View>
+      )}
+    </Card>
+  );
+}
+
+function ReplyItemRow({
+  reply,
+  alias,
+  isMine,
+  onDelete,
+  onReport,
+}: {
+  reply: ReplyRow;
+  alias: { name: string; icon: IconName };
+  isMine: boolean;
+  onDelete: () => void;
+  onReport: () => void;
+}) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <View style={{ backgroundColor: palette.surfaceAlt, borderRadius: 12, padding: 10, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Text style={{ fontSize: 11, fontWeight: '700', color: palette.accent, flexShrink: 1 }} numberOfLines={1} ellipsizeMode="tail">{alias.name}</Text>
+        {isMine ? (
+          <Pressable onPress={onDelete} onPressIn={onPressIn} onPressOut={onPressOut} hitSlop={10} accessibilityRole="button" accessibilityLabel="Delete reply" style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
+            <Animated.View style={{ transform: [{ scale }] }}>
+              <Mini style={{ color: palette.accent, fontWeight: '700' }}>Delete</Mini>
+            </Animated.View>
+          </Pressable>
+        ) : (
+          <Pressable onPress={onReport} onPressIn={onPressIn} onPressOut={onPressOut} hitSlop={10} accessibilityRole="button" accessibilityLabel="Report reply" style={{ marginLeft: 'auto', flexShrink: 0, paddingLeft: 8 }}>
+            <Animated.View style={{ transform: [{ scale }] }}>
+              <Mini>Report</Mini>
+            </Animated.View>
+          </Pressable>
+        )}
+      </View>
+      <Text style={{ fontSize: 12.5, color: palette.text, marginTop: 2, lineHeight: 18 }}>{reply.body}</Text>
+    </View>
   );
 }
 

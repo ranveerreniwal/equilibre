@@ -19,10 +19,10 @@
 // ============================================================================
 
 import React, { useRef, useState } from 'react';
-import { View, ScrollView, Pressable, StyleSheet, TextInput } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, TextInput, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Button, Input, ErrorText, BackButton } from '../../lib/ui';
+import { Text, Button, Input, ErrorText, BackButton, usePressScale } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { Logo } from '../../lib/Logo';
 import { adultSignUp, minorEmailSignUp, minorCodeSignUp, isUnder18, meetsMinimumAge, MIN_SIGNUP_AGE } from '../../lib/auth';
@@ -44,6 +44,8 @@ export default function SignUp() {
   const [code, setCode] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [dataConsent, setDataConsent] = useState(false);
+  const agreeScale = usePressScale();
+  const dataConsentScale = usePressScale();
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -127,23 +129,9 @@ export default function SignUp() {
           </Text>
 
           <View style={styles.toggleRow}>
-            {(['below18', 'above18'] as const).map((g) => {
-              const active = ageGroup === g;
-              return (
-                <Pressable
-                  key={g}
-                  onPress={() => switchAgeGroup(g)}
-                  style={[
-                    styles.toggleBtn,
-                    { borderColor: active ? palette.accent : palette.border, backgroundColor: active ? palette.accent : 'transparent' },
-                  ]}
-                >
-                  <Text style={{ fontSize: 13.5, fontWeight: '700', color: active ? palette.accentInk : palette.text }}>
-                    {g === 'below18' ? 'Below 18' : 'Above 18'}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            {(['below18', 'above18'] as const).map((g) => (
+              <AgeGroupToggleButton key={g} group={g} active={ageGroup === g} onPress={() => switchAgeGroup(g)} />
+            ))}
           </View>
 
           <Input
@@ -224,39 +212,45 @@ export default function SignUp() {
 
           <Pressable
             onPress={() => setAgreed((a) => !a)}
-            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14, alignSelf: 'flex-start' }}
+            onPressIn={agreeScale.onPressIn}
+            onPressOut={agreeScale.onPressOut}
           >
-            <View style={{
-              width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, marginTop: 1,
-              borderColor: agreed ? palette.accent : palette.border,
-              backgroundColor: agreed ? palette.accent : 'transparent',
-              alignItems: 'center', justifyContent: 'center',
-            }}>
-              {agreed && <Icon name="check-sm" size={12} color={palette.accentInk} strokeWidth={2.4} />}
-            </View>
-            <Text style={{ flex: 1, fontSize: 12.5, color: palette.textMuted, lineHeight: 18 }}>
-              I agree to the{' '}
-              <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/terms')}>Terms of Service</Text>
-              {' '}and{' '}
-              <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/privacy')}>Privacy Policy</Text>.
-            </Text>
+            <Animated.View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 14, alignSelf: 'flex-start', transform: [{ scale: agreeScale.scale }] }}>
+              <View style={{
+                width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, marginTop: 1,
+                borderColor: agreed ? palette.accent : palette.border,
+                backgroundColor: agreed ? palette.accent : 'transparent',
+                alignItems: 'center', justifyContent: 'center',
+              }}>
+                {agreed && <Icon name="check-sm" size={12} color={palette.accentInk} strokeWidth={2.4} />}
+              </View>
+              <Text style={{ flex: 1, fontSize: 12.5, color: palette.textMuted, lineHeight: 18 }}>
+                I agree to the{' '}
+                <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/terms')}>Terms of Service</Text>
+                {' '}and{' '}
+                <Text style={{ color: palette.accent, textDecorationLine: 'underline' }} onPress={() => router.push('/privacy')}>Privacy Policy</Text>.
+              </Text>
+            </Animated.View>
           </Pressable>
 
           <Pressable
             onPress={() => setDataConsent((c) => !c)}
-            style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 10, alignSelf: 'flex-start' }}
+            onPressIn={dataConsentScale.onPressIn}
+            onPressOut={dataConsentScale.onPressOut}
           >
-            <View style={{
-              width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, marginTop: 1,
-              borderColor: dataConsent ? palette.accent : palette.border,
-              backgroundColor: dataConsent ? palette.accent : 'transparent',
-              alignItems: 'center', justifyContent: 'center',
-            }}>
-              {dataConsent && <Icon name="check-sm" size={12} color={palette.accentInk} strokeWidth={2.4} />}
-            </View>
-            <Text style={{ flex: 1, fontSize: 12.5, color: palette.textMuted, lineHeight: 18 }}>
-              I consent to the collection and use of my data as described in the Privacy Policy.
-            </Text>
+            <Animated.View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginTop: 10, alignSelf: 'flex-start', transform: [{ scale: dataConsentScale.scale }] }}>
+              <View style={{
+                width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, marginTop: 1,
+                borderColor: dataConsent ? palette.accent : palette.border,
+                backgroundColor: dataConsent ? palette.accent : 'transparent',
+                alignItems: 'center', justifyContent: 'center',
+              }}>
+                {dataConsent && <Icon name="check-sm" size={12} color={palette.accentInk} strokeWidth={2.4} />}
+              </View>
+              <Text style={{ flex: 1, fontSize: 12.5, color: palette.textMuted, lineHeight: 18 }}>
+                I consent to the collection and use of my data as described in the Privacy Policy.
+              </Text>
+            </Animated.View>
           </Pressable>
 
           <ErrorText>{error}</ErrorText>
@@ -280,9 +274,46 @@ export default function SignUp() {
   );
 }
 
+// AgeGroupToggleButton — extracted out of the age-group .map() above so
+// each button gets its own usePressScale() instance. styles.toggleBtn's
+// flex:1 stays on the outer Pressable so the two-button row's even split is
+// unaffected — same reasoning as Button's fullWidth/web box-sizing comment
+// in lib/ui.tsx.
+function AgeGroupToggleButton({
+  group,
+  active,
+  onPress,
+}: {
+  group: AgeGroup;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} style={styles.toggleBtnHit}>
+      <Animated.View
+        style={[
+          styles.toggleBtn,
+          { borderColor: active ? palette.accent : palette.border, backgroundColor: active ? palette.accent : 'transparent' },
+          { transform: [{ scale }] },
+        ]}
+      >
+        <Text style={{ fontSize: 13.5, fontWeight: '700', color: active ? palette.accentInk : palette.text }}>
+          {group === 'below18' ? 'Below 18' : 'Above 18'}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   wrap: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   inner: { width: '100%', alignItems: 'center' },
   toggleRow: { flexDirection: 'row', gap: 8, marginBottom: 16, width: '100%' },
-  toggleBtn: { flex: 1, borderWidth: 1.5, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
+  // toggleBtnHit keeps the flex:1 even-split sizing on the Pressable itself;
+  // toggleBtn's remaining visual styling now lives on AgeGroupToggleButton's
+  // inner Animated.View alongside the press-scale transform.
+  toggleBtnHit: { flex: 1 },
+  toggleBtn: { borderWidth: 1.5, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
 });
