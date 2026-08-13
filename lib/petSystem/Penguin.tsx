@@ -16,7 +16,7 @@ import { useTrickEngine, useIdleLoops, PetTrick, PetHandle, SPARKLE_PATH } from 
 
 const AnimatedG = Animated.createAnimatedComponent(G);
 
-export const Penguin = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Penguin = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Penguin({ mood, sad = false, size = 170 }, ref) {
     const black = '#232323';
     const white = '#FFFDF9';
@@ -91,4 +91,4 @@ export const Penguin = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; siz
       </Animated.View>
     );
   },
-);
+));

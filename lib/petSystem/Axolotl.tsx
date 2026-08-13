@@ -25,7 +25,7 @@ const MOUTH_PATHS = {
   sleepy: 'M62 98 L98 98',
 } as const;
 
-export const Axolotl = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Axolotl = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Axolotl({ mood, sad = false, size = 170 }, ref) {
     const blush = '#F5C6DE';
     const blushDeep = '#E8A4C6';
@@ -126,4 +126,4 @@ export const Axolotl = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; siz
       </Animated.View>
     );
   },
-);
+));

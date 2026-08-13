@@ -24,7 +24,7 @@ const MOUTH_PATHS = {
   sleepy: 'M69 106 L91 106',
 } as const;
 
-export const Rabbit = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Rabbit = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Rabbit({ mood, sad = false, size = 170 }, ref) {
     const white = '#FFFDF9';
     const outline = '#E9DCD8';
@@ -126,4 +126,4 @@ export const Rabbit = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size
       </Animated.View>
     );
   },
-);
+));

@@ -75,7 +75,7 @@ const EASE_IN = Easing.in(Easing.quad);
 const EASE_INOUT = Easing.inOut(Easing.quad);
 const EASE_SIN = Easing.inOut(Easing.sin);
 
-export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Fox = React.memo(forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Fox({ mood, sad = false, size = 170 }, ref) {
     const furFox = '#E8703A';  // rust-orange body/head
     const furDeep = '#B84A1E'; // deeper rust — ear backs
@@ -536,4 +536,4 @@ export const Fox = forwardRef<FoxHandle, { mood: PetMood; sad?: boolean; size?: 
       </Animated.View>
     );
   },
-);
+));

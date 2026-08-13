@@ -19,7 +19,7 @@ import { useTrickEngine, useIdleLoops, PetTrick, PetHandle, SPARKLE_PATH } from 
 const AnimatedG = Animated.createAnimatedComponent(G);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-export const Seahorse = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Seahorse = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Seahorse({ mood, sad = false, size = 170 }, ref) {
     const gold = '#FFB25C';
     const goldDeep = '#E8933A';
@@ -120,4 +120,4 @@ export const Seahorse = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; si
       </Animated.View>
     );
   },
-);
+));

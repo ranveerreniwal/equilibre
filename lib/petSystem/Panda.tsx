@@ -26,7 +26,7 @@ const MOUTH_PATHS = {
   sleepy: 'M68 116 L92 116',
 } as const;
 
-export const Panda = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Panda = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Panda({ mood, sad = false, size = 170 }, ref) {
     const white = '#FFFDF9';
     const belly = '#F5EEE3';
@@ -156,4 +156,4 @@ export const Panda = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?
       </Animated.View>
     );
   },
-);
+));

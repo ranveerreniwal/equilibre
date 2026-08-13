@@ -26,7 +26,7 @@ const MOUTH_PATHS = {
   sleepy: 'M72 131 L88 131',
 } as const;
 
-export const Crab = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Crab = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Crab({ mood, sad = false, size = 170 }, ref) {
     const shell = '#E8654A';
     const shellDeep = '#C94E36';
@@ -125,4 +125,4 @@ export const Crab = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?:
       </Animated.View>
     );
   },
-);
+));

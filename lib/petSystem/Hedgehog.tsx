@@ -36,7 +36,7 @@ function spike(rotateDeg: number, cx: number, cy: number, color: string) {
   );
 }
 
-export const Hedgehog = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Hedgehog = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Hedgehog({ mood, sad = false, size = 170 }, ref) {
     const cream = '#FFF3E0';
     const face = '#FFFDF9';
@@ -127,4 +127,4 @@ export const Hedgehog = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; si
       </Animated.View>
     );
   },
-);
+));

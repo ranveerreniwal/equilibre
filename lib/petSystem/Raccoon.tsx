@@ -25,7 +25,7 @@ const MOUTH_PATHS = {
   sleepy: 'M70 114 L90 114',
 } as const;
 
-export const Raccoon = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Raccoon = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Raccoon({ mood, sad = false, size = 170 }, ref) {
     const grey = '#C7C2C0';
     const greyDeep = '#A39D9A';
@@ -128,4 +128,4 @@ export const Raccoon = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; siz
       </Animated.View>
     );
   },
-);
+));

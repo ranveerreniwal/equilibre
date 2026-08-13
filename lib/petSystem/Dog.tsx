@@ -24,7 +24,7 @@ const MOUTH_PATHS = {
   sleepy: 'M68 116 L92 116',
 } as const;
 
-export const Dog = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Dog = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Dog({ mood, sad = false, size = 170 }, ref) {
     const tan = '#E8B563';
     const tanDeep = '#C98A3E';
@@ -121,4 +121,4 @@ export const Dog = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: 
       </Animated.View>
     );
   },
-);
+));

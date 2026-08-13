@@ -17,7 +17,7 @@ import { useTrickEngine, useIdleLoops, PetTrick, PetHandle, SPARKLE_PATH } from 
 
 const AnimatedG = Animated.createAnimatedComponent(G);
 
-export const Owl = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Owl = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Owl({ mood, sad = false, size = 170 }, ref) {
     const feather = '#9C6B45';
     const featherDeep = '#7A4F30';
@@ -115,4 +115,4 @@ export const Owl = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: 
       </Animated.View>
     );
   },
-);
+));

@@ -20,7 +20,7 @@ import { useTrickEngine, useIdleLoops, PetTrick, PetHandle, SPARKLE_PATH } from 
 
 const AnimatedG = Animated.createAnimatedComponent(G);
 
-export const Moth = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
+export const Moth = React.memo(forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?: number }>(
   function Moth({ mood, sad = false, size = 170 }, ref) {
     const wing = '#B9A8D9';
     const wingDeep = '#9A85C4';
@@ -123,4 +123,4 @@ export const Moth = forwardRef<PetHandle, { mood: PetMood; sad?: boolean; size?:
       </Animated.View>
     );
   },
-);
+));
