@@ -117,7 +117,12 @@ export default function Mind() {
     if (!res.ok) return show(res.error, 'error');
     setSelectedMood(i);
     setMindState((prev) => ({ ...prev, lastMoodLabel: MOODS[i].label, lastMoodAt: Date.now(), moodCount: prev.moodCount + 1 }));
-    show(`+${XP.mood} XP`, 'success');
+    // Beta-testing finding: this used to show "+N XP" unconditionally, even
+    // on the server's silent no-op within its 2-hour mood-XP cooldown
+    // (award_xp_for_reason, migration 0066) — see lib/actions.ts's logMood
+    // header for the full story. Mood itself is always logged either way,
+    // just the XP claim needs to be honest.
+    show(res.data.xpAwarded ? `+${XP.mood} XP` : 'Mood logged', 'success');
     if (i <= 1) {
       const win = await pickRelevantWin('mind');
       setComfortWin(win?.text ?? null);

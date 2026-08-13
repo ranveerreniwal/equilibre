@@ -12,7 +12,7 @@
 
 import { supabase } from './supabase';
 import { ReflectionPayload } from '../backend/lib/verificationTemplates';
-import { recordXp } from './levelUpBus';
+import { recordXp, getKnownXp } from './levelUpBus';
 import { track } from './analytics';
 
 export const XP = {
@@ -34,16 +34,27 @@ export type ActionResult<T = void> =
   | { ok: true; data: T }
   | { ok: false; error: string };
 
-async function awardXp(delta: number, reason: string): Promise<void> {
+// Returns whether XP was ACTUALLY awarded, not just whether the call
+// succeeded — award_xp_for_reason() has several silent no-op paths
+// (cooldowns, the "already claimed this real row" check) that return the
+// unchanged current XP rather than erroring, so "the RPC resolved without
+// throwing" was never a safe proxy for "the user earned XP." See
+// getKnownXp()'s comment in lib/levelUpBus.ts for the beta-testing finding
+// that prompted this.
+async function awardXp(delta: number, reason: string): Promise<boolean> {
   // Fire-and-check: if this fails we surface it, but the content is already
   // saved. XP is server-authoritative via the RPC from migration 0004.
   // `delta` here is kept only for the caller's own "+N XP" toast text (see
   // the XP const map above) — the server now determines the real amount
   // itself from `reason` alone (migration 0026's award_xp_for_reason),
   // closing a hole where a direct RPC call could request an arbitrary delta.
+  const before = getKnownXp();
   const { data, error } = await supabase.rpc('award_xp_for_reason', { p_reason: reason });
   if (error) throw new Error(error.message);
-  if (typeof data === 'number') recordXp(data);
+  if (typeof data !== 'number') return false;
+  const awarded = before === null || data > before;
+  recordXp(data);
+  return awarded;
 }
 
 // Letter-sealing awards XP as a separate step from the /api/letters POST
@@ -153,7 +164,16 @@ export async function getCurrentStreak(): Promise<number> {
 // ----------------------------------------------------------------------------
 // Mood log (standalone quick mood, distinct from the full check-in)
 // ----------------------------------------------------------------------------
-export async function logMood(score: number): Promise<ActionResult> {
+// Beta-testing finding (Aug 2026): a bug-hunt pass reported this as an
+// unlimited XP-farming exploit — rapid repeat taps each showed a "+5 XP"
+// toast. Verified directly against the live RPC (two award_xp_for_reason
+// calls a few seconds apart): the SERVER correctly no-ops the second one
+// (award_xp_for_reason's 2-hour mood cooldown, migration 0066, is working —
+// both calls returned the identical unchanged XP total). The real bug was
+// narrower: the client showed the toast unconditionally on any successful
+// RPC response, never checking whether XP actually moved. xpAwarded below
+// is that check, so the caller can show an honest toast.
+export async function logMood(score: number): Promise<ActionResult<{ xpAwarded: boolean }>> {
   if (!Number.isInteger(score) || score < 1 || score > 10) {
     return { ok: false, error: 'Mood must be between 1 and 10.' };
   }
@@ -165,11 +185,11 @@ export async function logMood(score: number): Promise<ActionResult> {
       user_id: id, mood: score, goal: null, reflection: null,
     });
     if (error) return { ok: false, error: error.message };
-    await awardXp(XP.mood, 'mood');
+    const xpAwarded = await awardXp(XP.mood, 'mood');
     autoCompleteChallenges('mood');
     // Score itself is never sent — see lib/analytics.ts's header.
     track('mood_logged', { focusArea: 'mind' });
-    return { ok: true, data: undefined };
+    return { ok: true, data: { xpAwarded } };
   } catch (e: any) {
     return { ok: false, error: e?.message ?? 'Something went wrong.' };
   }
