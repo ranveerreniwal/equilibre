@@ -661,12 +661,24 @@ export async function getPersonalRecords(): Promise<PersonalRecords> {
 // Aggregate stats for the badges screen. Uses head:true count queries so we
 // fetch counts, not rows. XP/streak come from the profile.
 // ----------------------------------------------------------------------------
+// Which species belong to which world — mirrors lib/petSystem/registry.ts's
+// SPECIES_ORDER grouping. Duplicated here (not imported) deliberately: this
+// is purely for a client-side progress DISPLAY (X/8 owned), not a security
+// boundary — the actual badge grant is verified server-side against the
+// real pet_species table (record_badge_earned(), migration 0080), so a
+// stale copy here can only ever under/over-count a progress number, never
+// forge an unearned badge. Update when a new world/species ships.
+const MEADOW_SPECIES = ['cat', 'dog', 'rabbit', 'frog', 'owl', 'penguin', 'fox', 'panda'];
+const CORAL_COVE_SPECIES = ['coral_axolotl', 'coral_seahorse', 'coral_crab'];
+const MISTWOOD_SPECIES = ['mistwood_hedgehog', 'mistwood_moth', 'mistwood_raccoon'];
+
 export async function loadBadgeStats(): Promise<{
   xp: number; streak: number; checkins: number; wins: number;
   journalEntries: number; posts: number; breathingSessions: number;
   valuesSet: boolean; lettersSealed: number; accessoriesOwned: number;
   monthCheckins: number; monthJournalEntries: number; monthWins: number; monthBreathingSessions: number;
   legendaryPetsHatched: number; neonPets: number; tradesCompleted: number; shinyPetsHatched: number;
+  meadowSpeciesOwned: number; coralCoveSpeciesOwned: number; mistwoodSpeciesOwned: number;
 }> {
   const id = await uid();
   const zero = {
@@ -674,6 +686,7 @@ export async function loadBadgeStats(): Promise<{
     breathingSessions: 0, valuesSet: false, lettersSealed: 0, accessoriesOwned: 0,
     monthCheckins: 0, monthJournalEntries: 0, monthWins: 0, monthBreathingSessions: 0,
     legendaryPetsHatched: 0, neonPets: 0, tradesCompleted: 0, shinyPetsHatched: 0,
+    meadowSpeciesOwned: 0, coralCoveSpeciesOwned: 0, mistwoodSpeciesOwned: 0,
   };
   if (!id) return zero;
 
@@ -685,7 +698,7 @@ export async function loadBadgeStats(): Promise<{
   const [
     prof, checkins, wins, journal, posts, letters, values, inventory, ledger,
     monthCheckins, monthJournal, monthWins, monthLedger,
-    legendaryPets, neonPets, trades, shinyPets,
+    legendaryPets, neonPets, trades, shinyPets, speciesRows,
   ] = await Promise.all([
     supabase.from('profiles').select('xp, streak').eq('id', id).single(),
     supabase.from('checkins').select('id', { count: 'exact', head: true }),
@@ -716,9 +729,16 @@ export async function loadBadgeStats(): Promise<{
     // Shiny variant (migration 0064) — same "count-only, RLS already scopes
     // to the caller" posture as the three pet queries above it.
     supabase.from('user_pets').select('id', { count: 'exact', head: true }).eq('is_shiny', true),
+    // pets-worlds Phase 4 (migration 0080) — world-completion badges need
+    // the actual set of distinct owned species, not just a count, so this
+    // one isn't a head:true count query like the others.
+    supabase.from('user_pets').select('species_key'),
   ]);
 
   const accessoriesOwned = (inventory.data ?? []).filter((r: any) => r.item_key.startsWith('pet_') && r.qty > 0).length;
+
+  const ownedSpecies = new Set((speciesRows.data ?? []).map((r: any) => r.species_key as string));
+  const countOwned = (roster: string[]) => roster.filter((s) => ownedSpecies.has(s)).length;
 
   return {
     xp: prof.data?.xp ?? 0,
@@ -739,5 +759,8 @@ export async function loadBadgeStats(): Promise<{
     neonPets: neonPets.count ?? 0,
     tradesCompleted: trades.count ?? 0,
     shinyPetsHatched: shinyPets.count ?? 0,
+    meadowSpeciesOwned: countOwned(MEADOW_SPECIES),
+    coralCoveSpeciesOwned: countOwned(CORAL_COVE_SPECIES),
+    mistwoodSpeciesOwned: countOwned(MISTWOOD_SPECIES),
   };
 }

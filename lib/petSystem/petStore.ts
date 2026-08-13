@@ -37,6 +37,7 @@ export interface TradeOffer {
   offer_user_id: string;
   offer_pet_id: string;
   want_rarity: RarityTier | null;
+  want_species: SpeciesId | null; // migration 0080 onward
   status: 'open' | 'accepted' | 'cancelled';
   created_at: string;
   // Joined in listTradeOffers for display — the offered pet's own details.
@@ -123,8 +124,18 @@ export async function listTradeOffers(): Promise<ActionResult<TradeOffer[]>> {
   return { ok: true, data: (data ?? []) as unknown as TradeOffer[] };
 }
 
-export async function createTradeOffer(petId: string, wantRarity: RarityTier | null): Promise<ActionResult<string>> {
-  const { data, error } = await supabase.rpc('create_trade_offer', { p_pet_id: petId, p_want_rarity: wantRarity });
+// wantRarity and wantSpecies are mutually exclusive in practice (the UI only
+// ever sets one), but both are passed through independently — the server
+// (migration 0080's create_trade_offer/accept_trade_offer) is the actual
+// source of truth for matching, this is just a thin wrapper.
+export async function createTradeOffer(
+  petId: string,
+  wantRarity: RarityTier | null,
+  wantSpecies: SpeciesId | null = null,
+): Promise<ActionResult<string>> {
+  const { data, error } = await supabase.rpc('create_trade_offer', {
+    p_pet_id: petId, p_want_rarity: wantRarity, p_want_species: wantSpecies,
+  });
   if (error) return { ok: false, error: error.message };
   return { ok: true, data: data as string };
 }

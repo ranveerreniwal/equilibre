@@ -69,6 +69,13 @@ export interface BadgeStats {
   neonPets: number;
   tradesCompleted: number;
   shinyPetsHatched: number;
+  // pets-worlds Phase 4 (migration 0080) — distinct species owned per world,
+  // 0-8 / 0-3 / 0-3. See lib/actions.ts's loadBadgeStats for how these are
+  // computed (distinct owned species_key values intersected against each
+  // world's static roster).
+  meadowSpeciesOwned: number;
+  coralCoveSpeciesOwned: number;
+  mistwoodSpeciesOwned: number;
   nightOwlEarned: boolean;
   // Badge keys previously recorded server-side (migration 0024) — once a
   // badge's live condition has been true once, it stays earned even if the
@@ -130,6 +137,15 @@ export const BADGES: BadgeDef[] = [
   { key: 'neonmaker', name: 'Neon maker', glyph: '🌈', focus: '', how: 'Combine four matching Full Grown pets into a Neon.', target: 1, progress: s => s.neonPets, earned: s => s.neonPets >= 1 },
   { key: 'trader', name: 'Trader', glyph: '🔄', focus: '', how: 'Complete your first pet trade.', target: 1, progress: s => s.tradesCompleted, earned: s => s.tradesCompleted >= 1 },
   { key: 'shinyhunter', name: 'Shiny hunter', glyph: '💎', focus: '', how: 'Hatch a Shiny pet (1-in-16 odds on any egg).', target: 1, progress: s => s.shinyPetsHatched, earned: s => s.shinyPetsHatched >= 1 },
+  // World-completion badges (pets-worlds Phase 4, migration 0080) — one per
+  // world, own every built species in it. Not data-driven (unlike species
+  // themselves): a new world still needs one new entry here + one new
+  // record_badge_earned() case, the same small, accepted hand-sync cost as
+  // every other badge addition — worlds are added far less often than
+  // species, so this doesn't hit the scaling problem migration 0077 solved.
+  { key: 'meadowComplete', name: 'Meadow complete', glyph: '🌼', focus: '', how: 'Own every Meadow species.', target: 8, progress: s => s.meadowSpeciesOwned, earned: s => s.meadowSpeciesOwned >= 8 },
+  { key: 'coralCoveComplete', name: 'Coral Cove complete', glyph: '🐚', focus: '', how: 'Own every Coral Cove species.', target: 3, progress: s => s.coralCoveSpeciesOwned, earned: s => s.coralCoveSpeciesOwned >= 3 },
+  { key: 'mistwoodComplete', name: 'Mistwood complete', glyph: '🌙', focus: '', how: 'Own every Mistwood species.', target: 3, progress: s => s.mistwoodSpeciesOwned, earned: s => s.mistwoodSpeciesOwned >= 3 },
 ];
 
 export function isNight(): boolean {

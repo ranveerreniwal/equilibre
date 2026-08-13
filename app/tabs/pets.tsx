@@ -25,7 +25,7 @@ import { usePrompt } from '../../lib/usePrompt';
 import { useConfirm } from '../../lib/useConfirm';
 import { useProfile } from '../../lib/useProfile';
 import { PetHandle, PetTrick, PET_TRICKS } from '../../lib/petSystem/motion';
-import { SPECIES_INFO, PET_REGISTRY } from '../../lib/petSystem/registry';
+import { SPECIES_INFO, PET_REGISTRY, SpeciesId } from '../../lib/petSystem/registry';
 import { RARITY_LABEL, RARITY_GLOW, RarityTier, EGG_TIERS, GROWTH_STAGE_LABEL, CARE_POINTS_PER_STAGE, NEON_LABEL, PETS_NEEDED_TO_COMBINE, SHINY_PREFIX, SHINY_ODDS_LABEL } from '../../lib/petSystem/rarity';
 import {
   UserPet, UserEgg, TradeOffer,
@@ -266,19 +266,40 @@ export default function Pets() {
     ]);
   }
 
+  // want_species (migration 0080) is the more specific ask now that
+  // multiple worlds mean "any Legendary" no longer distinguishes Bao from
+  // Pincho — same single free-text prompt, but the input can be either a
+  // rarity name or a species name, matched against SPECIES_INFO's display
+  // names (the same names users actually see on pet cards) case-insensitively.
   function onOfferTrade(pet: UserPet) {
     prompt(
       'Offer this pet for trade',
-      'What rarity do you want in return? Leave blank for any.',
+      'What do you want in return? A rarity (Common, Rare, ...) or a species name (Bao, Miso, ...). Leave blank for any.',
       async (text) => {
-        const wantRarity = (text?.trim().toLowerCase().replace(/[\s-]/g, '_') || null) as RarityTier | null;
-        if (wantRarity && !(wantRarity in RARITY_LABEL)) {
-          return show('Not a real rarity — try Common, Uncommon, Rare, Ultra-Rare, or Legendary.', 'error');
+        const trimmed = text?.trim() ?? '';
+        if (!trimmed) {
+          const res = await createTradeOffer(pet.id, null, null);
+          if (!res.ok) return show(res.error, 'error');
+          show('Trade offer posted', 'success');
+          return load();
         }
-        const res = await createTradeOffer(pet.id, wantRarity);
-        if (!res.ok) return show(res.error, 'error');
-        show('Trade offer posted', 'success');
-        load();
+        const rarityKey = trimmed.toLowerCase().replace(/[\s-]/g, '_') as RarityTier;
+        if (rarityKey in RARITY_LABEL) {
+          const res = await createTradeOffer(pet.id, rarityKey, null);
+          if (!res.ok) return show(res.error, 'error');
+          show('Trade offer posted', 'success');
+          return load();
+        }
+        const speciesMatch = (Object.keys(SPECIES_INFO) as SpeciesId[]).find(
+          (k) => SPECIES_INFO[k].name.toLowerCase() === trimmed.toLowerCase(),
+        );
+        if (speciesMatch) {
+          const res = await createTradeOffer(pet.id, null, speciesMatch);
+          if (!res.ok) return show(res.error, 'error');
+          show('Trade offer posted', 'success');
+          return load();
+        }
+        show('Not a real rarity or species name — try Common/Rare/etc, or a pet name like Bao or Miso.', 'error');
       },
       'plain-text',
     );
@@ -324,7 +345,10 @@ export default function Pets() {
   const myOpenOffers = offers.filter((o) => o.offer_user_id === profile?.id);
   const othersOpenOffers = offers.filter((o) => o.offer_user_id !== profile?.id);
   const eligibleForAccept = (offer: TradeOffer) =>
-    pets.filter((p) => !offer.want_rarity || p.rarity === offer.want_rarity);
+    pets.filter((p) =>
+      (!offer.want_species || p.species_key === offer.want_species)
+      && (!offer.want_rarity || p.rarity === offer.want_rarity),
+    );
 
   return (
     <ScreenEnter style={{ backgroundColor: palette.bg }}>
@@ -529,7 +553,7 @@ export default function Pets() {
               <View key={o.id} style={styles.offerRow}>
                 <Text style={{ color: palette.text, flex: 1 }}>
                   {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${petDisplayName(o.offer_pet)}` : 'Your pet'}
-                  {' → wants '}{o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
+                  {' → wants '}{o.want_species ? SPECIES_INFO[o.want_species].name : o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
                 </Text>
                 <Button title="Cancel" variant="ghost" size="sm" fullWidth={false} onPress={() => onCancelOffer(o)} />
               </View>
@@ -550,7 +574,7 @@ export default function Pets() {
               <View style={styles.offerRow}>
                 <Text style={{ color: palette.text, flex: 1 }}>
                   {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${RARITY_LABEL[o.offer_pet.rarity]} ${petDisplayName(o.offer_pet)}` : 'A pet'}
-                  {' → wants '}{o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
+                  {' → wants '}{o.want_species ? SPECIES_INFO[o.want_species].name : o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
                 </Text>
                 <Button
                   title="Accept"
