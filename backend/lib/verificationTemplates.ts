@@ -121,7 +121,7 @@ const TEMPLATES: Template[] = [
 function genericFallback(): VerificationQuestion[] {
   return [
     { question: "How'd it go?", type: 'emoji', options: EMOJI_GENERIC },
-    { question: 'Anything you want to note? (optional)', type: 'text' },
+    { question: 'Anything you want to note?', type: 'text' },
   ];
 }
 
