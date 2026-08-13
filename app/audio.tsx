@@ -12,11 +12,11 @@
 // ============================================================================
 
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View, Pressable, StyleSheet } from 'react-native';
+import { ScrollView, View, Pressable, StyleSheet, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Audio } from 'expo-av';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, BackButton } from '../lib/ui';
+import { Text, BackButton, usePressScale } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { ScreenEnter } from '../lib/ScreenEnter';
@@ -110,41 +110,65 @@ export default function AudioScreen() {
       </View>
       <Text variant="muted" style={{ marginBottom: 16 }}>Tap to play, tap again to stop. Loops continuously.</Text>
 
-      {TRACKS.map((t) => {
-        const isPlaying = playing === t.key;
-        const isLoading = loading === t.key;
-        return (
-          <Pressable
-            key={t.key}
-            onPress={() => toggle(t)}
-            style={[
-              styles.row,
-              {
-                backgroundColor: isPlaying ? palette.accent : palette.surface,
-                borderColor: isPlaying ? palette.accent : palette.border,
-              },
-            ]}
-          >
-            <Text style={{ fontSize: 26 }}>{t.glyph}</Text>
-            <Text style={{
-              flex: 1, marginLeft: 14, fontWeight: '700',
-              color: isPlaying ? palette.accentInk : palette.text,
-            }}>
-              {t.label}
-            </Text>
-            <View style={styles.ctrl}>
-              {isLoading ? (
-                <Text style={{ color: isPlaying ? palette.accentInk : palette.accent, fontWeight: '700' }}>…</Text>
-              ) : (
-                <Icon name={isPlaying ? 'pause' : 'play'} size={18} color={isPlaying ? palette.accentInk : palette.accent} />
-              )}
-            </View>
-          </Pressable>
-        );
-      })}
+      {TRACKS.map((t) => (
+        <TrackRow
+          key={t.key}
+          track={t}
+          isPlaying={playing === t.key}
+          isLoading={loading === t.key}
+          onToggle={() => toggle(t)}
+        />
+      ))}
 
       </ScrollView>
     </ScreenEnter>
+  );
+}
+
+// TrackRow — extracted out of the TRACKS.map() above so each row gets its
+// own usePressScale() instance (a single shared scale value would animate
+// every track row together on any one tap).
+function TrackRow({
+  track,
+  isPlaying,
+  isLoading,
+  onToggle,
+}: {
+  track: Track;
+  isPlaying: boolean;
+  isLoading: boolean;
+  onToggle: () => void;
+}) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onToggle} onPressIn={onPressIn} onPressOut={onPressOut}>
+      <Animated.View
+        style={[
+          styles.row,
+          {
+            backgroundColor: isPlaying ? palette.accent : palette.surface,
+            borderColor: isPlaying ? palette.accent : palette.border,
+            transform: [{ scale }],
+          },
+        ]}
+      >
+        <Text style={{ fontSize: 26 }}>{track.glyph}</Text>
+        <Text style={{
+          flex: 1, marginLeft: 14, fontWeight: '700',
+          color: isPlaying ? palette.accentInk : palette.text,
+        }}>
+          {track.label}
+        </Text>
+        <View style={styles.ctrl}>
+          {isLoading ? (
+            <Text style={{ color: isPlaying ? palette.accentInk : palette.accent, fontWeight: '700' }}>…</Text>
+          ) : (
+            <Icon name={isPlaying ? 'pause' : 'play'} size={18} color={isPlaying ? palette.accentInk : palette.accent} />
+          )}
+        </View>
+      </Animated.View>
+    </Pressable>
   );
 }
 

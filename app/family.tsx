@@ -14,11 +14,11 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { ScrollView, View, StyleSheet, Pressable, ActivityIndicator, Animated } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, Button, Input, BackButton, Mini, Switch } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton, Mini, Switch, usePressScale } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
@@ -203,72 +203,129 @@ function AdultDashboard({ show }: { show: ShowFn }) {
       ) : deps.length === 0 ? (
         <Text variant="muted">No one is linked yet. Generate a code to invite someone.</Text>
       ) : deps.map((d) => (
-        <Card key={d.linkId}>
-          <Text style={{ fontWeight: '700', color: palette.text }}>{d.displayName}</Text>
-          <Text variant="muted" style={{ fontSize: 12, marginTop: 4 }}>
-            {d.shareStreak ? `Streak: ${d.streak ?? '—'} · ` : ''}
-            {d.shareCheckins ? 'Check-ins shared · ' : ''}
-            {d.shareLocation ? 'Location shared' : 'Location private'}
-          </Text>
-          {d.shareLocation && (
-            <Pressable
-              onPress={() => viewLocation(d.childId)}
-              accessibilityRole="button"
-              accessibilityLabel={`View ${d.displayName}'s last location`}
-              style={{ marginTop: 8 }}
-            >
-              <Text style={{ color: palette.accent, fontWeight: '600' }}>
-                {locs[d.childId] ? `📍 ${locs[d.childId]}` : 'View last location'}
-              </Text>
-            </Pressable>
-          )}
-          {!d.shareStreak && !d.shareCheckins && !d.shareLocation && (
-            <Text variant="muted" style={{ fontSize: 12, marginTop: 6, fontStyle: 'italic' }}>
-              This person hasn't shared any data. That's their choice to make.
-            </Text>
-          )}
-
-          <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.border }}>
-            <Text variant="label" style={{ marginBottom: 8 }}>Healthy limits</Text>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
-              <Text style={{ fontSize: 13, color: palette.text }}>Screen-time goal</Text>
-              <Pressable
-                onPress={() => setScreenGoal(d)}
-                accessibilityRole="button"
-                accessibilityLabel={`${d.displayName}'s screen-time goal: ${d.screenGoalMinutes ? `${d.screenGoalMinutes} minutes` : 'not set'}`}
-              >
-                <Text style={{ color: palette.accent, fontWeight: '600', fontSize: 13 }}>
-                  {d.screenGoalMinutes ? `${d.screenGoalMinutes} min` : 'Not set'}
-                </Text>
-              </Pressable>
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
-              <Text style={{ fontSize: 13, color: palette.text }}>Bedtime</Text>
-              <Pressable
-                onPress={() => setBedtime(d)}
-                accessibilityRole="button"
-                accessibilityLabel={`${d.displayName}'s bedtime: ${fmtBedtime(d.bedtime)}`}
-              >
-                <Text style={{ color: palette.accent, fontWeight: '600', fontSize: 13 }}>{fmtBedtime(d.bedtime)}</Text>
-              </Pressable>
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
-              <Text style={{ fontSize: 13, color: palette.text }}>Require Deep Focus daily</Text>
-              <Switch value={d.requireDeepFocusDaily} onValueChange={(v) => toggleDeepFocus(d, v)} />
-            </View>
-          </View>
-
-          <Pressable
-            onPress={() => confirmRemove(d)}
-            accessibilityRole="button"
-            accessibilityLabel={`Remove connection with ${d.displayName}`}
-            style={{ marginTop: 12, alignSelf: 'flex-start' }}
-          >
-            <Mini style={{ color: palette.accent, fontWeight: '700' }}>Remove connection</Mini>
-          </Pressable>
-        </Card>
+        <DependentRow
+          key={d.linkId}
+          d={d}
+          locationText={locs[d.childId]}
+          onViewLocation={() => viewLocation(d.childId)}
+          onSetScreenGoal={() => setScreenGoal(d)}
+          onSetBedtime={() => setBedtime(d)}
+          onToggleDeepFocus={(v) => toggleDeepFocus(d, v)}
+          onRemove={() => confirmRemove(d)}
+        />
       ))}
     </>
+  );
+}
+
+// DependentRow — extracted out of the deps.map() above so each row's four
+// Pressables (view location, screen-time goal, bedtime, remove connection)
+// get their own usePressScale() instances, independent of every other row
+// in the list.
+function DependentRow({
+  d,
+  locationText,
+  onViewLocation,
+  onSetScreenGoal,
+  onSetBedtime,
+  onToggleDeepFocus,
+  onRemove,
+}: {
+  d: Dependent;
+  locationText: string | undefined;
+  onViewLocation: () => void;
+  onSetScreenGoal: () => void;
+  onSetBedtime: () => void;
+  onToggleDeepFocus: (value: boolean) => void;
+  onRemove: () => void;
+}) {
+  const { palette } = useTheme();
+  const locationScale = usePressScale();
+  const screenGoalScale = usePressScale();
+  const bedtimeScale = usePressScale();
+  const removeScale = usePressScale();
+
+  return (
+    <Card>
+      <Text style={{ fontWeight: '700', color: palette.text }}>{d.displayName}</Text>
+      <Text variant="muted" style={{ fontSize: 12, marginTop: 4 }}>
+        {d.shareStreak ? `Streak: ${d.streak ?? '—'} · ` : ''}
+        {d.shareCheckins ? 'Check-ins shared · ' : ''}
+        {d.shareLocation ? 'Location shared' : 'Location private'}
+      </Text>
+      {d.shareLocation && (
+        <Pressable
+          onPress={onViewLocation}
+          onPressIn={locationScale.onPressIn}
+          onPressOut={locationScale.onPressOut}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${d.displayName}'s last location`}
+          style={{ marginTop: 8 }}
+        >
+          <Animated.View style={{ transform: [{ scale: locationScale.scale }] }}>
+            <Text style={{ color: palette.accent, fontWeight: '600' }}>
+              {locationText ? `📍 ${locationText}` : 'View last location'}
+            </Text>
+          </Animated.View>
+        </Pressable>
+      )}
+      {!d.shareStreak && !d.shareCheckins && !d.shareLocation && (
+        <Text variant="muted" style={{ fontSize: 12, marginTop: 6, fontStyle: 'italic' }}>
+          This person hasn't shared any data. That's their choice to make.
+        </Text>
+      )}
+
+      <View style={{ marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: palette.border }}>
+        <Text variant="label" style={{ marginBottom: 8 }}>Healthy limits</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+          <Text style={{ fontSize: 13, color: palette.text }}>Screen-time goal</Text>
+          <Pressable
+            onPress={onSetScreenGoal}
+            onPressIn={screenGoalScale.onPressIn}
+            onPressOut={screenGoalScale.onPressOut}
+            accessibilityRole="button"
+            accessibilityLabel={`${d.displayName}'s screen-time goal: ${d.screenGoalMinutes ? `${d.screenGoalMinutes} minutes` : 'not set'}`}
+          >
+            <Animated.View style={{ transform: [{ scale: screenGoalScale.scale }] }}>
+              <Text style={{ color: palette.accent, fontWeight: '600', fontSize: 13 }}>
+                {d.screenGoalMinutes ? `${d.screenGoalMinutes} min` : 'Not set'}
+              </Text>
+            </Animated.View>
+          </Pressable>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+          <Text style={{ fontSize: 13, color: palette.text }}>Bedtime</Text>
+          <Pressable
+            onPress={onSetBedtime}
+            onPressIn={bedtimeScale.onPressIn}
+            onPressOut={bedtimeScale.onPressOut}
+            accessibilityRole="button"
+            accessibilityLabel={`${d.displayName}'s bedtime: ${fmtBedtime(d.bedtime)}`}
+          >
+            <Animated.View style={{ transform: [{ scale: bedtimeScale.scale }] }}>
+              <Text style={{ color: palette.accent, fontWeight: '600', fontSize: 13 }}>{fmtBedtime(d.bedtime)}</Text>
+            </Animated.View>
+          </Pressable>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 }}>
+          <Text style={{ fontSize: 13, color: palette.text }}>Require Deep Focus daily</Text>
+          <Switch value={d.requireDeepFocusDaily} onValueChange={onToggleDeepFocus} />
+        </View>
+      </View>
+
+      <Pressable
+        onPress={onRemove}
+        onPressIn={removeScale.onPressIn}
+        onPressOut={removeScale.onPressOut}
+        accessibilityRole="button"
+        accessibilityLabel={`Remove connection with ${d.displayName}`}
+        style={{ marginTop: 12, alignSelf: 'flex-start' }}
+      >
+        <Animated.View style={{ transform: [{ scale: removeScale.scale }] }}>
+          <Mini style={{ color: palette.accent, fontWeight: '700' }}>Remove connection</Mini>
+        </Animated.View>
+      </Pressable>
+    </Card>
   );
 }
 

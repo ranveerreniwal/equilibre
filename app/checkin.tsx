@@ -15,7 +15,7 @@ import { View, ScrollView, Pressable, Modal, Animated, Easing, StyleSheet } from
 import Slider from '@react-native-community/slider';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, Button, Input, ErrorText, BackButton } from '../lib/ui';
+import { Text, Card, Button, Input, ErrorText, BackButton, usePressScale } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { AnimatedFlame } from '../lib/AnimatedFlame';
 import { colors, typography } from '../lib/theme';
@@ -238,28 +238,9 @@ export default function Checkin() {
       <Card>
         <Text variant="label" style={{ marginBottom: 10 }}>One goal for today</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {GOALS.map((g) => {
-            const active = goal === g;
-            return (
-              <Pressable
-                key={g}
-                onPress={() => setGoal(g)}
-                accessibilityRole="radio"
-                accessibilityLabel={g}
-                accessibilityState={{ checked: active }}
-                style={{
-                  paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999,
-                  borderWidth: 1.5,
-                  borderColor: active ? palette.accent : palette.border,
-                  backgroundColor: active ? palette.accent : 'transparent',
-                }}
-              >
-                <Text style={{ color: active ? palette.accentInk : palette.text, fontWeight: '600', fontSize: 13 }}>
-                  {g}
-                </Text>
-              </Pressable>
-            );
-          })}
+          {GOALS.map((g) => (
+            <GoalPill key={g} label={g} active={goal === g} onPress={() => setGoal(g)} />
+          ))}
         </View>
       </Card>
 
@@ -280,6 +261,38 @@ export default function Checkin() {
       <Button title="Save check-in" onPress={submit} loading={busy} style={{ marginTop: 8 }} />
       </ScrollView>
     </ScreenEnter>
+  );
+}
+
+// GoalPill — extracted out of the GOALS.map() above so each pill gets its
+// own usePressScale() instance (a single shared scale value would animate
+// every pill together on any one tap).
+function GoalPill({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="radio"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: active }}
+    >
+      <Animated.View
+        style={{
+          paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999,
+          borderWidth: 1.5,
+          borderColor: active ? palette.accent : palette.border,
+          backgroundColor: active ? palette.accent : 'transparent',
+          transform: [{ scale }],
+        }}
+      >
+        <Text style={{ color: active ? palette.accentInk : palette.text, fontWeight: '600', fontSize: 13 }}>
+          {label}
+        </Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 

@@ -12,13 +12,13 @@
 // ============================================================================
 
 import React, { useCallback, useState } from 'react';
-import { ScrollView, View, Pressable, StyleSheet } from 'react-native';
+import { ScrollView, View, Pressable, StyleSheet, Animated } from 'react-native';
 import { Image } from 'expo-image';
 import { useRouter, useFocusEffect } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Crypto from 'expo-crypto';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, Button, Input, BackButton } from '../lib/ui';
+import { Text, Card, Button, Input, BackButton, usePressScale } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { useConfirm } from '../lib/useConfirm';
@@ -204,9 +204,7 @@ export default function LetterScreen() {
             {pendingPhotos.map((uri) => (
               <View key={uri}>
                 <Image source={{ uri }} style={styles.thumb} transition={150} />
-                <Pressable onPress={() => removePendingPhoto(uri)} style={styles.thumbRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove photo">
-                  <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700', lineHeight: 14 }}>×</Text>
-                </Pressable>
+                <PendingPhotoRemoveButton onPress={() => removePendingPhoto(uri)} />
               </View>
             ))}
           </View>
@@ -287,3 +285,20 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(26,14,20,0.75)', alignItems: 'center', justifyContent: 'center',
   },
 });
+
+// PendingPhotoRemoveButton — extracted out of the pendingPhotos.map() above
+// so each thumbnail's remove button gets its own usePressScale() instance
+// (a single shared scale value would animate every thumbnail's × together).
+// Sizing/position (absolute, width/height) stays on the Pressable itself —
+// the inner Animated.View only adds the transform, matching Button's own
+// split between outer box-sizing and inner visual transform.
+function PendingPhotoRemoveButton({ onPress }: { onPress: () => void }) {
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} style={styles.thumbRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove photo">
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700', lineHeight: 14 }}>×</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}

@@ -5,10 +5,10 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Pressable, Platform, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Platform, StyleSheet, Animated } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButton } from '../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButton, usePressScale } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
@@ -42,6 +42,7 @@ export default function TobaccoScreen() {
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
   const { confirm, Confirm } = useConfirm();
+  const editCostScale = usePressScale();
   const [tobacco, setTobacco] = useLocalState(TOBACCO_KEY, DEFAULT_TOBACCO);
   const [toneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
   const locations = normalizeLocations(tobacco.locations);
@@ -215,10 +216,12 @@ export default function TobaccoScreen() {
         <View style={{ marginTop: 4 }}>
           <BigNum value={days} unit="days" color="#fff" />
         </View>
-        <Pressable onPress={editCostPerDay} accessibilityRole="button" accessibilityLabel="Edit cost per day">
-          <Mini style={{ color: 'rgba(255,255,255,.6)', marginTop: 4 }}>
-            ₹{money.toLocaleString()} saved · lungs recovering · edit ₹{tobacco.costPerDay}/day
-          </Mini>
+        <Pressable onPress={editCostPerDay} onPressIn={editCostScale.onPressIn} onPressOut={editCostScale.onPressOut} accessibilityRole="button" accessibilityLabel="Edit cost per day">
+          <Animated.View style={{ transform: [{ scale: editCostScale.scale }] }}>
+            <Mini style={{ color: 'rgba(255,255,255,.6)', marginTop: 4 }}>
+              ₹{money.toLocaleString()} saved · lungs recovering · edit ₹{tobacco.costPerDay}/day
+            </Mini>
+          </Animated.View>
         </Pressable>
         {personalBestMessage && (
           <Text style={{ color: colors.pink, fontWeight: '700', fontSize: 13, marginTop: 10, textAlign: 'center' }}>

@@ -8,10 +8,10 @@
 // ============================================================================
 
 import React, { useEffect, useState } from 'react';
-import { ScrollView, View, Pressable, StyleSheet } from 'react-native';
+import { ScrollView, View, Pressable, StyleSheet, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Button, BackButton, Card, Switch } from '../lib/ui';
+import { Text, Button, BackButton, Card, Switch, usePressScale } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
@@ -249,36 +249,9 @@ export default function Settings() {
       <Card style={{ marginBottom: 12 }}>
         <Text style={{ fontWeight: '700', color: palette.text, marginBottom: 10 }}>Focus areas</Text>
         <View style={{ gap: 8 }}>
-          {AREAS.map((a) => {
-            const sel = selectedAreas.includes(a.key);
-            return (
-              <Pressable
-                key={a.key}
-                onPress={() => toggleArea(a.key)}
-                accessibilityRole="checkbox"
-                accessibilityLabel={a.label}
-                accessibilityState={{ checked: sel }}
-                style={{
-                  flexDirection: 'row', alignItems: 'center', gap: 12,
-                  backgroundColor: sel ? palette.surfaceAlt : 'transparent',
-                  borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
-                  borderRadius: 14, padding: 12,
-                }}
-              >
-                <View style={{
-                  width: 22, height: 22, borderRadius: 7, borderWidth: 1.5,
-                  borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: sel ? palette.accent : 'transparent',
-                }}>
-                  {sel && <Icon name="check-sm" size={12} color="#fff" strokeWidth={2.2} />}
-                </View>
-                <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name={a.icon} size={14} color="#fff" />
-                </View>
-                <Text style={{ fontSize: 13.5, color: palette.text, flex: 1 }}>{a.label}</Text>
-              </Pressable>
-            );
-          })}
+          {AREAS.map((a) => (
+            <FocusAreaRow key={a.key} area={a} selected={selectedAreas.includes(a.key)} onToggle={() => toggleArea(a.key)} />
+          ))}
         </View>
         {areasChanged && (
           <Button title="Save changes" onPress={saveAreas} loading={savingAreas} style={{ marginTop: 12 }} />
@@ -295,33 +268,9 @@ export default function Settings() {
           Decides which crisis helpline we show you.
         </Text>
         <View style={{ gap: 8 }}>
-          {REGIONS.map((r) => {
-            const sel = region === r.code;
-            return (
-              <Pressable
-                key={r.code}
-                onPress={() => setRegionState({ region: r.code })}
-                accessibilityRole="radio"
-                accessibilityLabel={r.label}
-                accessibilityState={{ checked: sel }}
-                style={{
-                  flexDirection: 'row', alignItems: 'center', gap: 12,
-                  backgroundColor: sel ? palette.surfaceAlt : 'transparent',
-                  borderWidth: 1.5, borderColor: sel ? palette.accent : palette.border,
-                  borderRadius: 14, padding: 12,
-                }}
-              >
-                <View style={{
-                  width: 22, height: 22, borderRadius: 11, borderWidth: 1.5,
-                  borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: sel ? palette.accent : 'transparent',
-                }}>
-                  {sel && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#fff' }} />}
-                </View>
-                <Text style={{ fontSize: 13.5, color: palette.text, flex: 1 }}>{r.label}</Text>
-              </Pressable>
-            );
-          })}
+          {REGIONS.map((r) => (
+            <RegionRow key={r.code} region={r} selected={region === r.code} onSelect={() => setRegionState({ region: r.code })} />
+          ))}
         </View>
       </Card>
 
@@ -432,6 +381,80 @@ export default function Settings() {
       </Text>
       </ScrollView>
     </ScreenEnter>
+  );
+}
+
+// FocusAreaRow / RegionRow — extracted out of their respective .map() calls
+// above so each row gets its own usePressScale() instance (a single shared
+// scale value would animate every row in the list together on any one tap).
+function FocusAreaRow({ area, selected, onToggle }: { area: typeof AREAS[number]; selected: boolean; onToggle: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onToggle}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="checkbox"
+      accessibilityLabel={area.label}
+      accessibilityState={{ checked: selected }}
+    >
+      <Animated.View
+        style={{
+          flexDirection: 'row', alignItems: 'center', gap: 12,
+          backgroundColor: selected ? palette.surfaceAlt : 'transparent',
+          borderWidth: 1.5, borderColor: selected ? palette.accent : palette.border,
+          borderRadius: 14, padding: 12,
+          transform: [{ scale }],
+        }}
+      >
+        <View style={{
+          width: 22, height: 22, borderRadius: 7, borderWidth: 1.5,
+          borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: selected ? palette.accent : 'transparent',
+        }}>
+          {selected && <Icon name="check-sm" size={12} color="#fff" strokeWidth={2.2} />}
+        </View>
+        <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: area.color, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={area.icon} size={14} color="#fff" />
+        </View>
+        <Text style={{ fontSize: 13.5, color: palette.text, flex: 1 }}>{area.label}</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function RegionRow({ region, selected, onSelect }: { region: typeof REGIONS[number]; selected: boolean; onSelect: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable
+      onPress={onSelect}
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      accessibilityRole="radio"
+      accessibilityLabel={region.label}
+      accessibilityState={{ checked: selected }}
+    >
+      <Animated.View
+        style={{
+          flexDirection: 'row', alignItems: 'center', gap: 12,
+          backgroundColor: selected ? palette.surfaceAlt : 'transparent',
+          borderWidth: 1.5, borderColor: selected ? palette.accent : palette.border,
+          borderRadius: 14, padding: 12,
+          transform: [{ scale }],
+        }}
+      >
+        <View style={{
+          width: 22, height: 22, borderRadius: 11, borderWidth: 1.5,
+          borderColor: palette.accent, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: selected ? palette.accent : 'transparent',
+        }}>
+          {selected && <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: '#fff' }} />}
+        </View>
+        <Text style={{ fontSize: 13.5, color: palette.text, flex: 1 }}>{region.label}</Text>
+      </Animated.View>
+    </Pressable>
   );
 }
 

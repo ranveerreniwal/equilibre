@@ -5,10 +5,10 @@
 // ============================================================================
 
 import React from 'react';
-import { View, ScrollView, Pressable, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, StyleSheet, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton } from '../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton, usePressScale } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
@@ -43,6 +43,8 @@ export default function AlcoholScreen() {
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
   const { confirm, Confirm } = useConfirm();
+  const editAssumptionsScale = usePressScale();
+  const supportScale = usePressScale();
   const [alcohol, setAlcohol] = useLocalState(ALCOHOL_KEY, DEFAULT_ALCOHOL);
   const [toneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
 
@@ -149,10 +151,12 @@ export default function AlcoholScreen() {
         <StatBox label="Saved" value={`₹${moneySaved.toLocaleString()}`} />
         <StatBox label="Cals avoided" value={calsAvoided.toLocaleString()} />
       </View>
-      <Pressable onPress={editAssumptions} accessibilityRole="button" accessibilityLabel="Edit cost and calories per drink">
-        <Mini style={{ textAlign: 'center', marginBottom: 14 }}>
-          Based on ₹{alcohol.costPerDrink}/drink, {alcohol.calsPerDrink} cal/drink — tap to edit
-        </Mini>
+      <Pressable onPress={editAssumptions} onPressIn={editAssumptionsScale.onPressIn} onPressOut={editAssumptionsScale.onPressOut} accessibilityRole="button" accessibilityLabel="Edit cost and calories per drink">
+        <Animated.View style={{ transform: [{ scale: editAssumptionsScale.scale }] }}>
+          <Mini style={{ textAlign: 'center', marginBottom: 14 }}>
+            Based on ₹{alcohol.costPerDrink}/drink, {alcohol.calsPerDrink} cal/drink — tap to edit
+          </Mini>
+        </Animated.View>
       </Pressable>
 
       <Card>
@@ -274,14 +278,23 @@ export default function AlcoholScreen() {
 
       <Pressable
         onPress={() => router.push('/support')}
+        onPressIn={supportScale.onPressIn}
+        onPressOut={supportScale.onPressOut}
         accessibilityRole="button"
         accessibilityLabel="Struggling right now? Tap to reach a trusted contact or support line."
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surfaceAlt, borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 14 }}
       >
-        <Icon name="chat" size={20} color={palette.danger} strokeWidth={1.7} />
-        <Text style={{ flex: 1, fontSize: 12.5, color: palette.danger, fontWeight: '600', lineHeight: 18 }}>
-          Struggling right now? Tap to reach a trusted contact or support line.
-        </Text>
+        <Animated.View
+          style={{
+            flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: palette.surfaceAlt,
+            borderWidth: 1, borderColor: palette.border, borderRadius: 16, padding: 14,
+            transform: [{ scale: supportScale.scale }],
+          }}
+        >
+          <Icon name="chat" size={20} color={palette.danger} strokeWidth={1.7} />
+          <Text style={{ flex: 1, fontSize: 12.5, color: palette.danger, fontWeight: '600', lineHeight: 18 }}>
+            Struggling right now? Tap to reach a trusted contact or support line.
+          </Text>
+        </Animated.View>
       </Pressable>
       </ScrollView>
     </ScreenEnter>

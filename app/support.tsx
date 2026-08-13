@@ -19,10 +19,10 @@
 // ============================================================================
 
 import React, { useState } from 'react';
-import { View, ScrollView, Pressable, Linking, StyleSheet } from 'react-native';
+import { View, ScrollView, Pressable, Linking, StyleSheet, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, BackButton } from '../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, BackButton, usePressScale } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
@@ -42,6 +42,7 @@ export default function SupportScreen() {
   const [contacts, setContacts] = useLocalState<SupportContact[]>(SUPPORT_CONTACTS_KEY, DEFAULT_SUPPORT_CONTACTS);
   const [{ region }] = useLocalState(REGION_KEY, DEFAULT_REGION);
   const helplines = helplinesForRegion(region);
+  const dirScale = usePressScale();
 
   function reachOut() {
     if (!helplines.length) return openDirectory();
@@ -139,9 +140,8 @@ export default function SupportScreen() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <Button title="Call" size="sm" fullWidth={false} onPress={() => callContact(c)} style={{ flex: 1 }} />
               <Button title="Text" size="sm" variant="ghost" fullWidth={false} onPress={() => messageContact(c)} style={{ flex: 1 }} />
-              <Pressable onPress={() => removeContact(c.id)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove contact">
-                <Text style={{ color: palette.textMuted, fontSize: 18 }}>×</Text>
-              </Pressable>
+              <RemoveContactButton onPress={() => removeContact(c.id)} />
+
             </View>
           </View>
         ))}
@@ -158,8 +158,10 @@ export default function SupportScreen() {
             <Text style={{ fontWeight: '700' }}>{h.name}</Text> — {h.contact}
           </Text>
         ))}
-        <Pressable onPress={openDirectory} style={{ marginTop: 8 }}>
-          <Mini style={{ textDecorationLine: 'underline' }}>{GLOBAL_HELPLINE_DIRECTORY.label}</Mini>
+        <Pressable onPress={openDirectory} onPressIn={dirScale.onPressIn} onPressOut={dirScale.onPressOut} style={{ marginTop: 8 }}>
+          <Animated.View style={{ transform: [{ scale: dirScale.scale }] }}>
+            <Mini style={{ textDecorationLine: 'underline' }}>{GLOBAL_HELPLINE_DIRECTORY.label}</Mini>
+          </Animated.View>
         </Pressable>
         <Button title="Reach out now" icon="chat" onPress={reachOut} style={{ marginTop: 12 }} />
       </Card>
@@ -170,21 +172,63 @@ export default function SupportScreen() {
           Support that understands what you're facing, for LGBTQ+ folks and specific cultural backgrounds.
         </Mini>
         {CULTURE_RESOURCES.map((r, i) => (
-          <Pressable
+          <CultureResourceRow
             key={r.name}
+            resource={r}
+            isLast={i === CULTURE_RESOURCES.length - 1}
             onPress={() => openCultureResource(r)}
-            style={[styles.contactRow, { borderBottomColor: palette.border }, i === CULTURE_RESOURCES.length - 1 && { borderBottomWidth: 0 }]}
-          >
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontWeight: '700', color: palette.text, fontSize: 13.5 }}>{r.name}</Text>
-              <Text style={{ color: palette.accent, fontSize: 12.5, marginTop: 2 }}>{r.contact}</Text>
-              <Mini style={{ fontSize: 11, marginTop: 2 }}>{r.note}</Mini>
-            </View>
-          </Pressable>
+          />
         ))}
       </Card>
       </ScrollView>
     </ScreenEnter>
+  );
+}
+
+// RemoveContactButton / CultureResourceRow — extracted out of their
+// respective .map() calls above so each gets its own usePressScale()
+// instance (a single shared scale value would animate every row in the
+// list together on any one tap).
+function RemoveContactButton({ onPress }: { onPress: () => void }) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut} hitSlop={8} accessibilityRole="button" accessibilityLabel="Remove contact">
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Text style={{ color: palette.textMuted, fontSize: 18 }}>×</Text>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+function CultureResourceRow({
+  resource,
+  isLast,
+  onPress,
+}: {
+  resource: (typeof CULTURE_RESOURCES)[number];
+  isLast: boolean;
+  onPress: () => void;
+}) {
+  const { palette } = useTheme();
+  const { scale, onPressIn, onPressOut } = usePressScale();
+  return (
+    <Pressable key={resource.name} onPress={onPress} onPressIn={onPressIn} onPressOut={onPressOut}>
+      <Animated.View
+        style={[
+          styles.contactRow,
+          { borderBottomColor: palette.border },
+          isLast && { borderBottomWidth: 0 },
+          { transform: [{ scale }] },
+        ]}
+      >
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontWeight: '700', color: palette.text, fontSize: 13.5 }}>{resource.name}</Text>
+          <Text style={{ color: palette.accent, fontSize: 12.5, marginTop: 2 }}>{resource.contact}</Text>
+          <Mini style={{ fontSize: 11, marginTop: 2 }}>{resource.note}</Mini>
+        </View>
+      </Animated.View>
+    </Pressable>
   );
 }
 
