@@ -110,7 +110,15 @@ export default function Pets() {
     if (offersRes.ok) setOffers(offersRes.data); else show(offersRes.error, 'error');
     setLoading(false);
   }, []);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  // Cross-tab sync gap (beta-testing finding, Aug 2026): useProfile() only
+  // fetches once on mount, and tab screens stay mounted once visited rather
+  // than remounting on every switch — so a Petals spend made on a different
+  // already-mounted tab (e.g. the Petals shop on Profile) never showed up
+  // here until this screen happened to fully unmount and remount. Every
+  // action already local to this screen (buy/hatch/feed/trade) already
+  // calls refreshProfile() itself; this covers the case where the spend
+  // happened somewhere else entirely.
+  useFocusEffect(useCallback(() => { load(); refreshProfile(); }, [load, refreshProfile]));
 
   const activePet = pets.find((p) => p.id === profile?.activePetId) ?? null;
   const ActivePetComponent = activePet ? PET_REGISTRY[activePet.species_key] : null;

@@ -90,7 +90,7 @@ export default function Study() {
   const { show, Feedback } = useFeedback();
   const { prompt, Prompt } = usePrompt();
   const { verify, TaskVerificationModal } = useTaskVerification();
-  const { profile } = useProfile();
+  const { profile, refresh: refreshProfile } = useProfile();
   const flashcardScale = usePressScale();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
 
@@ -105,7 +105,12 @@ export default function Study() {
     const res = await listMyPets();
     if (res.ok) setMyPets(res.data);
   }, []);
-  useFocusEffect(useCallback(() => { loadPet(); }, [loadPet]));
+  // Cross-tab sync gap (beta-testing finding, Aug 2026): useProfile() only
+  // fetches once on mount, and tab screens stay mounted once visited — so
+  // switching the active companion on the Pets tab, then coming here,
+  // showed the OLD companion's glance until this screen happened to fully
+  // unmount and remount. Refetching profile.activePetId on focus too.
+  useFocusEffect(useCallback(() => { loadPet(); refreshProfile(); }, [loadPet, refreshProfile]));
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await loadPet();
