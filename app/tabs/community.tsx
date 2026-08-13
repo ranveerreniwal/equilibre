@@ -13,7 +13,8 @@
 // ============================================================================
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, View, StyleSheet, Pressable, RefreshControl, ActivityIndicator, Animated } from 'react-native';
+import { View, StyleSheet, Pressable, ActivityIndicator, Animated } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, Button, Input, Mini, usePressScale } from '../../lib/ui';
@@ -295,7 +296,12 @@ export default function Community() {
   }
 
   const listHeader = (
-    <>
+    // FlashList v2 has no contentContainerStyle (its own docs warn against
+    // padding on the list's `style` prop — it can mess with recycling), so
+    // the screen's edge padding lives here and on the footer instead. Item
+    // spacing itself is unaffected — Card (lib/ui.tsx) already carries its
+    // own marginBottom, that was never coming from contentContainerStyle.
+    <View style={{ paddingTop: 60, paddingHorizontal: 20 }}>
       <Prompt />
       <Confirm />
       <Text style={{ fontFamily: typography.serifMedium, fontSize: 24, color: palette.text }}>Community</Text>
@@ -343,26 +349,26 @@ export default function Community() {
         style={{ height: 60, textAlignVertical: 'top' }}
       />
       <Button title="Post to community" onPress={post} loading={busy} disabled={composerDisabled} style={{ marginBottom: 6 }} />
-    </>
+    </View>
   );
 
   return (
     <ScreenEnter style={{ backgroundColor: palette.bg }}>
       {/* Feedback uses position:'absolute', which needs the actual screen
           as its positioning context — it used to live inside listHeader,
-          which scrolls away with the FlatList's content. Liking/replying/
+          which scrolls away with the list's content. Liking/replying/
           reporting all fire from cards deep in the feed, so a toast from
           any of those rendered off-screen up near the header. Rendered as
-          a sibling of the FlatList here instead, it stays fixed to the
+          a sibling of the list here instead, it stays fixed to the
           real viewport regardless of scroll position. */}
       <Feedback />
-      <FlatList
+      <FlashList
       style={{ backgroundColor: palette.bg }}
-      contentContainerStyle={styles.wrap}
       data={feed}
       keyExtractor={(p) => p.id}
       ListHeaderComponent={listHeader}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={palette.accent} />}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
       ListEmptyComponent={
         loading ? (
           // The first-ever fetch, still in flight — without this, a slow
@@ -392,31 +398,38 @@ export default function Community() {
           // paddingRight clears the persistent crisis-access button, fixed
           // bottom-right on every screen — same fix as mind.tsx's calming-
           // sounds caption (this one was still clipped, per a live device
-          // check on the Community feed's empty-footer state).
-          <Mini style={{ textAlign: 'center', marginTop: 20, paddingRight: 50 }}>You're all caught up. Check back later for more.</Mini>
-        ) : null
+          // check on the Community feed's empty-footer state). paddingBottom
+          // replicates the old contentContainerStyle's screen-bottom padding
+          // (FlashList v2 has no contentContainerStyle — see listHeader's
+          // own comment above for why this moved here).
+          <Mini style={{ textAlign: 'center', marginTop: 20, paddingRight: 50, paddingBottom: 110 }}>You're all caught up. Check back later for more.</Mini>
+        ) : (
+          <View style={{ paddingBottom: 110 }} />
+        )
       }
       renderItem={({ item: p }) => (
-        <PostCard
-          post={p}
-          alias={nameFor(p.author_id)}
-          isMine={!!profile && p.author_id === profile.id}
-          composerDisabled={composerDisabled}
-          replyOpen={replyTo === p.id}
-          replyBody={replyBody}
-          replyBusy={replyBusy}
-          nameFor={nameFor}
-          isReplyMine={(r) => !!profile && r.author_id === profile.id}
-          onToggleLike={() => onToggleLike(p.id)}
-          onToggleReply={() => { setReplyTo(replyTo === p.id ? null : p.id); setReplyBody(''); }}
-          onChangeReplyBody={setReplyBody}
-          onSubmitReply={() => reply(p.id)}
-          onCancelReply={() => { setReplyTo(null); setReplyBody(''); }}
-          onDeletePost={() => confirmDeletePost(p)}
-          onReportPost={() => reportPost(p)}
-          onDeleteReply={(r) => confirmDeleteReply(p, r)}
-          onReportReply={(r) => reportReply(r)}
-        />
+        <View style={{ paddingHorizontal: 20 }}>
+          <PostCard
+            post={p}
+            alias={nameFor(p.author_id)}
+            isMine={!!profile && p.author_id === profile.id}
+            composerDisabled={composerDisabled}
+            replyOpen={replyTo === p.id}
+            replyBody={replyBody}
+            replyBusy={replyBusy}
+            nameFor={nameFor}
+            isReplyMine={(r) => !!profile && r.author_id === profile.id}
+            onToggleLike={() => onToggleLike(p.id)}
+            onToggleReply={() => { setReplyTo(replyTo === p.id ? null : p.id); setReplyBody(''); }}
+            onChangeReplyBody={setReplyBody}
+            onSubmitReply={() => reply(p.id)}
+            onCancelReply={() => { setReplyTo(null); setReplyBody(''); }}
+            onDeletePost={() => confirmDeletePost(p)}
+            onReportPost={() => reportPost(p)}
+            onDeleteReply={(r) => confirmDeleteReply(p, r)}
+            onReportReply={(r) => reportReply(r)}
+          />
+        </View>
       )}
       />
     </ScreenEnter>
@@ -613,6 +626,5 @@ function ReplyItemRow({
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 20, paddingTop: 60, paddingBottom: 110 },
   banBanner: { borderRadius: 12, padding: 14, marginBottom: 12 },
 });
