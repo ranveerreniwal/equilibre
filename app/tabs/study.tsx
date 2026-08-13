@@ -11,10 +11,10 @@
 // ============================================================================
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { View, ScrollView, Pressable, Modal, StyleSheet, RefreshControl } from 'react-native';
+import { View, ScrollView, Pressable, Modal, StyleSheet, RefreshControl, Animated } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, Pill, CheckItem } from '../../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, Pill, CheckItem, usePressScale } from '../../lib/ui';
 import { Icon } from '../../lib/icons';
 import { colors, typography } from '../../lib/theme';
 import { useFeedback } from '../../lib/useFeedback';
@@ -91,6 +91,7 @@ export default function Study() {
   const { prompt, Prompt } = usePrompt();
   const { verify, TaskVerificationModal } = useTaskVerification();
   const { profile } = useProfile();
+  const flashcardScale = usePressScale();
   const [study, setStudy] = useLocalState(STUDY_KEY, DEFAULT_STUDY);
 
   // The Study companion is now the Pets tab's active pet (server-backed,
@@ -632,14 +633,19 @@ export default function Study() {
           <>
             <Pressable
               onPress={() => setCardFlipped((f) => !f)}
+              onPressIn={flashcardScale.onPressIn}
+              onPressOut={flashcardScale.onPressOut}
               accessibilityRole="button"
               accessibilityLabel={cardFlipped ? `Answer: ${currentCard.back}` : `Question: ${currentCard.front}`}
               accessibilityHint="Double tap to flip the card"
-              style={{
-                minHeight: 130, alignItems: 'center', justifyContent: 'center',
-                backgroundColor: palette.surfaceAlt, borderRadius: 16, marginVertical: 10, padding: 16,
-              }}
             >
+              <Animated.View
+                style={{
+                  minHeight: 130, alignItems: 'center', justifyContent: 'center',
+                  backgroundColor: palette.surfaceAlt, borderRadius: 16, marginVertical: 10, padding: 16,
+                  transform: [{ scale: flashcardScale.scale }],
+                }}
+              >
               <Mini>{cardFlipped ? 'Answer' : 'Question'} · {safeCardIdx + 1}/{orderedDeck.length}</Mini>
               <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 19, color: palette.text, textAlign: 'center', marginTop: 8 }}>
                 {cardFlipped ? currentCard.back : currentCard.front}
@@ -647,6 +653,7 @@ export default function Study() {
               <Mini style={{ marginTop: 10 }}>
                 {currentCardDue ? 'Due now' : `Box ${currentCard.box ?? 1} · reviewed early`} · Tap to flip
               </Mini>
+              </Animated.View>
             </Pressable>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="‹" variant="ghost" size="sm" onPress={() => stepCard(-1)} style={{ width: 44 }} />
