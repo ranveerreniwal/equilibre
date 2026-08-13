@@ -127,7 +127,7 @@ async function handleGET(req: Request): Promise<Response> {
   // H2/0055: `summary` above is computed either way (it's returned to the
   // user's own client regardless of AI use — that's not third-party
   // sharing). What consent actually gates is whether it gets sent to
-  // Anthropic at all — checked against the server's own record now, not a
+  // Groq at all — checked against the server's own record now, not a
   // client-supplied query param.
   if (!(await hasAiConsent(authed))) {
     return json({ reflection: templateFallback(), source: 'template', summary });

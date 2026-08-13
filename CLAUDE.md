@@ -61,7 +61,7 @@ screen — NOT as their own tabs.
 - Work ONE screen at a time. Run `npx tsc` (typecheck) before moving to the next.
 - Custom fonts / native module changes need `npx expo run:ios` (full rebuild), not just reload.
 - JS-only changes: `npx expo start --dev-client` then reload is enough.
-- AI features get working NON-AI fallbacks — no Anthropic key yet.
+- AI features get working NON-AI fallbacks — a Groq key is configured (backend/lib/ai.ts), but every AI route must still degrade cleanly without one.
 - Show me each change before running a build. Commit to git before large changes.
 - Match ORIGINAL.html's copy and structure; don't add or rename features on your own.
 

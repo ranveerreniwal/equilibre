@@ -1,6 +1,6 @@
 // ============================================================================
 // lib/aiConsent.ts — explicit consent gate for sending journal/wellness text
-// to Anthropic (Claude), addressing H1/H2 from the security audit: journal
+// to Groq, addressing H1/H2 from the security audit: journal
 // text and full weekly wellness summaries (mood, wins, streak, task
 // reflections) were being sent to a third party with no consent mechanism
 // at all — a real problem for an app whose users may be minors (COPPA,
@@ -10,7 +10,7 @@
 // doesn't lose the feature: every AI-backed route already has a genuine
 // non-AI template/fallback (this app's own working rule — "AI features get
 // working NON-AI fallbacks"), so a decline just always takes that path
-// instead of ever attempting the Claude call.
+// instead of ever attempting the Groq call.
 //
 // The choice is recorded server-side (migration 0055's ai_data_consent
 // column + record_ai_consent() RPC), not just in local device storage —
@@ -67,7 +67,7 @@ export async function ensureAiConsent(confirm: ConfirmFn): Promise<boolean> {
   return new Promise((resolve) => {
     confirm(
       'Use AI for this?',
-      'This sends your journal text or wellness summary to Anthropic (Claude) to generate a personal response. You can say no and still get a warm, non-AI version instead — nothing is lost either way. You can change this later in Profile.',
+      'This sends your journal text or wellness summary to Groq to generate a personal response. You can say no and still get a warm, non-AI version instead — nothing is lost either way. You can change this later in Profile.',
       [
         // Awaited, not fire-and-forget — the caller makes its API request
         // immediately after this resolves, and that request checks the

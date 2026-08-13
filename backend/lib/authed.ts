@@ -43,7 +43,7 @@ export async function getAuthed(req: Request): Promise<Authed> {
 }
 
 // Whether this user has actually consented (migration 0055's ai_data_consent
-// column) to sending their content to Anthropic — checked here, against the
+// column) to sending their content to Groq — checked here, against the
 // server's own record, rather than trusting a client-supplied flag. Every
 // AI-backed route (journal-prompt, weekly-reflection, verification-questions)
 // must call this before calling callAI() with anything user-written;

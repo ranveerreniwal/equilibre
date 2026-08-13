@@ -54,7 +54,7 @@ export function useTaskVerification() {
     if (!state) return;
     let cancelled = false;
     (async () => {
-      // 0055: task text is user-written content sent to Anthropic just like
+      // 0055: task text is user-written content sent to Groq just like
       // journal entries and weekly summaries — this route previously had no
       // consent ask at all. Same "decided once, remembered" gate as
       // journal.tsx/mind.tsx; the route itself checks the server-recorded

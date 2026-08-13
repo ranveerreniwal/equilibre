@@ -10,8 +10,8 @@ mix of both account types, over about a week.
 
 1. Make sure the app runs for you first (`npm start`, open in Expo Go).
 2. Confirm your Supabase project has all migrations applied (0001–0006).
-3. Decide whether AI features are on. If `ANTHROPIC_API_KEY` is set, journal
-   prompts and the weekly PDF use Claude; if not, they use built-in fallbacks —
+3. Decide whether AI features are on. If `GROQ_API_KEY` is set, journal
+   prompts and the weekly PDF use Groq; if not, they use built-in fallbacks —
    both are fine for beta. Tell testers which mode they're in.
 4. Share the Expo Go link (or a build) plus the one-page "How to start" below.
 

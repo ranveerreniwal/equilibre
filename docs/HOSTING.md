@@ -12,7 +12,7 @@ without spending anything.
 ```
   Expo app (phones)  ──►  Supabase  (Postgres, Auth, RLS)
         │
-        └──►  /api/* routes  ──►  Claude API (optional)
+        └──►  /api/* routes  ──►  Groq API (optional)
                               └─►  Supabase (as the signed-in user)
 ```
 
@@ -54,7 +54,7 @@ anon key is designed to be public; RLS is what protects data).
 **Server-only** (do NOT prefix with `EXPO_PUBLIC_`), added later when you want AI:
 
 ```
-ANTHROPIC_API_KEY=sk-ant-...
+GROQ_API_KEY=gsk_...
 ```
 
 Until that key exists, journal prompts and weekly reflections automatically use
@@ -93,7 +93,7 @@ This project uses Expo Router, whose API routes deploy as serverless functions.
 4. Add environment variables in Vercel's project settings:
    - `EXPO_PUBLIC_SUPABASE_URL`
    - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
-   - `ANTHROPIC_API_KEY` (optional, server-only — add when ready for AI)
+   - `GROQ_API_KEY` (optional, server-only — add when ready for AI)
 5. Deploy. Your API routes are now live at `https://your-app.vercel.app/api/*`.
 
 Point the app at that origin for API calls when you build it for the stores
@@ -123,14 +123,14 @@ Set the API base URL for production builds so the app calls your deployed
 
 ---
 
-## 6. Adding Claude (AI) later
+## 6. Adding Groq (AI) later
 
 When you want adaptive journal prompts and AI-written weekly reflections:
 
-1. Get an API key from console.anthropic.com.
-2. Add `ANTHROPIC_API_KEY` to your server host (Vercel env vars), **not** the app.
-3. Redeploy. The `backend/lib/claude.ts` client picks it up automatically; the
-   fallbacks stop being used. No app update needed.
+1. Get an API key from console.groq.com.
+2. Add `GROQ_API_KEY` to your server host (Vercel env vars), **not** the app.
+3. Redeploy. The `backend/lib/ai.ts` client (model: llama-3.3-70b-versatile)
+   picks it up automatically; the fallbacks stop being used. No app update needed.
 
 ---
 
@@ -145,7 +145,7 @@ When you want adaptive journal prompts and AI-written weekly reflections:
       location. Because location is opt-in, child-controlled, and revocable, and
       journals are never shared, you have a strong story to tell here; write it
       down plainly for parents.
-- [ ] Set rate limits / spend caps on your Anthropic key if AI is on.
+- [ ] Set rate limits / spend caps on your Groq key if AI is on.
 - [ ] Test a full parent+teen linking flow on real devices one more time.
 
 ---

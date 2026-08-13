@@ -69,7 +69,7 @@ Full details in `docs/HOSTING.md`.
 |-------|------|-----|
 | Mobile client | Expo (React Native) | One codebase → iOS + Android + web; easy to test via Expo Go |
 | Backend / DB / Auth | Supabase (Postgres) | Row Level Security enforces privacy at the data layer, not in client code |
-| AI | Claude API, proxied server-side | API key never ships to the client |
+| AI | Groq (llama-3.3-70b-versatile), proxied server-side | API key never ships to the client |
 | GPS | expo-location, consent-gated | Off by default; child controls sharing and can revoke anytime |
 
 ### Why privacy is enforced in the database, not the app
@@ -135,7 +135,7 @@ app/                     # Expo Router screens + API routes
    ```bash
    cp .env.example .env.local
    # fill in EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY
-   # leave ANTHROPIC_API_KEY blank until you have a key
+   # leave GROQ_API_KEY blank until you have a key
    ```
 
 4. **Run**

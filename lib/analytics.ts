@@ -6,7 +6,7 @@
 // PostHog deployment (self-hosted, not PostHog Cloud), so this app's
 // substance-use/mood/journal-adjacent usage data never leaves infrastructure
 // you control. Same "safely no-ops when not configured" pattern as
-// backend/lib/ai.ts's missing GEMINI_API_KEY — analytics is additive, never
+// backend/lib/ai.ts's missing GROQ_API_KEY — analytics is additive, never
 // something a screen depends on to function, and never blocks or throws if
 // the network call fails.
 //

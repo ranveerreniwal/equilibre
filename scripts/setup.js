@@ -38,13 +38,13 @@ async function main() {
   }
 
   const apiKey = await prompt(
-    'Anthropic API key (optional, press Enter to skip): '
+    'Groq API key (optional, press Enter to skip): '
   );
 
   // Create or overwrite .env
   const envContent = `EXPO_PUBLIC_SUPABASE_URL=${supabaseUrl}
 EXPO_PUBLIC_SUPABASE_ANON_KEY=${anonKey}
-${apiKey ? `ANTHROPIC_API_KEY=${apiKey}` : '# ANTHROPIC_API_KEY=sk-ant-... (add later for AI features)'}
+${apiKey ? `GROQ_API_KEY=${apiKey}` : '# GROQ_API_KEY=gsk_... (add later for AI features)'}
 `;
 
   fs.writeFileSync(path.join(__dirname, '..', '.env'), envContent);

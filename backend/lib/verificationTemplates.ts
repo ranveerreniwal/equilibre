@@ -3,7 +3,7 @@
 // verification questions, and the shared types both the fallback and the AI
 // path (app/api/verification-questions+api.ts) use.
 // ----------------------------------------------------------------------------
-// Pure, synchronous, no network calls — this is what runs with no Anthropic
+// Pure, synchronous, no network calls — this is what runs with no Groq
 // key configured, AND what the client falls back to if the API route itself
 // is unreachable (offline), AND what the API route falls back to if the
 // model's response fails validation. One implementation, three fallback

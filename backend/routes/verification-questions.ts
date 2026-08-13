@@ -42,7 +42,7 @@ async function handlePOST(req: Request): Promise<Response> {
   const fallback = () => templateQuestionsFor(taskText, { subjects });
 
   // 0055: this route previously had no consent check at all — the task text
-  // went to Anthropic unconditionally. Same gate as journal-prompt and
+  // went to Groq unconditionally. Same gate as journal-prompt and
   // weekly-reflection now: no consent, straight to the (free, always
   // available) template, same as every other reason this call gets skipped
   // below.
