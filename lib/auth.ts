@@ -364,5 +364,14 @@ function humanize(msg: string): string {
   if (m.includes('invalid login')) return 'Email or password is incorrect.';
   if (m.includes('network')) return 'Network hiccup — check your connection and try again.';
   if (m.includes('rate limit')) return 'Too many attempts. Please wait a moment and retry.';
+  // Native bug-hunt finding (Aug 2026): a malformed/unexpected auth response
+  // (e.g. a 500 whose body Supabase's client can't parse as its usual JSON
+  // error shape) can produce an AuthError whose .message is a raw dump of
+  // the underlying fetch Response — status, headers, Set-Cookie, trace IDs.
+  // Falling through to `return msg` put that verbatim on screen. None of
+  // the patterns above are unbounded/attacker-influenced, so only THIS
+  // final fallback needs a length+shape guard: anything that doesn't read
+  // like a short, human-authored sentence gets a generic message instead.
+  if (msg.length > 160 || /[{}<>]|\r|\n/.test(msg)) return 'Something went wrong. Please try again.';
   return msg;
 }

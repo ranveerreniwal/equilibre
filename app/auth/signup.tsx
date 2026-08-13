@@ -191,7 +191,15 @@ export default function SignUp() {
             onChangeText={setPassword}
             password
             autoComplete="password-new"
-            textContentType="newPassword"
+            // Native bug-hunt finding (Aug 2026): textContentType="newPassword"
+            // triggers iOS's "Use Strong Password?" suggestion sheet, and
+            // dismissing it with an outside tap (the natural next action —
+            // tapping a checkbox or the submit button) can desync the native
+            // UITextField's buffer from React state, silently truncating the
+            // typed password down to just the last keystroke. "password"
+            // (same as the working Sign In field) skips that suggestion UI
+            // entirely, trading a minor nicety for not corrupting the field.
+            textContentType="password"
             returnKeyType={ageGroup === 'below18' ? 'next' : 'done'}
             onSubmitEditing={() => (ageGroup === 'below18' ? codeRef.current?.focus() : submit())}
             blurOnSubmit={ageGroup !== 'below18'}
