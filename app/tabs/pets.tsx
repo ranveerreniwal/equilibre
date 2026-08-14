@@ -14,8 +14,7 @@
 // ============================================================================
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { View, Pressable, Animated, Easing, StyleSheet } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
+import { View, Pressable, Animated, Easing, StyleSheet, FlatList } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Pill } from '../../lib/ui';
@@ -421,13 +420,13 @@ export default function Pets() {
       && (!offer.want_rarity || p.rarity === offer.want_rarity),
     );
 
-  // FlashList v2 has no contentContainerStyle (its own docs warn against
-  // padding on the list's style prop -- it can mess with recycling), so the
-  // screen's edge padding lives on listHeader/listFooter/each grid cell
-  // instead of one shared wrap style. Split at the collection grid: the
-  // grid tiles themselves are FlashList's data/renderItem/numColumns, so
-  // the screen reads as one continuous scroll exactly like the old
-  // ScrollView did, just with the collection specifically virtualized.
+  // Edge padding lives on listHeader/listFooter/each grid cell rather than
+  // one shared contentContainerStyle — kept from the earlier FlashList
+  // structure since it works identically under FlatList and reverting it
+  // would be a bigger, riskier diff than necessary. Split at the collection
+  // grid: the grid tiles themselves are FlatList's data/renderItem/
+  // numColumns, so the screen reads as one continuous scroll exactly like
+  // the old ScrollView did, just with the collection specifically virtualized.
   const listHeader = (
     <View style={{ paddingTop: 60, paddingHorizontal: 20 }}>
       <Prompt />
@@ -655,7 +654,7 @@ export default function Pets() {
   return (
     <ScreenEnter style={{ backgroundColor: palette.bg }}>
       <Feedback />
-      <FlashList
+      <FlatList
         style={{ backgroundColor: palette.bg }}
         data={pets}
         keyExtractor={(p) => p.id}
@@ -711,7 +710,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 20 },
   catLogo: { width: 34, height: 34, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   offerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  // Grid cell spacing: FlashList's numColumns computes each column's width
+  // Grid cell spacing: FlatList's numColumns computes each column's width
   // itself (a manual '31%' width, the old flexWrap approach, isn't
   // respected), so inter-item gap moves to margin on each cell instead of
   // the removed flexWrap View's `gap: 10`. Horizontal margin is halved
