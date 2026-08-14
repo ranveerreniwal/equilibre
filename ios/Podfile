@@ -67,6 +67,20 @@ target 'quilibre' do
         end
       end
     end
+
+    # Xcode 16's explicit-module dependency scanner fails on lottie-ios/
+    # lottie-react-native with "Clang dependency scanning failure ...
+    # jsi.h ... 'cassert' file not found" — the module-only scan pass
+    # compiles jsi.h's C++ standard headers without a C++ standard/library
+    # set, so <cassert> resolves as if this were a C compile. Declaring
+    # both explicitly on every pod target gives the scanner what it needs
+    # regardless of which module triggers the jsi.h include.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |config|
+        config.build_settings['CLANG_CXX_LANGUAGE_STANDARD'] = 'c++20'
+        config.build_settings['CLANG_CXX_LIBRARY'] = 'libc++'
+      end
+    end
   end
 
   post_integrate do |installer|
