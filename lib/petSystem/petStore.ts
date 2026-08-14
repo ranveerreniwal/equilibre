@@ -163,10 +163,23 @@ export async function acceptTradeOffer(offerId: string, offeringPetId?: string):
 
 // suggested_trade_price (migration 0083) — a real, live-computed price
 // against current marketplace state (open want-offers vs. how many of
-// that species currently exist), never fabricated. null if the RPC isn't
-// available yet (migration not applied) or the species is unrecognized —
-// callers should treat that as "no suggestion," not an error to surface.
+// that species currently exist), never fabricated. null if unavailable
+// (neither the Edge Function nor the RPC deployed yet) or the species is
+// unrecognized — callers should treat that as "no suggestion," not an
+// error to surface.
+//
+// Task #322: this logic now lives primarily in the suggested-trade-price
+// Edge Function (supabase/functions/), migrated off Postgres since it's a
+// stable, no-lock read — safe to move, unlike anything in this schema that
+// depends on a single-transaction advisory/row lock to stay race-safe.
+// Prefers the Edge Function; falls back to the original RPC (still
+// present, unused once the function is deployed) if it 404s or errors, so
+// this is safe to ship before the function is actually deployed and needs
+// no further client change once it is.
 export async function getSuggestedTradePrice(speciesKey: SpeciesId): Promise<number | null> {
+  const fn = await supabase.functions.invoke('suggested-trade-price', { body: { species_key: speciesKey } });
+  if (!fn.error && fn.data && typeof fn.data.price === 'number') return fn.data.price;
+
   const { data, error } = await supabase.rpc('suggested_trade_price', { p_species_key: speciesKey });
   if (error || typeof data !== 'number') return null;
   return data;

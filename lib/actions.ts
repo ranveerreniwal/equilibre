@@ -789,11 +789,20 @@ export async function loadBadgeStats(): Promise<{
 // "N moments of focus shared today" line. Aggregate-only (migration 0081),
 // same anonymity posture as post_like_counts(): a single cross-user count,
 // never a breakdown. Returns null (hide the stat entirely) both on a real
-// error and if the migration hasn't been applied to this database yet
-// (PGRST202/42883, "function does not exist") — same graceful-degradation
-// shape as every AI feature's non-AI fallback, nothing to alarm the user
-// with here either way.
+// error and if neither the Edge Function nor the RPC is available yet
+// (migration/deploy not applied) — same graceful-degradation shape as
+// every AI feature's non-AI fallback, nothing to alarm the user with
+// either way.
+//
+// Task #322: primary logic now lives in the community-pulse-today Edge
+// Function (supabase/functions/) — a stable, no-lock read, so safe to
+// move off Postgres unlike anything in this schema depending on a
+// single-transaction advisory/row lock. Falls back to the original RPC
+// (still present, unused once deployed) if the function 404s or errors.
 export async function getCommunityPulseToday(): Promise<number | null> {
+  const fn = await supabase.functions.invoke('community-pulse-today');
+  if (!fn.error && fn.data && typeof fn.data.pulse === 'number') return fn.data.pulse;
+
   const { data, error } = await supabase.rpc('community_pulse_today');
   if (error || typeof data !== 'number') return null;
   return data;
