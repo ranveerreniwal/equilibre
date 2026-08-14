@@ -276,8 +276,13 @@ grant  execute on function public.guild_roster(uuid) to authenticated;
 -- skip). Recomputes the caller's guild's pooled_xp SERVER-SIDE (never trusts
 -- a client-supplied number or badge_key — the exact gap 0073 closed for the
 -- original per-user badge conditions) and awards a badge to every CURRENT
--- member once a threshold is crossed. Idempotent via user_badges' existing
--- unique(user_id, badge_key) — safe to call as often as the client likes.
+-- member who has personally contributed at least 1 XP since joining, once
+-- the guild's pool crosses a threshold. That contribution floor matters:
+-- without it, someone could join a big active guild seconds after it
+-- crosses 20000 and walk away with the gold badge for zero effort of their
+-- own — exactly the shape of exploit Batch 2's audit closed everywhere
+-- else in this schema. Idempotent via user_badges' existing unique(user_id,
+-- badge_key) — safe to call as often as the client likes.
 -- ----------------------------------------------------------------------------
 create or replace function public.check_guild_milestones()
 returns void
@@ -310,6 +315,10 @@ begin
     select gm.user_id, v_badge_key
     from public.guild_members gm
     where gm.guild_id = v_guild_id
+      and exists (
+        select 1 from public.xp_ledger xl
+        where xl.user_id = gm.user_id and xl.created_at >= gm.joined_at and xl.delta > 0
+      )
     on conflict (user_id, badge_key) do nothing;
 end;
 $$;
