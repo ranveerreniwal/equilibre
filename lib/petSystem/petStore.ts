@@ -38,6 +38,7 @@ export interface TradeOffer {
   offer_pet_id: string;
   want_rarity: RarityTier | null;
   want_species: SpeciesId | null; // migration 0080 onward
+  ask_petals: number | null; // migration 0083 onward — set means "pay Petals", never alongside want_rarity/want_species
   status: 'open' | 'accepted' | 'cancelled';
   created_at: string;
   // Joined in listTradeOffers for display — the offered pet's own details.
@@ -124,17 +125,18 @@ export async function listTradeOffers(): Promise<ActionResult<TradeOffer[]>> {
   return { ok: true, data: (data ?? []) as unknown as TradeOffer[] };
 }
 
-// wantRarity and wantSpecies are mutually exclusive in practice (the UI only
-// ever sets one), but both are passed through independently — the server
-// (migration 0080's create_trade_offer/accept_trade_offer) is the actual
-// source of truth for matching, this is just a thin wrapper.
+// wantRarity/wantSpecies (barter) and askPetals (a real Petals-priced
+// listing, migration 0083) are mutually exclusive — the UI only ever sets
+// one mode, but the server (create_trade_offer) is the actual source of
+// truth for that rule, this is just a thin wrapper either way.
 export async function createTradeOffer(
   petId: string,
   wantRarity: RarityTier | null,
   wantSpecies: SpeciesId | null = null,
+  askPetals: number | null = null,
 ): Promise<ActionResult<string>> {
   const { data, error } = await supabase.rpc('create_trade_offer', {
-    p_pet_id: petId, p_want_rarity: wantRarity, p_want_species: wantSpecies,
+    p_pet_id: petId, p_want_rarity: wantRarity, p_want_species: wantSpecies, p_ask_petals: askPetals,
   });
   if (error) return { ok: false, error: error.message };
   return { ok: true, data: data as string };
@@ -146,10 +148,28 @@ export async function cancelTradeOffer(offerId: string): Promise<ActionResult> {
   return { ok: true, data: undefined };
 }
 
-export async function acceptTradeOffer(offerId: string, offeringPetId: string): Promise<ActionResult> {
-  const { error } = await supabase.rpc('accept_trade_offer', { p_offer_id: offerId, p_offering_pet_id: offeringPetId });
-  if (error) return { ok: false, error: error.message };
+// offeringPetId is only omitted against a Petals-priced listing (paying
+// instead of offering a pet back) — the server rejects the mismatch either
+// direction (a pet offered against a Petals ask, or no pet against a
+// barter ask), this is just a thin wrapper.
+export async function acceptTradeOffer(offerId: string, offeringPetId?: string): Promise<ActionResult> {
+  const { error } = await supabase.rpc('accept_trade_offer', { p_offer_id: offerId, p_offering_pet_id: offeringPetId ?? null });
+  if (error) {
+    if (error.message.includes('INSUFFICIENT_PETALS')) return { ok: false, error: "You don't have enough Petals for that trade yet." };
+    return { ok: false, error: error.message };
+  }
   return { ok: true, data: undefined };
+}
+
+// suggested_trade_price (migration 0083) — a real, live-computed price
+// against current marketplace state (open want-offers vs. how many of
+// that species currently exist), never fabricated. null if the RPC isn't
+// available yet (migration not applied) or the species is unrecognized —
+// callers should treat that as "no suggestion," not an error to surface.
+export async function getSuggestedTradePrice(speciesKey: SpeciesId): Promise<number | null> {
+  const { data, error } = await supabase.rpc('suggested_trade_price', { p_species_key: speciesKey });
+  if (error || typeof data !== 'number') return null;
+  return data;
 }
 
 // Combine 4 Full Grown pets of the same species + neon tier into one glowing

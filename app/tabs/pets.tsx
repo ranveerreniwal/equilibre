@@ -32,6 +32,7 @@ import {
   UserPet, UserEgg, TradeOffer,
   listMyPets, listMyEggs, buyEgg, setActivePet, renamePet, feedPet, FEED_COST, FEED_CARE,
   listTradeOffers, createTradeOffer, cancelTradeOffer, acceptTradeOffer, combineNeon,
+  getSuggestedTradePrice,
 } from '../../lib/petSystem/petStore';
 import { PetWorld, PetSpeciesRow, listWorlds, listSpecies, listMyUnlockedWorlds, unlockWorld } from '../../lib/petSystem/worldStore';
 import { WorldSwitcher } from '../../lib/petSystem/WorldSwitcher';
@@ -280,7 +281,7 @@ export default function Pets() {
   // Pincho — same single free-text prompt, but the input can be either a
   // rarity name or a species name, matched against SPECIES_INFO's display
   // names (the same names users actually see on pet cards) case-insensitively.
-  function onOfferTrade(pet: UserPet) {
+  function onOfferTradeBarter(pet: UserPet) {
     prompt(
       'Offer this pet for trade',
       'What do you want in return? A rarity (Common, Rare, ...) or a species name (Bao, Miso, ...). Leave blank for any.',
@@ -314,6 +315,43 @@ export default function Pets() {
     );
   }
 
+  // Market arbitrage (beta-testing feature pass, Aug 2026): sell a pet for
+  // Petals instead of bartering pet-for-pet. suggestedTradePrice is a real,
+  // live-computed number (migration 0083's suggested_trade_price — current
+  // open demand for this species vs. how many exist right now), never a
+  // fabricated one; it's a starting suggestion the seller can still
+  // override, same as any real marketplace listing price.
+  async function onOfferTradeForPetals(pet: UserPet) {
+    const suggested = await getSuggestedTradePrice(pet.species_key);
+    prompt(
+      `Sell ${petDisplayName(pet)} for Petals`,
+      suggested != null
+        ? `Suggested asking price right now: ${suggested} Petals (based on current demand). Enter your asking price.`
+        : 'Enter your asking price in Petals.',
+      async (text) => {
+        const price = parseInt((text ?? '').trim(), 10);
+        if (!Number.isInteger(price) || price <= 0) {
+          return show('Enter a whole number of Petals greater than 0.', 'error');
+        }
+        const res = await createTradeOffer(pet.id, null, null, price);
+        if (!res.ok) return show(res.error, 'error');
+        show(`Listed for ${price} Petals`, 'success');
+        load();
+      },
+      'plain-text',
+      suggested != null ? String(suggested) : '',
+      'number-pad',
+    );
+  }
+
+  function onOfferTrade(pet: UserPet) {
+    confirm(`Offer ${petDisplayName(pet)} for trade`, 'Barter it for another pet, or list it for Petals?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sell for Petals', onPress: () => onOfferTradeForPetals(pet) },
+      { text: 'Barter for a pet', onPress: () => onOfferTradeBarter(pet) },
+    ]);
+  }
+
   function onCancelOffer(offer: TradeOffer) {
     confirm('Cancel this trade offer?', undefined, [
       { text: 'Keep it', style: 'cancel' },
@@ -335,6 +373,30 @@ export default function Pets() {
     show('Trade complete!', 'success');
     load();
     refreshProfile();
+  }
+
+  // Buying a Petals-priced listing spends real Petals immediately (unlike
+  // the barter path, there's no picking-a-pet step to double as a pause
+  // point) — confirmed first since it's the app's one trade path with a
+  // real, irreversible cost attached.
+  function onBuyWithPetals(offer: TradeOffer) {
+    if (!offer.ask_petals) return;
+    confirm(
+      `Buy for ${offer.ask_petals} Petals?`,
+      offer.offer_pet ? `You'll get ${petDisplayName(offer.offer_pet)}.` : undefined,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Buy', onPress: async () => {
+            const res = await acceptTradeOffer(offer.id);
+            if (!res.ok) return show(res.error, 'error');
+            show('Trade complete!', 'success');
+            load();
+            refreshProfile();
+          },
+        },
+      ],
+    );
   }
 
   // Which species can drop from a given tier in the currently-selected
@@ -531,7 +593,9 @@ export default function Pets() {
             <View key={o.id} style={styles.offerRow}>
               <Text style={{ color: palette.text, flex: 1 }}>
                 {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${petDisplayName(o.offer_pet)}` : 'Your pet'}
-                {' → wants '}{o.want_species ? SPECIES_INFO[o.want_species].name : o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
+                {o.ask_petals
+                  ? ` → asking ${o.ask_petals} Petals`
+                  : ` → wants ${o.want_species ? SPECIES_INFO[o.want_species].name : o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}`}
               </Text>
               <Button title="Cancel" variant="ghost" size="sm" fullWidth={false} onPress={() => onCancelOffer(o)} />
             </View>
@@ -552,16 +616,22 @@ export default function Pets() {
             <View style={styles.offerRow}>
               <Text style={{ color: palette.text, flex: 1 }}>
                 {o.offer_pet ? `${SPECIES_INFO[o.offer_pet.species_key].emoji} ${RARITY_LABEL[o.offer_pet.rarity]} ${petDisplayName(o.offer_pet)}` : 'A pet'}
-                {' → wants '}{o.want_species ? SPECIES_INFO[o.want_species].name : o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}
+                {o.ask_petals
+                  ? ` → ${o.ask_petals} Petals`
+                  : ` → wants ${o.want_species ? SPECIES_INFO[o.want_species].name : o.want_rarity ? RARITY_LABEL[o.want_rarity] : 'anything'}`}
               </Text>
-              <Button
-                title="Accept"
-                size="sm"
-                fullWidth={false}
-                onPress={() => { setAcceptingOfferId(o.id); setOfferingPetPicker(true); }}
-              />
+              {o.ask_petals ? (
+                <Button title="Buy" size="sm" fullWidth={false} onPress={() => onBuyWithPetals(o)} />
+              ) : (
+                <Button
+                  title="Accept"
+                  size="sm"
+                  fullWidth={false}
+                  onPress={() => { setAcceptingOfferId(o.id); setOfferingPetPicker(true); }}
+                />
+              )}
             </View>
-            {acceptingOfferId === o.id && offeringPetPicker && (
+            {!o.ask_petals && acceptingOfferId === o.id && offeringPetPicker && (
               <View style={{ marginTop: 8, gap: 6 }}>
                 <Mini>Offer one of your pets in return:</Mini>
                 {eligibleForAccept(o).length === 0 ? (
