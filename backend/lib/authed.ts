@@ -130,7 +130,11 @@ export function badRequest(error: { message: string }): Response {
 }
 
 export function serverError(context: string, error: { message: string }, clientMessage: string): Response {
-  console.error(`[${context}]`, error.message);
+  // Format string kept as a true constant literal ('%s' substitutions, not
+  // template-literal interpolation) so neither context nor error.message can
+  // ever be misread as a format specifier by util.format, regardless of what
+  // either contains — same output, no log-forging surface (Semgrep audit).
+  console.error('[%s] %s', context, error.message);
   return json({ error: clientMessage }, 500);
 }
 
