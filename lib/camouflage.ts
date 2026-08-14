@@ -13,50 +13,59 @@
 // is itself a way out of a bad moment, and a "still hidden" flag surviving a
 // relaunch could strand someone in the decoy screen with no obvious way back
 // if something about the trigger misfires.
+//
+// Backed by a Zustand store (task #323) instead of two hand-rolled Sets of
+// callbacks — same external API (getCamouflageEnabled/setCamouflageEnabled/
+// onCamouflageEnabledChange/isHidden/setHidden/onHiddenChange), unchanged
+// for every existing call site. The two pieces of state (persisted
+// `enabled` preference, runtime-only `hidden`) live in one store since
+// they're read/written independently but share the same subscribe shape.
 // ============================================================================
 
+import { create } from 'zustand';
+import { subscribeWithSelector } from 'zustand/middleware';
 import { getJSON, setJSON } from './localStore';
 
 export const CAMOUFLAGE_PREF_KEY = 'eq_camouflage_pref_v1';
 export interface CamouflagePrefState { enabled: boolean }
 export const DEFAULT_CAMOUFLAGE_PREF: CamouflagePrefState = { enabled: false };
 
+interface CamouflageStore {
+  enabled: boolean;
+  hidden: boolean;
+}
+
+const useCamouflageStore = create<CamouflageStore>()(
+  subscribeWithSelector((): CamouflageStore => ({ enabled: false, hidden: false })),
+);
+
 // Reactive, not just a one-off read — Settings' toggle and
 // CamouflageOverlay's shake listener are two independent mounts, and the
 // listener needs to start/stop the instant the toggle changes, not just on
-// the next app launch. Same pub-sub shape as `hidden` below.
-let enabledCache = false;
-const enabledListeners = new Set<(enabled: boolean) => void>();
-
+// the next app launch.
 export async function getCamouflageEnabled(): Promise<boolean> {
-  enabledCache = (await getJSON(CAMOUFLAGE_PREF_KEY, DEFAULT_CAMOUFLAGE_PREF)).enabled;
-  return enabledCache;
+  const enabled = (await getJSON(CAMOUFLAGE_PREF_KEY, DEFAULT_CAMOUFLAGE_PREF)).enabled;
+  useCamouflageStore.setState({ enabled });
+  return enabled;
 }
 export async function setCamouflageEnabled(enabled: boolean): Promise<void> {
   await setJSON(CAMOUFLAGE_PREF_KEY, { enabled });
-  enabledCache = enabled;
-  enabledListeners.forEach((cb) => cb(enabled));
+  useCamouflageStore.setState({ enabled });
 }
 export function onCamouflageEnabledChange(cb: (enabled: boolean) => void): () => void {
-  enabledListeners.add(cb);
-  return () => enabledListeners.delete(cb);
+  return useCamouflageStore.subscribe((s) => s.enabled, cb);
 }
 
 // Runtime-only "currently hidden" signal — module-scoped so
 // lib/CamouflageOverlay.tsx (mounted once at the root) is the one and only
-// place that reads/writes it, same pub-sub shape as lib/levelUpBus.ts.
-let hidden = false;
-const listeners = new Set<(hidden: boolean) => void>();
-
+// place that reads/writes it.
 export function isHidden(): boolean {
-  return hidden;
+  return useCamouflageStore.getState().hidden;
 }
 export function setHidden(next: boolean) {
-  if (next === hidden) return;
-  hidden = next;
-  listeners.forEach((cb) => cb(hidden));
+  if (next === useCamouflageStore.getState().hidden) return;
+  useCamouflageStore.setState({ hidden: next });
 }
 export function onHiddenChange(cb: (hidden: boolean) => void): () => void {
-  listeners.add(cb);
-  return () => listeners.delete(cb);
+  return useCamouflageStore.subscribe((s) => s.hidden, cb);
 }

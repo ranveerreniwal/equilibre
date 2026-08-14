@@ -12,22 +12,39 @@
 // on every profile fetch, including the very first one — knownXp starts
 // null, so a fresh app open never false-triggers a celebration for XP the
 // user already had before this session).
+//
+// Backed by a Zustand store (task #323) instead of a hand-rolled Set of
+// callbacks — same external API (recordXp/getKnownXp/onLevelUp), so every
+// existing call site is unchanged. levelUpSeq is a monotonic counter
+// bumped only on a real level-up (never on every recordXp call), so
+// subscribers fire exactly once per crossing, same as before.
 // ============================================================================
 
+import { create } from 'zustand';
+import { subscribeWithSelector } from 'zustand/middleware';
 import { levelForXp } from './xp';
 
-let knownXp: number | null = null;
-const listeners = new Set<(level: number) => void>();
+interface LevelUpStore {
+  knownXp: number | null;
+  levelUpSeq: number;
+  lastLevel: number | null;
+}
+
+const useLevelUpStore = create<LevelUpStore>()(
+  subscribeWithSelector((): LevelUpStore => ({ knownXp: null, levelUpSeq: 0, lastLevel: null })),
+);
 
 export function recordXp(newXp: number): void {
+  const { knownXp } = useLevelUpStore.getState();
   if (knownXp !== null) {
     const before = levelForXp(knownXp);
     const after = levelForXp(newXp);
     if (after > before) {
-      listeners.forEach((cb) => cb(after));
+      useLevelUpStore.setState((s) => ({ knownXp: newXp, levelUpSeq: s.levelUpSeq + 1, lastLevel: after }));
+      return;
     }
   }
-  knownXp = newXp;
+  useLevelUpStore.setState({ knownXp: newXp });
 }
 
 // Beta-testing finding (Aug 2026): screens showed a hardcoded "+N XP" toast
@@ -40,10 +57,15 @@ export function recordXp(newXp: number): void {
 // total — not guessing client-side the way saveValues()'s xpAwarded (a
 // different, pre-existing flag) does.
 export function getKnownXp(): number | null {
-  return knownXp;
+  return useLevelUpStore.getState().knownXp;
 }
 
 export function onLevelUp(cb: (level: number) => void): () => void {
-  listeners.add(cb);
-  return () => listeners.delete(cb);
+  return useLevelUpStore.subscribe(
+    (s) => s.levelUpSeq,
+    () => {
+      const { lastLevel } = useLevelUpStore.getState();
+      if (lastLevel !== null) cb(lastLevel);
+    },
+  );
 }

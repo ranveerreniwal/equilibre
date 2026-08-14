@@ -12,22 +12,31 @@
 // self-corrects the next time any request succeeds — a fine trade against
 // adding a native networking module for something the app mostly needs as a
 // gentle heads-up, not a hard gate.
+//
+// Backed by a Zustand store (task #323) instead of a hand-rolled Set of
+// callbacks — same external API (reportNetworkResult/isOffline/
+// onOfflineChange), unchanged for every existing call site.
 // ============================================================================
 
-let offline = false;
-const listeners = new Set<(offline: boolean) => void>();
+import { create } from 'zustand';
+import { subscribeWithSelector } from 'zustand/middleware';
+
+interface OfflineStore {
+  offline: boolean;
+}
+
+const useOfflineStore = create<OfflineStore>()(subscribeWithSelector((): OfflineStore => ({ offline: false })));
 
 export function reportNetworkResult(ok: boolean) {
+  const { offline } = useOfflineStore.getState();
   if (ok === !offline) return;
-  offline = !ok;
-  listeners.forEach((cb) => cb(offline));
+  useOfflineStore.setState({ offline: !ok });
 }
 
 export function isOffline(): boolean {
-  return offline;
+  return useOfflineStore.getState().offline;
 }
 
 export function onOfflineChange(cb: (offline: boolean) => void): () => void {
-  listeners.add(cb);
-  return () => listeners.delete(cb);
+  return useOfflineStore.subscribe((s) => s.offline, cb);
 }

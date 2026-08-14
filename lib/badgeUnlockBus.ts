@@ -10,17 +10,38 @@
 // against each badge's live condition) to decide whether to fire the
 // record_badge_earned RPC — emitBadgeUnlocked() just piggybacks on that same
 // already-deduped signal instead of re-deriving it.
+//
+// Backed by a Zustand store (task #323) instead of a hand-rolled Set of
+// callbacks — same external API (emitBadgeUnlocked/onBadgeUnlocked). seq is
+// a monotonic counter bumped on every emit, including two of the same
+// badge in a row (shouldn't happen given the caller's own dedupe, but this
+// stays edge-triggered either way rather than silently swallowing a
+// same-value "change").
 // ============================================================================
 
+import { create } from 'zustand';
+import { subscribeWithSelector } from 'zustand/middleware';
 import { BadgeDef } from './badges';
 
-const listeners = new Set<(badge: BadgeDef) => void>();
+interface BadgeUnlockStore {
+  seq: number;
+  lastBadge: BadgeDef | null;
+}
+
+const useBadgeUnlockStore = create<BadgeUnlockStore>()(
+  subscribeWithSelector((): BadgeUnlockStore => ({ seq: 0, lastBadge: null })),
+);
 
 export function emitBadgeUnlocked(badge: BadgeDef): void {
-  listeners.forEach((cb) => cb(badge));
+  useBadgeUnlockStore.setState((s) => ({ seq: s.seq + 1, lastBadge: badge }));
 }
 
 export function onBadgeUnlocked(cb: (badge: BadgeDef) => void): () => void {
-  listeners.add(cb);
-  return () => listeners.delete(cb);
+  return useBadgeUnlockStore.subscribe(
+    (s) => s.seq,
+    () => {
+      const { lastBadge } = useBadgeUnlockStore.getState();
+      if (lastBadge) cb(lastBadge);
+    },
+  );
 }
