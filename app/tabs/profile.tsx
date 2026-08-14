@@ -509,6 +509,7 @@ export default function ProfileScreen() {
       <Button title="Journal" variant="ghost" size="sm" onPress={() => router.push('/journal')} style={{ marginBottom: 8 }} />
       {/* Pets has its own tab (app/tabs/pets.tsx) — no entry point needed here. */}
       <Button title="Check-in partners" icon="community" variant="ghost" size="sm" onPress={() => router.push('/friends')} style={{ marginBottom: 8 }} />
+      <Button title="Guilds" icon="shield" variant="ghost" size="sm" onPress={() => router.push('/guilds')} style={{ marginBottom: 8 }} />
       <Button title="Family" variant="ghost" size="sm" onPress={() => router.push('/family')} style={{ marginBottom: 8 }} />
       <Button title="Wisdom" variant="ghost" size="sm" onPress={() => router.push('/quotes')} style={{ marginBottom: 8 }} />
       <Button title="Support" icon="lifering" variant="ghost" size="sm" onPress={() => router.push('/support')} />
