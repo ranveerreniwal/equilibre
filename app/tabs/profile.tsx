@@ -41,6 +41,7 @@ import {
 import { levelProgress } from '../../lib/xp';
 import { setAiConsent } from '../../lib/aiConsent';
 import { setNotifsEnabled, requestNotifPermission, reconcileNotifsEnabled, getNotifPermissionStatus } from '../../lib/notifications';
+import { getHealthSyncState, enableHealthSync, disableHealthSync, healthSyncAvailable } from '../../lib/healthSync';
 import { getDoomscrollEnabled, setDoomscrollEnabled } from '../../lib/doomscroll';
 import { useLocalState, sanitizeName } from '../../lib/localStore';
 import { ScreenEnter } from '../../lib/ScreenEnter';
@@ -97,6 +98,7 @@ export default function ProfileScreen() {
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const [notifsEnabled, setNotifsEnabledState] = useState(false);
   const [doomscrollEnabled, setDoomscrollEnabledState] = useState(false);
+  const [healthSyncEnabled, setHealthSyncEnabledState] = useState(false);
   const [aiConsentEnabled, setAiConsentEnabled] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [toneState, setToneState] = useLocalState(TONE_KEY, DEFAULT_TONE);
@@ -108,6 +110,7 @@ export default function ProfileScreen() {
     setInventory(await getInventory());
     setNotifsEnabledState(await reconcileNotifsEnabled());
     setDoomscrollEnabledState(await getDoomscrollEnabled());
+    setHealthSyncEnabledState((await getHealthSyncState()).enabled);
     // Longest ever, not the current run — a streak that broke yesterday
     // still deserves to be shown here, not reset to 0 alongside it.
     setLongestStreak((await getPersonalRecords()).longestStreakEver);
@@ -193,6 +196,35 @@ export default function ProfileScreen() {
     }
     await setDoomscrollEnabled(true);
     setDoomscrollEnabledState(true);
+  }
+
+  // Health sync (beta-testing feature pass, Aug 2026) — off by default,
+  // same explain-before-the-OS-dialog pattern as Reminders/wind-down
+  // above, since this asks for a genuinely more sensitive OS permission
+  // (Health/Fit data) than either of those.
+  async function onToggleHealthSync(next: boolean) {
+    if (!next) {
+      await disableHealthSync();
+      setHealthSyncEnabledState(false);
+      return;
+    }
+    if (!healthSyncAvailable()) {
+      return show('Not available on this device.', 'error');
+    }
+    confirm(
+      'Sync Health data?',
+      "Équilibre will read your outdoor time and sleep from Health to award XP automatically — read-only, never written back, and you can turn this off anytime.",
+      [
+        { text: 'Not now', style: 'cancel' },
+        {
+          text: 'Turn on', onPress: async () => {
+            const res = await enableHealthSync();
+            if (!res.ok) return show(res.error ?? 'Could not enable Health sync.', 'error');
+            setHealthSyncEnabledState(true);
+          },
+        },
+      ],
+    );
   }
 
   // H1/H2: lets the earlier journal/reflection consent choice be revisited
@@ -334,6 +366,19 @@ export default function ProfileScreen() {
         </View>
         <Switch value={doomscrollEnabled} onValueChange={onToggleDoomscroll} />
       </Card>
+
+      {healthSyncAvailable() && (
+        <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+            <Icon name="heart" size={20} color={palette.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700', fontSize: 13.5, color: palette.text }}>Health sync</Text>
+              <Mini>Read-only outdoor time &amp; sleep from Health, XP awarded automatically</Mini>
+            </View>
+          </View>
+          <Switch value={healthSyncEnabled} onValueChange={onToggleHealthSync} />
+        </Card>
+      )}
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>

@@ -41,7 +41,14 @@
           "microphonePermission": false
         }
       ],
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "react-native-health",
+        {
+          "healthSharePermission": "Équilibre uses outdoor time and sleep from Health to award XP automatically for the Touch Grass mission and rest — only if you turn this on in Profile, and only ever read, never written back to Health."
+        }
+      ],
+      "react-native-google-fit"
     ],
     "ios": {
       "supportsTablet": true,
