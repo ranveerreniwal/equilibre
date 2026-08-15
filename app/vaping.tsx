@@ -16,7 +16,7 @@ import React from 'react';
 import { View, ScrollView, Pressable, StyleSheet, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton, usePressScale } from '../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton, usePressScale, AnimatedNumber } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
@@ -31,6 +31,7 @@ import { shouldOfferProactiveSupport } from '../lib/triggerAwareSupport';
 import { toneText } from '../lib/tone';
 import { Lungs } from '../lib/recovery/Lungs';
 import { VAPING_MILESTONES, currentVapingMilestones } from '../lib/recovery/vapingTimeline';
+import { useMilestoneCelebration, MilestoneCelebrationBanner } from '../lib/recovery/MilestoneCelebration';
 import { ScreenEnter } from '../lib/ScreenEnter';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -88,6 +89,7 @@ export default function VapingScreen() {
   const puffsAvoided = freeDaysCount * vape.puffsPerPod;
   const vapeFreeStreak = currentVapeFreeStreak(vape.weekLog);
   const { reached: reachedMilestone, next: nextMilestone } = currentVapingMilestones(vapeFreeStreak);
+  const celebratingMilestone = useMilestoneCelebration(reachedMilestone?.id);
   // Gentle, proactive — mirrors app/alcohol.tsx's usage exactly (research
   // review, Aug 2026): only surfaces when today's real weekday has a
   // genuine, well-sampled history of being harder, and only in the
@@ -176,8 +178,8 @@ export default function VapingScreen() {
       )}
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
-        <StatBox label="Saved" value={`₹${moneySaved.toLocaleString()}`} />
-        <StatBox label="Puffs avoided" value={puffsAvoided.toLocaleString()} />
+        <StatBox label="Saved" value={<AnimatedNumber value={moneySaved} formatter={(n) => `₹${n.toLocaleString()}`} />} />
+        <StatBox label="Puffs avoided" value={<AnimatedNumber value={puffsAvoided} />} />
       </View>
       <Pressable onPress={editAssumptions} onPressIn={editAssumptionsScale.onPressIn} onPressOut={editAssumptionsScale.onPressOut} accessibilityRole="button" accessibilityLabel="Edit cost and puffs per pod">
         <Animated.View style={{ transform: [{ scale: editAssumptionsScale.scale }] }}>
@@ -250,6 +252,7 @@ export default function VapingScreen() {
             Next: {nextMilestone.label} {formatMilestoneEta(nextMilestone.days, vapeFreeStreak)}
           </Mini>
         )}
+        <MilestoneCelebrationBanner visible={celebratingMilestone} label={reachedMilestone?.label ?? ''} style={{ width: '100%', paddingRight: 44 }} />
         {/* paddingRight clears the persistent crisis-access button fixed at
             the screen's bottom-right */}
         <View style={{ width: '100%', marginTop: 16, gap: 9, paddingRight: 44 }}>

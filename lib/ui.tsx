@@ -15,6 +15,7 @@ import {
   Pressable,
   View,
   Animated,
+  Easing,
   ActivityIndicator,
   StyleSheet,
   TextProps,
@@ -275,6 +276,53 @@ export function SectionLabel({ children, style }: { children?: React.ReactNode; 
 export function Mini({ children, style, color }: { children?: React.ReactNode; style?: any; color?: string }) {
   const { palette } = useTheme();
   return <RNText style={[styles.mini, { color: palette.textMuted }, color ? { color } : null, style]}>{children}</RNText>;
+}
+
+// ----------------------------------------------------------------------------
+// AnimatedNumber — counts up/down to a new value instead of snapping,
+// wherever a tracker's headline stat changes (days free, money saved, ...).
+// Feeds into BigNum/StatBox's `value` prop (both take React.ReactNode
+// already, so this composes without changing either's API).
+//
+// Never animates on first mount — same house convention Tile's progress-ring
+// pulse and CheckItem's checkmark pop already use (see lib/ui.tsx's Tile):
+// a screen opening for the first time shouldn't count up from 0, only a
+// genuine live change while you're looking at it should animate.
+// ----------------------------------------------------------------------------
+export function AnimatedNumber({
+  value,
+  formatter,
+  duration = 700,
+  style,
+}: {
+  value: number;
+  formatter?: (n: number) => string;
+  duration?: number;
+  style?: TextProps['style'];
+}) {
+  const anim = useRef(new Animated.Value(value)).current;
+  const [display, setDisplay] = useState(value);
+  const mounted = useRef(false);
+
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    if (value === display) return;
+    const id = anim.addListener(({ value: v }) => setDisplay(Math.round(v)));
+    Animated.timing(anim, {
+      toValue: value,
+      duration,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false, // driving JS-rendered text content, can't use the native driver
+    }).start();
+    return () => anim.removeListener(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const rounded = Math.round(display);
+  return <RNText style={style}>{formatter ? formatter(rounded) : rounded.toLocaleString()}</RNText>;
 }
 
 // ----------------------------------------------------------------------------

@@ -8,7 +8,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, Platform, StyleSheet, Animated } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButton, usePressScale } from '../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, Pill, BigNum, StatBox, BackButton, usePressScale, AnimatedNumber } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
@@ -23,6 +23,7 @@ import { useCravingSupport, CravingSupportCard } from '../lib/CravingSupport';
 import { tobaccoPersonalBestMessage } from '../lib/personalMilestones';
 import { Lungs } from '../lib/recovery/Lungs';
 import { TOBACCO_MILESTONES, currentTobaccoMilestones } from '../lib/recovery/tobaccoTimeline';
+import { useMilestoneCelebration, MilestoneCelebrationBanner } from '../lib/recovery/MilestoneCelebration';
 import { todaysTobaccoFact } from '../lib/tobaccoFacts';
 import { ScreenEnter } from '../lib/ScreenEnter';
 
@@ -67,6 +68,7 @@ export default function TobaccoScreen() {
   // ever visibly animate at all.
   const daysSmokeFreeExact = tobacco.quitDate ? Math.max(0, (Date.now() - new Date(tobacco.quitDate).getTime()) / 86400000) : 0;
   const { reached: reachedMilestone, next: nextRecoveryMilestone } = currentTobaccoMilestones(daysSmokeFreeExact);
+  const celebratingMilestone = useMilestoneCelebration(reachedMilestone?.id);
 
   function formatMilestoneEta(targetDays: number, currentDays: number): string {
     const remaining = targetDays - currentDays;
@@ -227,12 +229,12 @@ export default function TobaccoScreen() {
       <Card variant="dark" style={{ alignItems: 'center' }}>
         <Text style={{ color: colors.pink, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>Smoke-free</Text>
         <View style={{ marginTop: 4 }}>
-          <BigNum value={days} unit="days" color="#fff" />
+          <BigNum value={<AnimatedNumber value={days} />} unit="days" color="#fff" />
         </View>
         <Pressable onPress={editCostPerDay} onPressIn={editCostScale.onPressIn} onPressOut={editCostScale.onPressOut} accessibilityRole="button" accessibilityLabel="Edit cost per day">
           <Animated.View style={{ transform: [{ scale: editCostScale.scale }] }}>
             <Mini style={{ color: 'rgba(255,255,255,.6)', marginTop: 4 }}>
-              ₹{money.toLocaleString()} saved · lungs recovering · edit ₹{tobacco.costPerDay}/day
+              ₹<AnimatedNumber value={money} style={{ color: 'rgba(255,255,255,.6)', fontFamily: typography.mono, fontSize: 11 }} /> saved · lungs recovering · edit ₹{tobacco.costPerDay}/day
             </Mini>
           </Animated.View>
         </Pressable>
@@ -245,7 +247,7 @@ export default function TobaccoScreen() {
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
         <StatBox label="Next milestone" value={milestoneLabel(nextMilestone)} sub={`${daysToGo} day${daysToGo === 1 ? '' : 's'} to go`} />
-        <StatBox label="Best streak" value={`${Math.max(tobacco.bestStreakDays, days)}d`} sub="keep going" />
+        <StatBox label="Best streak" value={<AnimatedNumber value={Math.max(tobacco.bestStreakDays, days)} formatter={(n) => `${n}d`} />} sub="keep going" />
       </View>
 
       {!cravingOpen ? (
@@ -279,6 +281,7 @@ export default function TobaccoScreen() {
             Next: {nextRecoveryMilestone.label} {formatMilestoneEta(nextRecoveryMilestone.days, daysSmokeFreeExact)}
           </Mini>
         )}
+        <MilestoneCelebrationBanner visible={celebratingMilestone} label={reachedMilestone?.label ?? ''} style={{ width: '100%', paddingRight: 44 }} />
         {/* paddingRight clears the persistent crisis-access button fixed at
             the screen's bottom-right, same as the text above */}
         <View style={{ width: '100%', marginTop: 16, gap: 9, paddingRight: 44 }}>

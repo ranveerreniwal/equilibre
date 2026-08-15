@@ -8,7 +8,7 @@ import React from 'react';
 import { View, ScrollView, Pressable, StyleSheet, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton, usePressScale } from '../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, Pill, StatBox, BackButton, usePressScale, AnimatedNumber } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
@@ -23,6 +23,7 @@ import { shouldOfferProactiveSupport } from '../lib/triggerAwareSupport';
 import { toneText } from '../lib/tone';
 import { Liver } from '../lib/recovery/Liver';
 import { ALCOHOL_MILESTONES, currentAlcoholMilestones, currentAlcoholFreeStreak } from '../lib/recovery/alcoholTimeline';
+import { useMilestoneCelebration, MilestoneCelebrationBanner } from '../lib/recovery/MilestoneCelebration';
 import { ScreenEnter } from '../lib/ScreenEnter';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -66,6 +67,7 @@ export default function AlcoholScreen() {
   // lib/recovery/alcoholTimeline.ts's currentAlcoholFreeStreak.
   const alcoholFreeStreak = currentAlcoholFreeStreak(alcohol.weekLog);
   const { reached: reachedAlcoholMilestone, next: nextAlcoholMilestone } = currentAlcoholMilestones(alcoholFreeStreak);
+  const celebratingMilestone = useMilestoneCelebration(reachedAlcoholMilestone?.id);
 
   // ---- Beat the craving: 5-minute supportive countdown (lib/CravingSupport.tsx) ----
   // Ported from Tobacco (research review, Aug 2026) — urge surfing isn't
@@ -148,8 +150,8 @@ export default function AlcoholScreen() {
       )}
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 6 }}>
-        <StatBox label="Saved" value={`₹${moneySaved.toLocaleString()}`} />
-        <StatBox label="Cals avoided" value={calsAvoided.toLocaleString()} />
+        <StatBox label="Saved" value={<AnimatedNumber value={moneySaved} formatter={(n) => `₹${n.toLocaleString()}`} />} />
+        <StatBox label="Cals avoided" value={<AnimatedNumber value={calsAvoided} />} />
       </View>
       <Pressable onPress={editAssumptions} onPressIn={editAssumptionsScale.onPressIn} onPressOut={editAssumptionsScale.onPressOut} accessibilityRole="button" accessibilityLabel="Edit cost and calories per drink">
         <Animated.View style={{ transform: [{ scale: editAssumptionsScale.scale }] }}>
@@ -222,6 +224,7 @@ export default function AlcoholScreen() {
             Next: {nextAlcoholMilestone.label} {formatMilestoneEta(nextAlcoholMilestone.days, alcoholFreeStreak)}
           </Mini>
         )}
+        <MilestoneCelebrationBanner visible={celebratingMilestone} label={reachedAlcoholMilestone?.label ?? ''} style={{ width: '100%', paddingRight: 44 }} />
         {/* paddingRight clears the persistent crisis-access button fixed at
             the screen's bottom-right */}
         <View style={{ width: '100%', marginTop: 16, gap: 9, paddingRight: 44 }}>

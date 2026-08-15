@@ -9,7 +9,7 @@ import { View, ScrollView, Modal, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { useTheme } from '../lib/ThemeProvider';
-import { Text, Card, SectionLabel, Mini, Button, CheckItem, BackButton } from '../lib/ui';
+import { Text, Card, SectionLabel, Mini, Button, CheckItem, BackButton, AnimatedNumber } from '../lib/ui';
 import { Icon } from '../lib/icons';
 import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
@@ -20,6 +20,7 @@ import { currentTimeBand } from '../lib/timeOfDay';
 import { Moon } from '../lib/recovery/Moon';
 import { CrisisAccess } from '../lib/CrisisAccess';
 import { TECHNOLOGY_MILESTONES, currentTechnologyMilestones, currentReducedUseStreak } from '../lib/recovery/technologyTimeline';
+import { useMilestoneCelebration, MilestoneCelebrationBanner } from '../lib/recovery/MilestoneCelebration';
 import { ScreenEnter } from '../lib/ScreenEnter';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -86,6 +87,7 @@ export default function ScreenTimeScreen() {
   // from Tobacco/Alcohol's.
   const reducedUseStreak = currentReducedUseStreak(screenState.logs, rollingAvg);
   const { reached: reachedTechMilestone, next: nextTechMilestone } = currentTechnologyMilestones(reducedUseStreak);
+  const celebratingMilestone = useMilestoneCelebration(reachedTechMilestone?.id);
 
   function formatMilestoneEta(targetDays: number, currentDays: number): string {
     const remaining = targetDays - currentDays;
@@ -152,7 +154,9 @@ export default function ScreenTimeScreen() {
       <Card variant="dark" style={{ alignItems: 'center' }}>
         <Text style={{ color: colors.pink, fontSize: 11, fontFamily: typography.mono, textTransform: 'uppercase' }}>Screen time today</Text>
         <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 44, color: '#fff', marginVertical: 4 }}>
-          {todayMinutes > 0 ? `${Math.floor(todayMinutes / 60)}h ${todayMinutes % 60}m` : '—'}
+          {todayMinutes > 0 ? (
+            <AnimatedNumber value={todayMinutes} formatter={(n) => `${Math.floor(n / 60)}h ${n % 60}m`} />
+          ) : '—'}
         </Text>
         {delta != null ? (
           <Mini style={{ color: delta <= 0 ? colors.good : colors.pink }}>
@@ -218,6 +222,7 @@ export default function ScreenTimeScreen() {
             Next: {nextTechMilestone.label} {formatMilestoneEta(nextTechMilestone.days, reducedUseStreak)}
           </Mini>
         )}
+        <MilestoneCelebrationBanner visible={celebratingMilestone} label={reachedTechMilestone?.label ?? ''} style={{ width: '100%', paddingRight: 44 }} />
         {/* paddingRight clears the persistent crisis-access button fixed at
             the screen's bottom-right */}
         <View style={{ width: '100%', marginTop: 16, gap: 9, paddingRight: 44 }}>
