@@ -24,6 +24,7 @@ import { toneText } from '../lib/tone';
 import { Liver } from '../lib/recovery/Liver';
 import { ALCOHOL_MILESTONES, currentAlcoholMilestones, currentAlcoholFreeStreak } from '../lib/recovery/alcoholTimeline';
 import { useMilestoneCelebration, MilestoneCelebrationBanner } from '../lib/recovery/MilestoneCelebration';
+import { useSuccessBurst, SuccessBurst } from '../lib/successBurst';
 import { ScreenEnter } from '../lib/ScreenEnter';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -68,6 +69,7 @@ export default function AlcoholScreen() {
   const alcoholFreeStreak = currentAlcoholFreeStreak(alcohol.weekLog);
   const { reached: reachedAlcoholMilestone, next: nextAlcoholMilestone } = currentAlcoholMilestones(alcoholFreeStreak);
   const celebratingMilestone = useMilestoneCelebration(reachedAlcoholMilestone?.id);
+  const { burstKey: logBurstKey, fire: fireLogBurst, bounceStyle: logBounceStyle } = useSuccessBurst();
 
   // ---- Beat the craving: 5-minute supportive countdown (lib/CravingSupport.tsx) ----
   // Ported from Tobacco (research review, Aug 2026) — urge surfing isn't
@@ -86,6 +88,10 @@ export default function AlcoholScreen() {
   function markToday(outcome: 'free' | 'drink') {
     const key = todayKey();
     setAlcohol((prev) => ({ ...prev, weekLog: { ...prev.weekLog, [key]: outcome } }));
+    // Only the affirming outcome gets the success burst — logging a drink
+    // is real and honest, but it's not something to celebrate with a
+    // bounce+ring, same reasoning confirmLogDrink's own copy already uses.
+    if (outcome === 'free') fireLogBurst();
     show(outcome === 'free' ? 'Logged drink-free day' : 'Logged — thanks for being honest', 'success');
   }
 
@@ -194,7 +200,12 @@ export default function AlcoholScreen() {
       </Card>
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
-        <Button title="Drink-free today" icon="check" size="sm" fullWidth={false} onPress={() => markToday('free')} style={{ flex: 1 }} />
+        <View style={{ flex: 1, position: 'relative' }}>
+          <SuccessBurst burstKey={logBurstKey} color={palette.accent} />
+          <Animated.View style={logBounceStyle}>
+            <Button title="Drink-free today" icon="check" size="sm" fullWidth={false} onPress={() => markToday('free')} />
+          </Animated.View>
+        </View>
         <Button title="Log a drink" variant="ghost" size="sm" fullWidth={false} onPress={confirmLogDrink} style={{ flex: 1 }} />
       </View>
 

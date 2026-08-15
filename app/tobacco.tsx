@@ -24,6 +24,7 @@ import { tobaccoPersonalBestMessage } from '../lib/personalMilestones';
 import { Lungs } from '../lib/recovery/Lungs';
 import { TOBACCO_MILESTONES, currentTobaccoMilestones } from '../lib/recovery/tobaccoTimeline';
 import { useMilestoneCelebration, MilestoneCelebrationBanner } from '../lib/recovery/MilestoneCelebration';
+import { useSuccessBurst, SuccessBurst } from '../lib/successBurst';
 import { todaysTobaccoFact } from '../lib/tobaccoFacts';
 import { ScreenEnter } from '../lib/ScreenEnter';
 
@@ -69,6 +70,7 @@ export default function TobaccoScreen() {
   const daysSmokeFreeExact = tobacco.quitDate ? Math.max(0, (Date.now() - new Date(tobacco.quitDate).getTime()) / 86400000) : 0;
   const { reached: reachedMilestone, next: nextRecoveryMilestone } = currentTobaccoMilestones(daysSmokeFreeExact);
   const celebratingMilestone = useMilestoneCelebration(reachedMilestone?.id);
+  const { burstKey: logBurstKey, fire: fireLogBurst, bounceStyle: logBounceStyle } = useSuccessBurst();
 
   function formatMilestoneEta(targetDays: number, currentDays: number): string {
     const remaining = targetDays - currentDays;
@@ -97,6 +99,7 @@ export default function TobaccoScreen() {
     const today = todayKey();
     if (!tobacco.quitDate) {
       setTobacco((prev) => ({ ...prev, quitDate: new Date().toISOString(), checkIns: { ...prev.checkIns, [today]: true } }));
+      fireLogBurst();
       show('Streak started — you\'ve got this', 'success');
       return;
     }
@@ -105,6 +108,7 @@ export default function TobaccoScreen() {
       return;
     }
     setTobacco((prev) => ({ ...prev, checkIns: { ...prev.checkIns, [today]: true } }));
+    fireLogBurst();
     show(`Logged — day ${days}`, 'success');
   }
 
@@ -257,7 +261,12 @@ export default function TobaccoScreen() {
       )}
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        <Button title="Log smoke-free day" icon="check" variant="ghost" size="sm" fullWidth={false} onPress={logSmokeFreeDay} style={{ flex: 1 }} />
+        <View style={{ flex: 1, position: 'relative' }}>
+          <SuccessBurst burstKey={logBurstKey} color={palette.accent} />
+          <Animated.View style={logBounceStyle}>
+            <Button title="Log smoke-free day" icon="check" variant="ghost" size="sm" fullWidth={false} onPress={logSmokeFreeDay} />
+          </Animated.View>
+        </View>
         <Button title="Had one" variant="ghost" size="sm" fullWidth={false} onPress={relapse} style={{ flex: 1 }} />
       </View>
 

@@ -32,6 +32,7 @@ import { toneText } from '../lib/tone';
 import { Lungs } from '../lib/recovery/Lungs';
 import { VAPING_MILESTONES, currentVapingMilestones } from '../lib/recovery/vapingTimeline';
 import { useMilestoneCelebration, MilestoneCelebrationBanner } from '../lib/recovery/MilestoneCelebration';
+import { useSuccessBurst, SuccessBurst } from '../lib/successBurst';
 import { ScreenEnter } from '../lib/ScreenEnter';
 
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -90,6 +91,7 @@ export default function VapingScreen() {
   const vapeFreeStreak = currentVapeFreeStreak(vape.weekLog);
   const { reached: reachedMilestone, next: nextMilestone } = currentVapingMilestones(vapeFreeStreak);
   const celebratingMilestone = useMilestoneCelebration(reachedMilestone?.id);
+  const { burstKey: logBurstKey, fire: fireLogBurst, bounceStyle: logBounceStyle } = useSuccessBurst();
   // Gentle, proactive — mirrors app/alcohol.tsx's usage exactly (research
   // review, Aug 2026): only surfaces when today's real weekday has a
   // genuine, well-sampled history of being harder, and only in the
@@ -118,6 +120,7 @@ export default function VapingScreen() {
   function markToday(outcome: 'free' | 'vape') {
     const key = todayKey();
     setVape((prev) => ({ ...prev, weekLog: { ...prev.weekLog, [key]: outcome } }));
+    if (outcome === 'free') fireLogBurst();
     show(outcome === 'free' ? 'Logged vape-free day' : 'Logged — thanks for being honest', 'success');
   }
 
@@ -222,7 +225,12 @@ export default function VapingScreen() {
       </Card>
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
-        <Button title="Vape-free today" icon="check" size="sm" fullWidth={false} onPress={() => markToday('free')} style={{ flex: 1 }} />
+        <View style={{ flex: 1, position: 'relative' }}>
+          <SuccessBurst burstKey={logBurstKey} color={palette.accent} />
+          <Animated.View style={logBounceStyle}>
+            <Button title="Vape-free today" icon="check" size="sm" fullWidth={false} onPress={() => markToday('free')} />
+          </Animated.View>
+        </View>
         <Button title="Log a vape" variant="ghost" size="sm" fullWidth={false} onPress={confirmLogVape} style={{ flex: 1 }} />
       </View>
 
