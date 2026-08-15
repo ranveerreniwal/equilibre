@@ -34,10 +34,17 @@ export interface TobaccoState {
   bestStreakDays: number;
   relapses: number;
   locations: TriggerLocation[]; // trigger locations, user-editable
+  // Real once-per-day affirmation log, keyed 'YYYY-MM-DD' -> true. Deliberately
+  // NOT the source of the days-free streak (quitDate above stays authoritative,
+  // since the sub-day recovery milestones — 20 min, 12h, 48h — need continuous
+  // elapsed time, which a discrete daily log can't represent). This exists so
+  // "Log smoke-free day" actually writes something on every tap instead of
+  // showing a success toast for a no-op after the first one.
+  checkIns: Record<string, true>;
 }
 export const DEFAULT_TOBACCO: TobaccoState = {
   quitDate: null, costPerDay: 150, bestStreakDays: 0, relapses: 0,
-  locations: [],
+  locations: [], checkIns: {},
 };
 
 export const ALCOHOL_KEY = 'eq_alcohol_v1';

@@ -14,7 +14,7 @@ import { colors, typography } from '../lib/theme';
 import { useFeedback } from '../lib/useFeedback';
 import { usePrompt } from '../lib/usePrompt';
 import { useConfirm } from '../lib/useConfirm';
-import { useLocalState, getJSON, daysBetween } from '../lib/localStore';
+import { useLocalState, getJSON, daysBetween, todayKey } from '../lib/localStore';
 import { TOBACCO_KEY, DEFAULT_TOBACCO, TriggerLocation, TOBACCO_LOCATION_LIMIT, TONE_KEY, DEFAULT_TONE } from '../lib/trackers';
 import { toneText } from '../lib/tone';
 import { moderateText } from '../lib/moderation';
@@ -85,13 +85,25 @@ export default function TobaccoScreen() {
     return `${Math.round(m / 365)} year${Math.round(m / 365) === 1 ? '' : 's'}`;
   }
 
+  // days-free stays purely a function of quitDate (needed for the sub-day
+  // recovery milestones, 20min/12h/48h — a discrete daily log can't
+  // represent those). This just writes a real once-per-day check-in
+  // alongside that, so the button and its toast are both honest instead of
+  // claiming to "log" something on every tap after the first while doing
+  // nothing (audit finding, Aug 2026).
   function logSmokeFreeDay() {
+    const today = todayKey();
     if (!tobacco.quitDate) {
-      setTobacco((prev) => ({ ...prev, quitDate: new Date().toISOString() }));
+      setTobacco((prev) => ({ ...prev, quitDate: new Date().toISOString(), checkIns: { ...prev.checkIns, [today]: true } }));
       show('Streak started — you\'ve got this', 'success');
       return;
     }
-    show('Logged — keep going', 'success');
+    if (tobacco.checkIns[today]) {
+      show(`Already logged today — day ${days} and counting`, 'info');
+      return;
+    }
+    setTobacco((prev) => ({ ...prev, checkIns: { ...prev.checkIns, [today]: true } }));
+    show(`Logged — day ${days}`, 'success');
   }
 
   function relapse() {
@@ -114,6 +126,7 @@ export default function TobaccoScreen() {
             bestStreakDays: Math.max(prev.bestStreakDays, days),
             quitDate: new Date().toISOString(),
             relapses: prev.relapses + 1,
+            checkIns: {},
           }));
         },
       },
