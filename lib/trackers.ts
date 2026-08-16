@@ -41,10 +41,19 @@ export interface TobaccoState {
   // "Log smoke-free day" actually writes something on every tap instead of
   // showing a success toast for a no-op after the first one.
   checkIns: Record<string, true>;
+  // Sum of every PAST completed streak's days, added to on relapse (before
+  // quitDate resets) — never on the current in-progress streak, which is
+  // already counted separately. app/tobacco.tsx adds the live streak's days
+  // on top of this for the actual displayed lifetime total, so a relapse
+  // never erases money/days already earned — research finding (teen
+  // behavior-change app review, Aug 2026): a hard reset to zero is a
+  // documented cause of streak abandonment ("the tools that were supposed
+  // to support discipline made people want to give up altogether").
+  lifetimeDaysFree: number;
 }
 export const DEFAULT_TOBACCO: TobaccoState = {
   quitDate: null, costPerDay: 150, bestStreakDays: 0, relapses: 0,
-  locations: [], checkIns: {},
+  locations: [], checkIns: {}, lifetimeDaysFree: 0,
 };
 
 export const ALCOHOL_KEY = 'eq_alcohol_v1';

@@ -59,6 +59,15 @@ export default function AlcoholScreen() {
   const anyLoggedThisWeek = week.some((d) => !!alcohol.weekLog[d]);
   const moneySaved = freeDaysCount * alcohol.costPerDrink;
   const calsAvoided = freeDaysCount * alcohol.calsPerDrink;
+  // Lifetime, not just this week — weekLog accumulates every day ever
+  // logged (never pruned, only last7Days()'s own read of it is windowed),
+  // so this is a real, ever-growing total that's never lost even across a
+  // broken streak. Research finding (teen behavior-change app review, Aug
+  // 2026): a cumulative total that never resets, shown alongside any
+  // current streak, is the documented fix for shame-driven abandonment
+  // when a streak breaks — same reasoning as Tobacco's lifetimeDaysFree.
+  const lifetimeFreeDays = Object.values(alcohol.weekLog).filter((v) => v === 'free').length;
+  const lifetimeMoneySaved = lifetimeFreeDays * alcohol.costPerDrink;
   // Gentle, proactive — only surfaces when today's real weekday has a
   // genuine, well-sampled history of being harder, and only in the
   // afternoon/evening window that history actually points to.
@@ -161,11 +170,16 @@ export default function AlcoholScreen() {
       </View>
       <Pressable onPress={editAssumptions} onPressIn={editAssumptionsScale.onPressIn} onPressOut={editAssumptionsScale.onPressOut} accessibilityRole="button" accessibilityLabel="Edit cost and calories per drink">
         <Animated.View style={{ transform: [{ scale: editAssumptionsScale.scale }] }}>
-          <Mini style={{ textAlign: 'center', marginBottom: 14 }}>
+          <Mini style={{ textAlign: 'center', marginBottom: lifetimeFreeDays > freeDaysCount ? 4 : 14 }}>
             Based on ₹{alcohol.costPerDrink}/drink, {alcohol.calsPerDrink} cal/drink — tap to edit
           </Mini>
         </Animated.View>
       </Pressable>
+      {lifetimeFreeDays > freeDaysCount && (
+        <Mini style={{ textAlign: 'center', marginBottom: 14 }}>
+          Lifetime: <AnimatedNumber value={lifetimeFreeDays} /> drink-free days · ₹<AnimatedNumber value={lifetimeMoneySaved} /> saved
+        </Mini>
+      )}
 
       <Card>
         <Mini style={{ marginBottom: 10 }}>

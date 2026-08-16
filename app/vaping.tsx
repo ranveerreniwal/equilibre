@@ -88,6 +88,11 @@ export default function VapingScreen() {
   const anyLoggedThisWeek = week.some((d) => !!vape.weekLog[d]);
   const moneySaved = freeDaysCount * vape.costPerPod;
   const puffsAvoided = freeDaysCount * vape.puffsPerPod;
+  // Lifetime, not just this week — same reasoning as Alcohol's
+  // lifetimeFreeDays: weekLog accumulates every day ever logged, so this
+  // never resets even across a broken streak.
+  const lifetimeFreeDays = Object.values(vape.weekLog).filter((v) => v === 'free').length;
+  const lifetimeMoneySaved = lifetimeFreeDays * vape.costPerPod;
   const vapeFreeStreak = currentVapeFreeStreak(vape.weekLog);
   const { reached: reachedMilestone, next: nextMilestone } = currentVapingMilestones(vapeFreeStreak);
   const celebratingMilestone = useMilestoneCelebration(reachedMilestone?.id);
@@ -186,11 +191,16 @@ export default function VapingScreen() {
       </View>
       <Pressable onPress={editAssumptions} onPressIn={editAssumptionsScale.onPressIn} onPressOut={editAssumptionsScale.onPressOut} accessibilityRole="button" accessibilityLabel="Edit cost and puffs per pod">
         <Animated.View style={{ transform: [{ scale: editAssumptionsScale.scale }] }}>
-          <Mini style={{ textAlign: 'center', marginBottom: 14 }}>
+          <Mini style={{ textAlign: 'center', marginBottom: lifetimeFreeDays > freeDaysCount ? 4 : 14 }}>
             Based on ₹{vape.costPerPod}/pod, {vape.puffsPerPod} puffs/pod — tap to edit
           </Mini>
         </Animated.View>
       </Pressable>
+      {lifetimeFreeDays > freeDaysCount && (
+        <Mini style={{ textAlign: 'center', marginBottom: 14 }}>
+          Lifetime: <AnimatedNumber value={lifetimeFreeDays} /> vape-free days · ₹<AnimatedNumber value={lifetimeMoneySaved} /> saved
+        </Mini>
+      )}
 
       <Card>
         <Mini style={{ marginBottom: 10 }}>

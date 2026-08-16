@@ -59,6 +59,15 @@ export default function TobaccoScreen() {
 
   const days = tobacco.quitDate ? Math.max(0, daysBetween(new Date(tobacco.quitDate), new Date())) : 0;
   const money = days * tobacco.costPerDay;
+  // Lifetime = every past completed streak's days (banked on relapse, see
+  // relapse() below) plus the current one — never resets, shown alongside
+  // the current streak rather than replacing it. Only rendered once it's
+  // genuinely a different, larger number than the current streak (i.e.
+  // after at least one relapse) — showing "lifetime: 12 days" right next
+  // to "streak: 12 days" for a first-ever streak would just read as a
+  // display bug, not reassurance.
+  const totalDaysFree = tobacco.lifetimeDaysFree + days;
+  const totalMoneySaved = totalDaysFree * tobacco.costPerDay;
   const nextMilestone = MILESTONES.find((m) => m > days) ?? MILESTONES[MILESTONES.length - 1];
   const daysToGo = Math.max(0, nextMilestone - days);
   // A real personal record (first clean week, or beyond their own previous
@@ -114,22 +123,28 @@ export default function TobaccoScreen() {
 
   function relapse() {
     // Real stakes at the moment of the decision, not a permanent banner —
-    // still reassuring in tone, just no longer vague about what resets.
+    // still reassuring in tone, and now honest about what actually happens:
+    // the current streak restarts, but the days and money already earned
+    // are banked into a lifetime total, not erased. A hard reset to zero is
+    // a documented cause of streak abandonment (teen behavior-change app
+    // research, Aug 2026) — see lifetimeDaysFree's own comment in
+    // lib/trackers.ts.
     const stakes = days > 0
-      ? `That's okay — every quit attempt teaches you something. Logging this resets your ${days}-day streak and the ₹${money.toLocaleString()} you've saved.`
+      ? `That's okay — every quit attempt teaches you something. This starts a new streak, but your ${days} day${days === 1 ? '' : 's'} and ₹${money.toLocaleString()} stay counted in your lifetime total.`
       : 'That\'s okay — every quit attempt teaches you something.';
     const resilience = tobacco.relapses > 0
       ? ` You've restarted ${tobacco.relapses} time${tobacco.relapses === 1 ? '' : 's'} before, and made it back here — this one counts too.`
       : '';
-    confirm('Had one?', `${stakes}${resilience} Reset the streak?`, [
+    confirm('Had one?', `${stakes}${resilience} Start a new streak?`, [
       { text: 'Cancel', style: 'cancel' },
       {
-        text: 'Reset streak',
+        text: 'Start new streak',
         style: 'destructive',
         onPress: () => {
           setTobacco((prev) => ({
             ...prev,
             bestStreakDays: Math.max(prev.bestStreakDays, days),
+            lifetimeDaysFree: prev.lifetimeDaysFree + days,
             quitDate: new Date().toISOString(),
             relapses: prev.relapses + 1,
             checkIns: {},
@@ -246,6 +261,11 @@ export default function TobaccoScreen() {
           <Text style={{ color: colors.pink, fontWeight: '700', fontSize: 13, marginTop: 10, textAlign: 'center' }}>
             🏆 {personalBestMessage}
           </Text>
+        )}
+        {tobacco.lifetimeDaysFree > 0 && (
+          <Mini style={{ color: 'rgba(255,255,255,.45)', marginTop: 6 }}>
+            Lifetime: <AnimatedNumber value={totalDaysFree} style={{ color: 'rgba(255,255,255,.45)', fontFamily: typography.mono, fontSize: 11 }} /> days smoke-free · ₹<AnimatedNumber value={totalMoneySaved} style={{ color: 'rgba(255,255,255,.45)', fontFamily: typography.mono, fontSize: 11 }} /> saved
+          </Mini>
         )}
       </Card>
 
