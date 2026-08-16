@@ -127,7 +127,22 @@ export function Button(props: {
       // Native Pressable has no equivalent box of its own, so this only
       // matters for web — confirmed live against the deployed site, where
       // "Sign in" rendered as a ~50px pill next to full-width inputs.
-      style={fullWidth ? { width: '100%' } : { alignSelf: 'flex-start' }}
+      //
+      // The caller's own `style` prop (below) also needs to land HERE, not
+      // just on the inner Animated.View it was merged into before — a
+      // fullWidth={false} pair styled with style={{flex:1}} each (the
+      // documented convention for an even-split row, e.g. tobacco.tsx's
+      // free-day buttons) had flex:1 reaching only the inner child, which
+      // has no effect on web: flex:1 sizes an element relative to its
+      // *siblings in the row*, but the inner child's sibling is the outer
+      // button's own alignSelf:'flex-start' box, already shrunk to content
+      // and not itself a participant in the row's flex distribution. Both
+      // buttons in a pair rendered content-width, shoved to opposite ends
+      // of the row by the row's own `gap`, instead of splitting it evenly
+      // — a real, site-wide bug (Tobacco/Alcohol/Vaping's free-day
+      // buttons, Study's Start/Reset timers, and any other fullWidth=false
+      // pair), found during a button alignment audit (Aug 2026).
+      style={[fullWidth ? { width: '100%' } : { alignSelf: 'flex-start' }, style]}
     >
       {({ pressed }) => (
         <Animated.View
