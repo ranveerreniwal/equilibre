@@ -26,13 +26,18 @@
 // ============================================================================
 
 import React from 'react';
+import { ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Icon, IconName } from '../../lib/icons';
 import { typography } from '../../lib/theme';
 
 function TabIcon(name: IconName) {
-  return ({ color }: { color: string }) => <Icon name={name} size={24} color={color} strokeWidth={1.8} />;
+  // React Navigation's tabBarIcon now types `color` as ColorValue (which
+  // includes platform-specific OpaqueColorValue), but Icon's underlying
+  // react-native-svg color prop only accepts string — the tab bar always
+  // passes a plain hex string from our own palette, never an opaque one.
+  return ({ color }: { color: ColorValue }) => <Icon name={name} size={24} color={color as string} strokeWidth={1.8} />;
 }
 
 export default function TabsLayout() {

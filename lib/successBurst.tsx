@@ -61,7 +61,7 @@ function BurstRing({ color }: { color: string }) {
     <Animated.View
       pointerEvents="none"
       style={[
-        StyleSheet.absoluteFillObject,
+        StyleSheet.absoluteFill,
         {
           borderRadius: 999,
           borderWidth: 2,

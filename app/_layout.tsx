@@ -194,13 +194,18 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
   // Support are the pre-signup "what is this app" / crisis-helplines pages
   // — Support in particular must never require an account, since someone
   // reaching for a helpline shouldn't be blocked by a login wall.
-  const inPublicRoute = ['terms', 'privacy', 'about', 'support'].includes(segments[0] ?? '');
-  const inMfaChallenge = segments[0] === 'auth' && segments[1] === 'mfa-challenge';
+  // expo-router now types `useSegments()` as a literal tuple derived from
+  // the route tree, so indexing a second segment errors at compile time even
+  // though deeper routes like auth/mfa-challenge genuinely produce one at
+  // runtime — widen to a plain string array.
+  const segmentsArr = segments as string[];
+  const inPublicRoute = ['terms', 'privacy', 'about', 'support'].includes(segmentsArr[0] ?? '');
+  const inMfaChallenge = segmentsArr[0] === 'auth' && segmentsArr[1] === 'mfa-challenge';
   // Establishing a password-recovery session on this screen makes `session`
   // real (same auth state the rest of the app watches) — without this
   // exception, the very next redirect check below would yank the user to
   // /tabs before they ever saw the "set new password" form.
-  const inPasswordReset = segments[0] === 'auth' && segments[1] === 'reset-password';
+  const inPasswordReset = segmentsArr[0] === 'auth' && segmentsArr[1] === 'reset-password';
   const canRedirect =
     fontsReady && !checking && paintedOnce && (!session || (needsMfa !== null && (needsMfa || needsOnboarding !== null)));
   const showOverlay = !canRedirect;
@@ -211,7 +216,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
       <View nativeID="eq-root-bg" style={{ flex: 1, backgroundColor: palette.bg }}>
         <Stack screenOptions={{ headerShown: false }} />
         {needsUpdate ? (
-          <View style={[StyleSheet.absoluteFillObject, styles.overlay, { backgroundColor: colors.cream, padding: 32 }]}>
+          <View style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: colors.cream, padding: 32 }]}>
             <Text style={{ fontSize: 40, marginBottom: 12 }}>⬆️</Text>
             <Text style={{ fontFamily: typography.serifSemiBold, fontSize: 22, color: colors.ink, textAlign: 'center', marginBottom: 8 }}>
               Update required
@@ -221,7 +226,7 @@ function Gate({ fontsReady }: { fontsReady: boolean }) {
             </Text>
           </View>
         ) : showOverlay && (
-          <View style={[StyleSheet.absoluteFillObject, styles.overlay, { backgroundColor: palette.bg }]}>
+          <View style={[StyleSheet.absoluteFill, styles.overlay, { backgroundColor: palette.bg }]}>
             <Logo size={56} />
             <ActivityIndicator color={palette.accent} size="small" style={{ marginTop: 22 }} />
           </View>

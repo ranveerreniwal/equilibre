@@ -12,7 +12,7 @@
 
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { View, Text, Animated, Easing, Modal, StyleSheet } from 'react-native';
-import { Audio } from 'expo-av';
+import { createAudioPlayer } from 'expo-audio';
 import { Button } from '../ui';
 import { colors, typography } from '../theme';
 import { haptics } from '../haptics';
@@ -27,14 +27,21 @@ import { ShinyAura } from './ShinyAura';
 const HATCH_SOUND_URI = 'https://assets.mixkit.co/active_storage/sfx/2063/2063-preview.mp3';
 
 function playHatchSound() {
-  Audio.Sound.createAsync({ uri: HATCH_SOUND_URI }, { shouldPlay: true, volume: 0.7 })
-    .then(({ sound }) => {
-      // Fire-and-forget: unload once playback finishes so it doesn't leak.
-      sound.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded && status.didJustFinish) sound.unloadAsync().catch(() => {});
-      });
-    })
-    .catch(() => { /* best-effort — a missing sound shouldn't block the reveal */ });
+  // Fire-and-forget: createAudioPlayer is synchronous (unlike expo-av's
+  // awaited createAsync), so play() is called immediately and the native
+  // side starts playback once the source finishes loading.
+  try {
+    const player = createAudioPlayer({ uri: HATCH_SOUND_URI });
+    player.volume = 0.7;
+    player.play();
+    // Release once playback finishes so it doesn't leak.
+    const sub = player.addListener('playbackStatusUpdate', (status) => {
+      if (status.isLoaded && status.didJustFinish) {
+        sub.remove();
+        try { player.remove(); } catch { /* best-effort */ }
+      }
+    });
+  } catch { /* best-effort — a missing sound shouldn't block the reveal */ }
 }
 import { HatchBurst } from './HatchBurst';
 

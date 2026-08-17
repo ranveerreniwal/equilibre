@@ -145,7 +145,7 @@ export function BalanceRing({
           flexbox, not hardcoded SVG text coordinates — stays dead-center
           regardless of ring count, since the ring stack's own bounding box
           never moves, only how many strokes are drawn inside it. */}
-      <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 }}>
           {empty ? (
             <>

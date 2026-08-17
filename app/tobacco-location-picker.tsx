@@ -170,7 +170,7 @@ export default function TobaccoLocationPicker() {
       <Prompt />
       <MapView
         ref={mapRef}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
         initialRegion={initialRegion}
         onPress={onMapPress}
       >

@@ -1,0 +1,17 @@
+diff --git a/node_modules/react-native-health/RCTAppleHealthKit/RCTAppleHealthKit.m b/node_modules/react-native-health/RCTAppleHealthKit/RCTAppleHealthKit.m
+index e8ddce1..79703d9 100644
+--- a/node_modules/react-native-health/RCTAppleHealthKit/RCTAppleHealthKit.m
++++ b/node_modules/react-native-health/RCTAppleHealthKit/RCTAppleHealthKit.m
+@@ -840,8 +840,10 @@ -(void)startObserving {
+ 
+ - (void)emitEventInternal:(NSNotification *)notification {
+   if (self.hasListeners) {
+-    self.callableJSModules = [RCTAppleHealthKit sharedJsModule];
+-    [self.callableJSModules setBridge:self.bridge];
++    // callableJSModules is inherited from RCTEventEmitter and is already wired
++    // by the runtime; manually reassigning it (as this package used to do)
++    // breaks event delivery under bridgeless / New Architecture, since
++    // RCTCallableJSModules no longer exposes -setBridge: to reconfigure it.
+     [self sendEventWithName:notification.name
+                    body:notification.userInfo];
+   }

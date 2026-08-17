@@ -25,7 +25,7 @@ export function AuthBackdrop() {
   if (Platform.OS !== 'web') return null;
 
   return (
-    <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <View style={[styles.blob, { top: '-12%', left: '-10%', width: 520, height: 520, backgroundColor: palette.accent, opacity: 0.08 }]} />
       <View style={[styles.blob, { bottom: '-16%', right: '-8%', width: 620, height: 620, backgroundColor: palette.accent, opacity: 0.06 }]} />
       <View style={[styles.blob, { top: '30%', right: '-14%', width: 360, height: 360, backgroundColor: palette.accent, opacity: 0.05 }]} />

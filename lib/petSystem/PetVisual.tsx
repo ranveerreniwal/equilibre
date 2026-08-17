@@ -11,7 +11,7 @@
 // ============================================================================
 
 import React from 'react';
-import { Video, ResizeMode } from 'expo-av';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import { PET_REGISTRY, SpeciesId } from './registry';
 import { PetMood } from './moodEngine';
 import { getClipUri, ClipState } from './clips';
@@ -26,15 +26,19 @@ export function PetVisual({
   sad?: boolean;
 }) {
   const clipUri = getClipUri(species, clipState);
+  // useVideoPlayer must be called unconditionally (rules of hooks); it
+  // accepts a null source and simply stays idle when there's no clip.
+  const player = useVideoPlayer(clipUri ?? null, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
   if (clipUri) {
     return (
-      <Video
-        source={{ uri: clipUri }}
+      <VideoView
+        player={player}
         style={{ width: size, height: size }}
-        isLooping
-        shouldPlay
-        isMuted
-        resizeMode={ResizeMode.CONTAIN}
+        contentFit="contain"
       />
     );
   }

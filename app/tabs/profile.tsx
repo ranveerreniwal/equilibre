@@ -264,7 +264,7 @@ export default function ProfileScreen() {
         text: 'Reset',
         style: 'destructive',
         onPress: async () => {
-          await AsyncStorage.removeMany(LOCAL_KEYS);
+          await AsyncStorage.multiRemove(LOCAL_KEYS);
           show('Local app data reset', 'success');
         },
       },

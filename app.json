@@ -4,7 +4,11 @@
     "slug": "equilibre",
     "version": "0.1.0",
     "scheme": "equilibre",
-    "platforms": ["ios", "android", "web"],
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -36,11 +40,12 @@
         }
       ],
       [
-        "expo-av",
+        "expo-audio",
         {
           "microphonePermission": false
         }
       ],
+      "expo-video",
       "expo-notifications",
       [
         "react-native-health",
@@ -54,7 +59,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.equilibre.app",
       "infoPlist": {
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "android": {

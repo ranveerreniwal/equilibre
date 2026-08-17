@@ -26,6 +26,11 @@ Notifications.setNotificationHandler({
     shouldShowAlert: true,
     shouldPlaySound: false,
     shouldSetBadge: false,
+    // Newer expo-notifications split the old single shouldShowAlert into
+    // banner (transient) and list (Notification Center) visibility — both
+    // true reproduces the original "always show it" behavior.
+    shouldShowBanner: true,
+    shouldShowList: true,
   }),
 });
 
@@ -196,7 +201,7 @@ export async function scheduleStreakNudge(streak: number, checkedInToday: boolea
   await Notifications.scheduleNotificationAsync({
     identifier: STREAK_NUDGE_ID,
     content: { title: 'Équilibre', body: streakNudgeCopy(streak) },
-    trigger: fireAt,
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt },
   }).catch(() => {});
 }
 
@@ -247,6 +252,6 @@ export async function scheduleInactivityNudge(): Promise<void> {
   await Notifications.scheduleNotificationAsync({
     identifier: INACTIVITY_NUDGE_ID,
     content: { title: 'Équilibre', body: inactivityNudgeCopy() },
-    trigger: fireAt,
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fireAt },
   }).catch(() => {});
 }

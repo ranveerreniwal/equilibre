@@ -1,3 +1,5 @@
 {
-  "expo.jsEngine": "hermes"
+  "expo.jsEngine": "hermes",
+  "newArchEnabled": "true",
+  "ios.deploymentTarget": "16.4"
 }

@@ -11,7 +11,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, ScrollView, Pressable, Animated, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { Audio } from 'expo-av';
+import { AudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { useTheme } from '../../lib/ThemeProvider';
 import { Text, Card, SectionLabel, Mini, Button, Input, usePressScale } from '../../lib/ui';
 import { Icon, IconName } from '../../lib/icons';
@@ -28,6 +28,7 @@ import { getInventory } from '../../lib/pet';
 import { pickRelevantWin } from '../../lib/pastWins';
 import { mostDueDistortion, markDistortionReviewed, DistortionRecord } from '../../lib/distortionHistory';
 import { ScreenEnter } from '../../lib/ScreenEnter';
+import { createAndLoadPlayer, stopAndRelease } from '../../lib/audioPlayer';
 
 // Exported so app/onboarding.tsx's day-1 mood chip (Tier 2.x "payoff moment")
 // can reuse the exact same options instead of a second, driftable copy.
@@ -222,9 +223,9 @@ export default function Mind() {
   // tracking stays intact (PREMIUM_KEY/premium.plan) so this can flip back
   // to `premium.plan !== 'free'` the moment payments are re-enabled.
   const isPremium = true;
-  const [sound, setSound] = useState<Audio.Sound | null>(null);
+  const [sound, setSound] = useState<AudioPlayer | null>(null);
   const [playingKey, setPlayingKey] = useState<string | null>(null);
-  useEffect(() => () => { if (sound) sound.unloadAsync(); }, [sound]);
+  useEffect(() => () => { if (sound) stopAndRelease(sound); }, [sound]);
   async function toggleTrack(t: typeof TRACKS[number]) {
     if (t.premium && !isPremium) {
       show('That track is Premium — tap Go Premium on your profile', 'info');
@@ -243,7 +244,7 @@ export default function Mind() {
     if (playingKey === t.key && sound) {
       const toStop = sound;
       setSound(null); setPlayingKey(null);
-      try { await toStop.stopAsync(); await toStop.unloadAsync(); } catch { /* best-effort; UI already reflects stopped */ }
+      stopAndRelease(toStop);
       return;
     }
     try {
@@ -251,18 +252,18 @@ export default function Mind() {
         // Same reasoning as above: a failure unloading the PREVIOUS track
         // shouldn't block starting the new one, or silently leave `sound`
         // pointing at a track that's no longer really playing.
-        try { await sound.unloadAsync(); } catch { /* best-effort */ }
+        stopAndRelease(sound);
         setSound(null); setPlayingKey(null);
       }
-      // staysActiveInBackground: true — this screen's own copy ("plays even
+      // shouldPlayInBackground: true — this screen's own copy ("plays even
       // while you browse other tabs") promised this; it was previously set
       // to false here, silently stopping playback on backgrounding contrary
       // to what was on screen. app/audio.tsx already uses true for these
       // same tracks, and UIBackgroundModes already declares 'audio' in
       // Info.plist, so the native capability was already there — this was
       // just the one JS flag not matching it.
-      await Audio.setAudioModeAsync({ playsInSilentModeIOS: true, staysActiveInBackground: true });
-      const { sound: s } = await Audio.Sound.createAsync({ uri: t.uri }, { shouldPlay: true, isLooping: true, volume: 0.7 });
+      await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true });
+      const s = await createAndLoadPlayer({ uri: t.uri }, { loop: true, volume: 0.7 });
       setSound(s); setPlayingKey(t.key);
     } catch {
       show('Could not load that track', 'error');

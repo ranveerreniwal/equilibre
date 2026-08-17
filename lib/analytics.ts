@@ -75,7 +75,11 @@ export type AnalyticsEvent =
 
 export function track(event: AnalyticsEvent, properties?: EventProps): void {
   try {
-    client?.capture(event, properties);
+    // PostHog's capture() now types its properties argument against a
+    // recursive JSON type rather than a plain object — our EventProps above
+    // is already a fixed, documented vocabulary of primitive fields, so this
+    // is a type-shape formality, not a real runtime concern.
+    client?.capture(event, properties as Record<string, string | number | boolean | null> | undefined);
   } catch {
     // Best-effort, always — a broken analytics call must never affect the
     // feature the user is actually using.
